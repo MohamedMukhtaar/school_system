@@ -1,0 +1,17 @@
+import { Link } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { IRootState } from "../store";
+import Icon from "../components/Icon";
+
+const Home = () => {
+    const user = useSelector((state: IRootState) => state.auth.user);
+    return <>
+        <div className="dashboard-welcome"><div><h1>Welcome, {user?.name?.split(" ")[0] || "Admin"}</h1><p>You have <b>12</b> activities scheduled today</p></div></div>
+        <div className="dashboard-alert">ⓘ &nbsp; The new academic session is ready for configuration. <Link to="/roles">Review access roles</Link></div>
+        <div className="dream-summary"><div className="orange"><span><Icon name="users"/></span><div><small>Total Students</small><strong>1,248</strong><em>↑ +12%</em></div></div><div className="navy"><span><Icon name="roles"/></span><div><small>Teaching Staff</small><strong>86</strong><em>↑ +4%</em></div></div><div className="teal"><span><Icon name="school"/></span><div><small>Active Classes</small><strong>42</strong><em>↑ +8%</em></div></div><div className="indigo"><span><Icon name="dashboard"/></span><div><small>Attendance Today</small><strong>94.8%</strong><em>↑ +2%</em></div></div></div>
+        <div className="metric-grid"><div className="metric-card"><div><strong>1,172</strong><small>Present Today</small><p><b>+3.5%</b> vs Last Week</p></div><span className="metric-icon blue"><Icon name="users"/></span><a>View All</a></div><div className="metric-card"><div><strong>76</strong><small>Absent Today</small><p><b>+1.2%</b> vs Last Week</p></div><span className="metric-icon green"><Icon name="logs"/></span><a>View All</a></div><div className="metric-card"><div><strong>18</strong><small>Fees Due</small><p><b>+4.1%</b> vs Last Month</p></div><span className="metric-icon coral"><Icon name="dashboard"/></span><a>View All</a></div><div className="metric-card"><div><strong>8</strong><small>New Admissions</small><p><b>-2.0%</b> vs Last Month</p></div><span className="metric-icon violet"><Icon name="plus"/></span><a>View All</a></div></div>
+        <div className="dashboard-grid dream-grid"><section className="panel chart-panel"><div className="panel-heading"><div><h2>Attendance Overview</h2></div><div className="period-tabs"><button>1W</button><button>1M</button><button>3M</button><button className="active">1Y</button></div></div><div className="chart-area"><div className="chart-legend"><span>● Total Present <b>1.2K</b></span><span>● Total Absent <b>76</b></span></div><div className="fake-chart">{[58,48,67,62,72,54,78,66,88,73,82,65].map((value,index)=><i key={index} style={{height:`${value}%`}}><b style={{height:`${Math.max(18,value-32)}%`}}/></i>)}</div><div className="chart-labels"><span>Jan</span><span>Mar</span><span>May</span><span>Jul</span><span>Sep</span><span>Nov</span></div></div></section><section className="panel school-info"><div className="panel-heading"><h2>Overall Information</h2></div><div className="info-boxes"><div><Icon name="users"/><span>Students</span><b>1248</b></div><div><Icon name="roles"/><span>Teachers</span><b>86</b></div><div><Icon name="school"/><span>Classes</span><b>42</b></div></div><div className="panel-heading"><h2>Quick Actions</h2></div><div className="quick-links"><Link to="/users">Add User <Icon name="chevron" size={14}/></Link><Link to="/roles">Manage Roles <Icon name="chevron" size={14}/></Link></div></section></div>
+    </>;
+};
+
+export default Home;

@@ -1,0 +1,25 @@
+.direct-theme { font-size: 17px !important; }
+.direct-theme .sun-icon { color: #fe9f43; font-size: 18px; line-height: 1; }
+.direct-theme .moon-icon { color: #fe9f43; font-size: 20px; line-height: 1; transform: rotate(-18deg); }
+.monitor-icon { width: 15px; height: 11px; border: 1.6px solid #fe9f43; border-radius: 2px; position: relative; display: block; }
+.monitor-icon:before { content: ''; position: absolute; left: 5px; bottom: -4px; width: 4px; height: 3px; border-left: 1.5px solid #fe9f43; border-right: 1.5px solid #fe9f43; }
+.monitor-icon:after { content: ''; position: absolute; left: 3px; bottom: -5px; width: 7px; height: 1.5px; background: #fe9f43; }
+.header-profile { gap: 9px; padding: 0 4px 0 0; }
+.header-profile img { width: 35px; height: 35px; border-radius: 6px; object-fit: cover; }
+.header-profile .profile-copy b { color: #14213d; font-size: 13px; font-weight: 500; }
+.header-profile .profile-copy small { color: #68758a; font-size: 10px; }
+.flag-icon { width: 20px; height: 20px; border-radius: 50%; overflow: hidden; display: inline-grid !important; place-items: center; flex: none; box-shadow: inset 0 0 0 1px rgba(15,23,42,.08); position: relative; font-size: 10px!important; }
+.flag-us { background: repeating-linear-gradient(to bottom,#c52b3b 0 2px,#fff 2px 4px); }
+.flag-us:before { content: '✦'; position: absolute; left: 0; top: 0; width: 9px; height: 10px; background: #3759a6; color: #fff; font-size: 5px; line-height: 9px; text-align: center; }
+.flag-ae { background: linear-gradient(to bottom,#159447 0 33%,#fff 33% 66%,#111 66%); }
+.flag-ae:before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: #d92736; }
+.flag-so { background: #6697df; color: #fff; font-size: 11px!important; }
+html[data-theme="dark"] .header-profile .profile-copy b { color: #fff; }
+.nav-language-trigger { width: 36px; height: 36px; padding: 0; border: 1px solid #e5e8eb; border-radius: 7px; background: #f7f8f9; display: grid; place-items: center; cursor: pointer; }
+.nav-language-trigger:hover { border-color: #fe9f43; background: #fff8f1; }
+.nav-language-trigger .flag-icon { width: 23px; height: 23px; box-shadow: none; }
+.navbar-language-menu { width: 282px; display: grid; grid-template-columns: 1fr 1fr; padding: 10px 14px; top: 45px; }
+.navbar-language-menu button { grid-template-columns: 25px 1fr; min-height: 40px; }
+.navbar-language-menu button.active { color: #e78c34; background: #fff5ea; }
+html[data-theme="dark"] .navbar-language-menu button.active { background: #392d22; }
+html[data-theme="dark"] .nav-language-trigger { background: #242e3d; border-color: #3a4657; }

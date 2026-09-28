@@ -1,0 +1,23 @@
+.header-collapse { position: static; flex: none; margin-right: 10px; }
+.sidebar-collapsed .header-collapse { position: static; left: auto; right: auto; }
+.header-dropdown { position: relative; }
+.control-menu { position: absolute; right: 0; top: 43px; width: 165px; padding: 7px; border: 1px solid #e1e5e9; border-radius: 7px; background: #fff; box-shadow: 0 12px 32px rgba(15, 23, 42, .13); z-index: 60; }
+.control-menu strong { display: block; padding: 7px 9px; color: #111827; font-size: 11px; }
+.control-menu button { width: 100%; min-height: 36px; padding: 0 9px; border: 0; border-radius: 5px; background: transparent; color: #263241; display: grid; grid-template-columns: 24px 1fr auto; align-items: center; text-align: left; font: 12px Inter; cursor: pointer; }
+.control-menu button:hover, .control-menu button.active { background: #fff4e8; color: #e6882f; }
+.control-menu button span { font-size: 17px; }
+.fullscreen-glyph { width: 15px; height: 15px; display: block; position: relative; background: linear-gradient(#52606d,#52606d) left top/5px 1.5px no-repeat,linear-gradient(#52606d,#52606d) left top/1.5px 5px no-repeat,linear-gradient(#52606d,#52606d) right top/5px 1.5px no-repeat,linear-gradient(#52606d,#52606d) right top/1.5px 5px no-repeat,linear-gradient(#52606d,#52606d) left bottom/5px 1.5px no-repeat,linear-gradient(#52606d,#52606d) left bottom/1.5px 5px no-repeat,linear-gradient(#52606d,#52606d) right bottom/5px 1.5px no-repeat,linear-gradient(#52606d,#52606d) right bottom/1.5px 5px no-repeat; }
+.btn-delete-confirm { color: #fff; background: #e31c25; border-color: #e31c25; }
+.btn-delete-confirm:hover { background: #c9141d; border-color: #c9141d; }
+
+html[data-theme="dark"] body { background: #121722; color: #f1f5f9; }
+html[data-theme="dark"] .sidebar, html[data-theme="dark"] .brand, html[data-theme="dark"] .topbar, html[data-theme="dark"] .panel, html[data-theme="dark"] .stat-card, html[data-theme="dark"] .metric-card, html[data-theme="dark"] .school-stats > div, html[data-theme="dark"] .modal-card, html[data-theme="dark"] .control-menu, html[data-theme="dark"] .profile-menu { background: #1c2431; border-color: #303a49; }
+html[data-theme="dark"] .content-area { background: #121722; }
+html[data-theme="dark"] .menu-link, html[data-theme="dark"] .menu-parent, html[data-theme="dark"] .submenu a, html[data-theme="dark"] .menu-section, html[data-theme="dark"] .page-header p, html[data-theme="dark"] .school-page-head p, html[data-theme="dark"] td, html[data-theme="dark"] .template-datatable td { color: #c3ccd8; }
+html[data-theme="dark"] .page-header h1, html[data-theme="dark"] .school-page-head h1, html[data-theme="dark"] .dashboard-welcome h1, html[data-theme="dark"] .panel h2, html[data-theme="dark"] .modal-card h2, html[data-theme="dark"] .field > span, html[data-theme="dark"] .control-menu strong { color: #f8fafc; }
+html[data-theme="dark"] th, html[data-theme="dark"] .template-datatable th { background: #242e3d; color: #eef2f7; }
+html[data-theme="dark"] td, html[data-theme="dark"] th, html[data-theme="dark"] .panel-toolbar, html[data-theme="dark"] .modal-header, html[data-theme="dark"] .modal-footer { border-color: #303a49; }
+html[data-theme="dark"] .top-search, html[data-theme="dark"] .table-search, html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea, html[data-theme="dark"] .icon-button, html[data-theme="dark"] .collapse-button { background: #242e3d; border-color: #3a4657; color: #f1f5f9; }
+html[data-theme="dark"] .brand-logo { filter: brightness(0) invert(1); }
+
+@media(max-width:1100px){.header-collapse{display:none}}

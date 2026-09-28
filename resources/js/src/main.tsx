@@ -1,0 +1,50 @@
+import React, { Suspense } from "react";
+import ReactDOM from "react-dom/client";
+import { Toaster } from "sonner";
+
+import "./styles/app.css";
+import "./styles/dreampos.css";
+import "./styles/sidebar-collapse.css";
+import "./styles/form-clean.css";
+import "./styles/header-controls.css";
+import "./styles/login-reference.css";
+import "./styles/direct-controls.css";
+
+import { RouterProvider } from "react-router-dom";
+import router from "./router/index";
+
+import { Provider } from "react-redux";
+import store from "./store/index";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+import { OrganizationProvider } from "./contexts/OrganizationContext";
+
+import { setReduxStoreGetter } from "./utils/axios";
+
+const queryClient = new QueryClient({
+    defaultOptions: {
+        queries: {
+            refetchOnWindowFocus: false,
+            retry: 1,
+        },
+    },
+});
+
+setReduxStoreGetter(() => store.getState());
+
+const root = ReactDOM.createRoot(document.getElementById("app")!);
+root.render(
+    <React.StrictMode>
+        <Suspense fallback={<div className="app-loading">Loading...</div>}>
+            <Provider store={store}>
+                <QueryClientProvider client={queryClient}>
+                    <OrganizationProvider>
+                        <RouterProvider router={router} />
+                        <Toaster richColors position="top-right" />
+                    </OrganizationProvider>
+                </QueryClientProvider>
+            </Provider>
+        </Suspense>
+    </React.StrictMode>
+);
