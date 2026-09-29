@@ -7,6 +7,9 @@ import Unauthorized from "../pages/Unauthorized";
 import Users from "../pages/Users";
 import Roles from "../pages/Roles";
 import SchoolFeature from "../pages/SchoolFeature";
+import Settings from "../pages/Settings";
+import SystemPage from "../pages/SystemPage";
+import AcademicOperations from "../pages/AcademicOperations";
 
 export type RouteConfig = {
     path: string;
@@ -28,12 +31,13 @@ export const publicRoutes: RouteConfig[] = [
 ];
 
 const schoolFeaturePaths = [
-    "/students", "/students/admissions", "/students/guardians", "/students/promotions",
+    "/students", "/students/parents", "/students/addresses", "/students/shifts", "/students/classes",
     "/teachers", "/staff", "/departments", "/payroll",
-    "/academics/classes", "/academics/subjects", "/academics/routine", "/academics/sessions",
+    "/academics", "/academics/levels", "/academics/classes", "/academics/subjects", "/academics/subject-classes", "/academics/class-timetable", "/academics/teacher-timetable",
     "/attendance/students", "/attendance/staff", "/attendance/leaves",
-    "/exams/schedule", "/exams/marks", "/exams/reports",
-    "/finance/fees", "/finance/structure", "/finance/expenses",
+    "/exams", "/exams/registrations", "/exams/schedules", "/exams/results", "/exams/grades",
+    "/expenses", "/expenses/charges", "/expenses/payments",
+    "/finance/fees", "/finance/structure",
     "/reports/students", "/reports/attendance", "/reports/exams", "/reports/finance", "/reports/staff",
     "/library/books", "/library/issues", "/library/members",
     "/transport/vehicles", "/transport/routes", "/transport/drivers",
@@ -42,7 +46,7 @@ const schoolFeaturePaths = [
 
 const schoolFeatureRoutes: RouteConfig[] = schoolFeaturePaths.map(path => ({
     path,
-    element: <SchoolFeature />,
+    element: path.includes("timetable") || ["/attendance/students","/attendance/staff","/exams","/exams/schedules","/exams/results","/exams/grades"].includes(path) ? <AcademicOperations /> : <SchoolFeature />,
     layout: "default",
 }));
 
@@ -71,6 +75,14 @@ export const protectedRoutes: RouteConfig[] = [
         layout: "default",
         permissions: ["view roles"],
     },
+    {
+        path: "/settings",
+        element: <Settings />,
+        layout: "default",
+        permissions: ["manage settings"],
+    },
+    { path: "/logs", element: <SystemPage />, layout: "default", permissions: ["view logs"] },
+    { path: "/trash", element: <SystemPage />, layout: "default", permissions: ["view trash items"] },
     ...schoolFeatureRoutes,
     {
         path: "/unauthorized",

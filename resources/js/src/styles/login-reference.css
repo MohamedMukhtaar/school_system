@@ -18,6 +18,7 @@
 .login-card > p { margin: 0 0 36px; text-align: center; color: #606777; font-size: 13px; }
 .login-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid #dfe3e8; margin-bottom: 25px; }
 .login-tabs button { height: 48px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #737989; font: 13px Inter; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.login-tabs button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; }
 .login-tabs button.active { border-bottom-color: #fe9f43; color: #e78c34; }
 .login-form { display: grid; gap: 17px; }
 .login-form > label > span { display: block; color: #414858; font-size: 12px; margin-bottom: 9px; }

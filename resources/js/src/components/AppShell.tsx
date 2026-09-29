@@ -46,8 +46,8 @@ const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
     const labels: Record<string, string> = {
         dashboard: "Dashboard", school_management: "School Management",
-        students: "Students", teachers_staff: "Teachers & Staff", academics: "Academics",
-        attendance: "Attendance", examinations: "Examinations", finance: "Finance", reports: "Reports",
+        students: "Students", teachers_staff: "Teachers & Staff", academics: "Academics", timetable: "Time Table",
+        attendance: "Attendance", examinations: "Examinations", expenses: "Expenses", finance: "Finance", reports: "Reports",
         school_services: "School Services", library: "Library", transport: "Transport",
         communication: "Communication", configuration: "User Management", settings: "Settings",
         system_monitoring: "System Monitoring", logs: "Activity Logs", trash_items: "Trash", users: "Users"

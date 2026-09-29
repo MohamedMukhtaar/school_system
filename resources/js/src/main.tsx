@@ -9,6 +9,18 @@ import "./styles/form-clean.css";
 import "./styles/header-controls.css";
 import "./styles/login-reference.css";
 import "./styles/direct-controls.css";
+import "./styles/settings.css";
+import "./styles/roles-settings.css";
+import "./styles/record-details.css";
+import "./styles/payment-settings.css";
+import "./styles/school-dashboard.css";
+import "./styles/academic-operations.css";
+import "./styles/timetable-compact.css";
+import "./styles/audit-references.css";
+import "./styles/reference-interactions.css";
+import "./styles/dark-system.css";
+import "./styles/dark-fixes.css";
+import "./styles/password-modal.css";
 
 import { RouterProvider } from "react-router-dom";
 import router from "./router/index";

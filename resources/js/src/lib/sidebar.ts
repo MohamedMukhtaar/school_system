@@ -12,14 +12,25 @@ export const sidebarMenu: MenuItem[] = [
         isSection: true,
     },
     {
+        title: "academics",
+        icon: "school",
+        children: [
+            { title: "Academics", path: "/academics" },
+            { title: "Levels", path: "/academics/levels" },
+            { title: "Classes", path: "/academics/classes" },
+            { title: "Subjects", path: "/academics/subjects" },
+            { title: "Subject Classes", path: "/academics/subject-classes" },
+        ],
+    },
+    {
+        title: "timetable",
+        icon: "logs",
+        path: "/academics/class-timetable",
+    },
+    {
         title: "students",
         icon: "users",
-        children: [
-            { title: "Student List", path: "/students" },
-            { title: "Admissions", path: "/students/admissions" },
-            { title: "Guardians", path: "/students/guardians" },
-            { title: "Promotions", path: "/students/promotions" },
-        ],
+        path: "/students",
     },
     {
         title: "teachers_staff",
@@ -29,16 +40,6 @@ export const sidebarMenu: MenuItem[] = [
             { title: "Staff Directory", path: "/staff" },
             { title: "Departments", path: "/departments" },
             { title: "Payroll", path: "/payroll" },
-        ],
-    },
-    {
-        title: "academics",
-        icon: "school",
-        children: [
-            { title: "Classes", path: "/academics/classes" },
-            { title: "Subjects", path: "/academics/subjects" },
-            { title: "Class Routine", path: "/academics/routine" },
-            { title: "Academic Sessions", path: "/academics/sessions" },
         ],
     },
     {
@@ -54,10 +55,17 @@ export const sidebarMenu: MenuItem[] = [
         title: "examinations",
         icon: "dashboard",
         children: [
-            { title: "Exam Schedule", path: "/exams/schedule" },
-            { title: "Marks & Grades", path: "/exams/marks" },
-            { title: "Report Cards", path: "/exams/reports" },
+            { title: "Exams", path: "/exams" },
+            { title: "Exam Registrations", path: "/exams/registrations" },
+            { title: "Schedules", path: "/exams/schedules" },
+            { title: "Results", path: "/exams/results" },
+            { title: "Grades", path: "/exams/grades" },
         ],
+    },
+    {
+        title: "expenses",
+        icon: "settings",
+        path: "/expenses",
     },
     {
         title: "finance",
@@ -65,7 +73,6 @@ export const sidebarMenu: MenuItem[] = [
         children: [
             { title: "Fee Collection", path: "/finance/fees" },
             { title: "Fee Structure", path: "/finance/structure" },
-            { title: "Expenses", path: "/finance/expenses" },
         ],
     },
     {
@@ -87,11 +94,8 @@ export const sidebarMenu: MenuItem[] = [
     {
         title: "users",
         icon: "users",
-        children: [
-            { title: "All Users", path: "/users", permissions: ["view users"] },
-            { title: "Roles & Permissions", path: "/roles", permissions: ["view roles"] },
-        ],
-        permissions: ["view users", "view roles"],
+        path: "/users",
+        permissions: ["view users"],
     },
     {
         title: "settings",
