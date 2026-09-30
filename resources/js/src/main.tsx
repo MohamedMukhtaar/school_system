@@ -17,6 +17,8 @@ import "./styles/school-dashboard.css";
 import "./styles/academic-operations.css";
 import "./styles/timetable-compact.css";
 import "./styles/audit-references.css";
+import "./styles/school-enhancements.css";
+import "./styles/dreampos-theme.css";
 import "./styles/reference-interactions.css";
 import "./styles/dark-system.css";
 import "./styles/dark-fixes.css";

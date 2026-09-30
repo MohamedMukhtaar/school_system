@@ -24,8 +24,11 @@ export const sidebarMenu: MenuItem[] = [
     },
     {
         title: "timetable",
-        icon: "logs",
-        path: "/academics/class-timetable",
+        icon: "clock",
+        children: [
+            { title: "Class Timetable", path: "/academics/class-timetable" },
+            { title: "Teacher Timetable", path: "/academics/teacher-timetable" },
+        ],
     },
     {
         title: "students",
@@ -58,7 +61,7 @@ export const sidebarMenu: MenuItem[] = [
             { title: "Exams", path: "/exams" },
             { title: "Exam Registrations", path: "/exams/registrations" },
             { title: "Schedules", path: "/exams/schedules" },
-            { title: "Results", path: "/exams/results" },
+            { title: "Results & Report Cards", path: "/exams/results" },
             { title: "Grades", path: "/exams/grades" },
         ],
     },
@@ -77,13 +80,16 @@ export const sidebarMenu: MenuItem[] = [
     },
     {
         title: "reports",
-        icon: "logs",
+        icon: "chart",
         children: [
-            { title: "Student Report", path: "/reports/students" },
-            { title: "Attendance Report", path: "/reports/attendance" },
-            { title: "Exam Report", path: "/reports/exams" },
-            { title: "Finance Report", path: "/reports/finance" },
-            { title: "Staff Report", path: "/reports/staff" },
+            { title: "All Reports", path: "/reports" },
+            { title: "Student Register", path: "/reports/student-register" },
+            { title: "Class Performance", path: "/reports/class-performance" },
+            { title: "Merit List", path: "/reports/merit-list" },
+            { title: "Students At Risk", path: "/reports/at-risk" },
+            { title: "Attendance Summary", path: "/reports/attendance-summary" },
+            { title: "Teacher Workload", path: "/reports/teacher-workload" },
+            { title: "Fee Collection", path: "/reports/fee-collection" },
         ],
     },
     {

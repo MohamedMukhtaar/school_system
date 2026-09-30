@@ -1,6 +1,6 @@
 import React from "react";
 
-type IconName = "dashboard" | "users" | "roles" | "settings" | "logs" | "trash" | "search" | "plus" | "edit" | "delete" | "menu" | "bell" | "school" | "chevron" | "close" | "shield" | "more" | "eye" | "key" | "lock" | "unlock";
+type IconName = "dashboard" | "users" | "roles" | "settings" | "logs" | "trash" | "search" | "plus" | "edit" | "delete" | "menu" | "bell" | "school" | "chevron" | "close" | "shield" | "more" | "eye" | "key" | "lock" | "unlock" | "download" | "upload" | "printer" | "file" | "chart" | "calendar" | "filter" | "check" | "clock" | "award" | "refresh" | "book" | "sort" | "alert" | "money" | "arrowLeft";
 
 const paths: Record<IconName, React.ReactNode> = {
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
@@ -19,7 +19,25 @@ const paths: Record<IconName, React.ReactNode> = {
     key: <><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l2 2M14 9l2 2"/></>,
     lock: <><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></>,
     unlock: <><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></>,
+    download: <><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></>,
+    upload: <><path d="M12 16V4M7 9l5-5 5 5M4 21h16"/></>,
+    printer: <><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></>,
+    file: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13l6 5M15 13l-6 5"/></>,
+    chart: <><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V7M17 16v-8"/></>,
+    calendar: <><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></>,
+    filter: <path d="M3 5h18l-7 8v6l-4 2v-8Z"/>,
+    check: <path d="m5 12 5 5 9-10"/>,
+    clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
+    award: <><circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 8 5-3 5 3-1.5-8"/></>,
+    refresh: <><path d="M21 12a9 9 0 0 1-15.4 6.4L3 16M3 12a9 9 0 0 1 15.4-6.4L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></>,
+    book: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></>,
+    sort: <><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></>,
+    alert: <><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></>,
+    money: <><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></>,
+    arrowLeft: <path d="M19 12H5M12 19l-7-7 7-7"/>,
 };
+
+export type { IconName };
 
 export default function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
     return <svg className="ui-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
