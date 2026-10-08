@@ -23,6 +23,8 @@ import "./styles/reference-interactions.css";
 import "./styles/dark-system.css";
 import "./styles/dark-fixes.css";
 import "./styles/password-modal.css";
+import "./styles/settings-reference.css";
+import "./styles/clean-readable.css";
 
 import { RouterProvider } from "react-router-dom";
 import router from "./router/index";
@@ -35,6 +37,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { OrganizationProvider } from "./contexts/OrganizationContext";
 
 import { setReduxStoreGetter } from "./utils/axios";
+// tables saved in the database (must load before the screens read them)
+import "./lib/remoteCollections";
 
 const queryClient = new QueryClient({
     defaultOptions: {

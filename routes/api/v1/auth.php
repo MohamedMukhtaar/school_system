@@ -42,6 +42,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Profile routes
     Route::put('/profile', [AuthController::class, 'updateProfile']);
+    Route::put('/preferences', [AuthController::class, 'updatePreferences']);
     Route::post('/profile-picture', [AuthController::class, 'updateProfilePicture']);
     Route::post('/change-password', [AuthController::class, 'changePassword']);
 });

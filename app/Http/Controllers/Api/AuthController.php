@@ -153,6 +153,8 @@ class AuthController extends Controller
         // Revoke all existing tokens for this user
         $user->tokens()->delete();
 
+        $user->forceFill(['last_login_at' => now()])->saveQuietly();
+
         // Create new token
         $token = $user->createToken('auth_token')->plainTextToken;
 
@@ -178,6 +180,9 @@ class AuthController extends Controller
                     'phone' => $user->phone,
                     'address' => $user->address,
                     'profile_image' => $user->profile_image,
+                    'branch_id' => $user->branch_id,
+                    'branches' => $this->branchesFor($user),
+                    'preferences' => $user->preferences ?? (object) [],
                 ],
                 'token' => $token
             ]
@@ -256,6 +261,8 @@ class AuthController extends Controller
         // Revoke all existing tokens for this user
         $user->tokens()->delete();
 
+        $user->forceFill(['last_login_at' => now()])->saveQuietly();
+
         // Create new token
         $token = $user->createToken('admin_auth_token')->plainTextToken;
 
@@ -287,6 +294,9 @@ class AuthController extends Controller
                     'phone' => $user->phone,
                     'address' => $user->address,
                     'profile_image' => $user->profile_image,
+                    'branch_id' => $user->branch_id,
+                    'branches' => $this->branchesFor($user),
+                    'preferences' => $user->preferences ?? (object) [],
                     'roles' => $user->roles->makeHidden('permissions'),
                     'permissions' => $user->getAllPermissions(),
                 ],
@@ -623,12 +633,29 @@ class AuthController extends Controller
                     'phone' => $user->phone,
                     'address' => $user->address,
                     'profile_image' => $user->profile_image,
+                    'branch_id' => $user->branch_id,
+                    'branches' => $this->branchesFor($user),
+                    'preferences' => $user->preferences ?? (object) [],
                     'email_verified_at' => $user->email_verified_at,
                     'roles' => $user->roles->makeHidden('permissions'),
                     'permissions' => $user->getAllPermissions(),
                 ]
             ]
         ]);
+    }
+
+    /**
+     * Save the signed-in user's screen preferences (theme, language …) — PUT /auth/preferences
+     */
+    public function updatePreferences(Request $request)
+    {
+        $validated = $request->validate([
+            'theme' => 'nullable|string|in:light,dark,system',
+            'language' => 'nullable|string|in:en,ar,so',
+        ]);
+        $user = $request->user();
+        $user->forceFill(['preferences' => array_merge($user->preferences ?? [], array_filter($validated, fn ($v) => $v !== null))])->saveQuietly();
+        return response()->json(['success' => true, 'data' => $user->preferences]);
     }
 
     /**
@@ -698,20 +725,21 @@ class AuthController extends Controller
     }
 
     /**
-     * Lock user session (requires password verification)
+     * Lock user session (no password needed to lock; unlocking needs it)
      */
     public function lock(Request $request)
     {
+        // Locking needs no password (the user is already signed in); unlocking does.
         $request->validate([
-            'password' => 'required|string',
+            'password' => 'nullable|string',
         ]);
 
         $user = $request->user();
         $ip = $request->ip();
         $locationData = $this->locationService->getLocationData($ip);
 
-        // Verify password before locking
-        if (!Hash::check($request->password, $user->password)) {
+        // If a password is sent, it must be correct
+        if ($request->filled('password') && !Hash::check($request->password, $user->password)) {
             // Log failed lock attempt
             $this->logAuthActivity([
                 'user' => $user,
@@ -869,5 +897,16 @@ class AuthController extends Controller
                 ->withProperties($properties)
                 ->log($message);
         }
+    }
+
+    /** Branches the user can switch between (multi-branch), default first. */
+    private function branchesFor(User $user): array
+    {
+        return \App\Models\Branch::whereIn('id', $user->accessibleBranchIds())
+            ->where('status', 'active')
+            ->orderByRaw('id = ? desc', [$user->branch_id ?? 0])
+            ->orderBy('name')
+            ->get(['id', 'name', 'code'])
+            ->toArray();
     }
 }

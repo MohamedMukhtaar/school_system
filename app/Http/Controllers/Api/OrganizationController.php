@@ -26,6 +26,9 @@ class OrganizationController extends BaseController
             'city' => 'nullable|string|max:100',
             'postal_code' => 'nullable|string|max:20',
             'country' => 'nullable|string|max:100',
+            'facebook_url' => 'nullable|url|max:255',
+            'tiktok_url' => 'nullable|url|max:255',
+            'instagram_url' => 'nullable|url|max:255',
         ],
         'update' => [
             'name' => 'sometimes|required|string|max:255',
@@ -40,6 +43,9 @@ class OrganizationController extends BaseController
             'city' => 'nullable|string|max:100',
             'postal_code' => 'nullable|string|max:20',
             'country' => 'nullable|string|max:100',
+            'facebook_url' => 'nullable|url|max:255',
+            'tiktok_url' => 'nullable|url|max:255',
+            'instagram_url' => 'nullable|url|max:255',
         ]
     ];
 

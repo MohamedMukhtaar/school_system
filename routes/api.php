@@ -27,6 +27,16 @@ Route::prefix('v1')->group(function () {
     // Logs routes
     Route::prefix('logs')->group(base_path('routes/api/v1/logs.php'));
 
+    // Database version check / one-click update
+    Route::middleware('auth:sanctum')->get('/system/status', [\App\Http\Controllers\Api\SystemController::class, 'status']);
+    Route::middleware('auth:sanctum')->post('/system/migrate', [\App\Http\Controllers\Api\SystemController::class, 'migrate']);
+
+    // Branches (multi-branch)
+    Route::prefix('branches')->group(base_path('routes/api/v1/branches.php'));
+
+    // School data (database/schema.sql)
+    Route::prefix('school')->group(base_path('routes/api/v1/school.php'));
+
     // Organizations routes
     Route::prefix('organizations')->group(base_path('routes/api/v1/organizations.php'));
 

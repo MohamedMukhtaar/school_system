@@ -29,7 +29,7 @@ const csvCell = (value: Cell) => {
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
-export const exportCsv = (filename: string, sheet: Sheet) => {
+const writeCsv = (filename: string, sheet: Sheet) => {
     const lines = [sheet.headers, ...sheet.rows].map(row => row.map(csvCell).join(","));
     // BOM so Excel opens UTF-8 names correctly
     triggerDownload(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }), `${filename}.csv`);
@@ -145,7 +145,7 @@ const sheetXml = (sheet: Sheet) => {
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((width, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join("")}</cols><sheetData>${rowsXml}</sheetData></worksheet>`;
 };
 
-export const exportXlsx = (filename: string, sheet: Sheet, sheetName = "Sheet1") => {
+const writeXlsx = (filename: string, sheet: Sheet, sheetName = "Sheet1") => {
     const safeName = xml(sheetName.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Sheet1");
     triggerDownload(zip([
         { name: "[Content_Types].xml", content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
@@ -251,7 +251,7 @@ export const readSpreadsheet = async (file: File): Promise<{ headers: string[]; 
 const escapeHtml = (value: Cell) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Prints arbitrary HTML in a hidden frame; the browser dialog offers "Save as PDF". */
-export const printHtml = (title: string, body: string, landscape = false) => {
+const openPrint = (title: string, body: string, landscape = false) => {
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
     document.body.appendChild(frame);
@@ -277,16 +277,151 @@ export const printHeader = (title: string, subtitle = "") => `<div class="print-
 
 export const printTableHtml = (sheet: Sheet) => `<table><thead><tr>${sheet.headers.map(h => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${sheet.rows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 
-export const printSheet = (title: string, sheet: Sheet, subtitle = "", kpis: { label: string; value: Cell }[] = []) => printHtml(title,
+const sheetPrint = (title: string, sheet: Sheet, subtitle = "", kpis: { label: string; value: Cell }[] = []) => openPrint(title,
     printHeader(title, subtitle || `${sheet.rows.length} record${sheet.rows.length === 1 ? "" : "s"}`) +
     (kpis.length ? `<div class="kpis">${kpis.map(k => `<div><small>${escapeHtml(k.label)}</small><b>${escapeHtml(k.value)}</b></div>`).join("")}</div>` : "") +
     printTableHtml(sheet), sheet.headers.length > 7);
 
-export type ExportFormat = "xlsx" | "csv" | "pdf";
+/* ---------------------------------- PDF ----------------------------------- */
 
-export const exportSheet = (format: ExportFormat, title: string, sheet: Sheet, subtitle?: string) => {
-    const filename = fileStamp(title);
-    if (format === "xlsx") exportXlsx(filename, sheet, title);
-    else if (format === "csv") exportCsv(filename, sheet);
-    else printSheet(title, sheet, subtitle);
+const PDF_REPLACEMENTS: Record<string, string> = { "–": "-", "—": "-", "·": "-", "’": "'", "‘": "'", "“": '"', "”": '"', "…": "...", "→": "->", "▲": "+", "▼": "-" };
+// Standard PDF fonts cover Latin-1 only: map common punctuation, replace anything else with "?"
+const pdfText = (value: Cell) => String(value ?? "").replace(/[^\x20-\x7e\xa0-\xff]/g, c => PDF_REPLACEMENTS[c] ?? "?").replace(/[\\()]/g, "\\$&");
+
+/** Builds and downloads a paginated table as a PDF file (no dependencies, Helvetica, A4). */
+const writePdf = (filename: string, title: string, sheet: Sheet, subtitle = "") => {
+    const landscape = sheet.headers.length > 6;
+    const W = landscape ? 842 : 595, H = landscape ? 595 : 842, M = 36, rowH = 18, size = sheet.headers.length > 10 ? 7 : 8;
+    const usable = W - M * 2;
+    const weights = sheet.headers.map((h, c) => Math.min(34, Math.max(6, h.length + 2, ...sheet.rows.slice(0, 300).map(r => String(r[c] ?? "").length))));
+    const total = weights.reduce((a, b) => a + b, 0);
+    const widths = weights.map(w => w / total * usable);
+    const firstTop = H - M - 46, otherTop = H - M - 6, bottom = M + 18;
+    const perFirst = Math.max(1, Math.floor((firstTop - bottom) / rowH) - 1), perOther = Math.max(1, Math.floor((otherTop - bottom) / rowH) - 1);
+    const pages: Cell[][][] = [sheet.rows.slice(0, perFirst)];
+    for (let i = perFirst; i < sheet.rows.length; i += perOther) pages.push(sheet.rows.slice(i, i + perOther));
+    const generated = new Date().toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+
+    const cell = (text: Cell, x: number, y: number, w: number, font: string, colour: string) =>
+        `q ${x.toFixed(1)} ${y.toFixed(1)} ${(w - 4).toFixed(1)} ${rowH} re W n BT /${font} ${size} Tf ${colour} rg ${(x + 4).toFixed(1)} ${(y + 6).toFixed(1)} Td (${pdfText(text)}) Tj ET Q\n`;
+    const streams = pages.map((rows, index) => {
+        let out = "";
+        let y = index === 0 ? firstTop : otherTop;
+        if (index === 0) {
+            out += `BT /F2 15 Tf 0.13 0.17 0.21 rg ${M} ${H - M - 12} Td (${pdfText(title)}) Tj ET\n`;
+            out += `BT /F1 9 Tf 0.39 0.42 0.45 rg ${M} ${H - M - 27} Td (${pdfText(subtitle || `${sheet.rows.length} records`)}) Tj ET\n`;
+            out += `0.996 0.624 0.263 RG 1.5 w ${M} ${H - M - 34} m ${W - M} ${H - M - 34} l S\n`;
+        }
+        y -= rowH;
+        out += `0.953 0.957 0.965 rg ${M} ${y} ${usable} ${rowH} re f\n`;
+        let x = M;
+        sheet.headers.forEach((h, c) => { out += cell(h, x, y, widths[c], "F2", "0.13 0.17 0.21"); x += widths[c]; });
+        rows.forEach(row => {
+            y -= rowH;
+            x = M;
+            sheet.headers.forEach((_, c) => { out += cell(row[c], x, y, widths[c], "F1", "0.26 0.29 0.33"); x += widths[c]; });
+            out += `0.9 0.918 0.929 RG 0.5 w ${M} ${y} m ${W - M} ${y} l S\n`;
+        });
+        out += `BT /F1 8 Tf 0.55 0.58 0.62 rg ${M} ${M} Td (${pdfText(`Generated ${generated}`)}) Tj ET\n`;
+        out += `BT /F1 8 Tf 0.55 0.58 0.62 rg ${W - M - 60} ${M} Td (Page ${index + 1} of ${pages.length}) Tj ET\n`;
+        return out;
+    });
+
+    const objects: string[] = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        `<< /Type /Pages /Kids [${streams.map((_, i) => `${5 + i * 2} 0 R`).join(" ")}] /Count ${streams.length} >>`,
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+    ];
+    streams.forEach((stream, i) => {
+        objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + i * 2} 0 R >>`);
+        objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}endstream`);
+    });
+    let pdf = "%PDF-1.4\n";
+    const offsets = objects.map((body, i) => { const at = pdf.length; pdf += `${i + 1} 0 obj\n${body}\nendobj\n`; return at; });
+    const xref = pdf.length;
+    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map(o => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    // every character is Latin-1 here, so one char is one byte and the offsets above are exact
+    triggerDownload(new Blob([Uint8Array.from(pdf, c => c.charCodeAt(0) & 0xff)], { type: "application/pdf" }), `${filename}.pdf`);
+};
+
+
+/* --------------------------- Name before saving ---------------------------- */
+// Every print, PDF, Excel and CSV first asks for a name: files are saved under it and printouts use it as their header.
+
+type SaveKind = "pdf" | "xlsx" | "csv" | "print";
+const SAVE_TEXT: Record<SaveKind, { title: string; button: string; hint: string }> = {
+    pdf: { title: "Download PDF", button: "Download", hint: "The PDF is saved with this name and shows it as its title." },
+    xlsx: { title: "Download Excel", button: "Download", hint: "The Excel file is saved with this name." },
+    csv: { title: "Download CSV", button: "Download", hint: "The CSV file is saved with this name." },
+    print: { title: "Print", button: "Print", hint: "This name is printed as the header of the page." },
+};
+/** Characters Windows and macOS do not allow in file names are removed. */
+export const safeFileName = (name: string) => name.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "export";
+
+/** Shows a small dialog asking for the document name. Resolves to the name, or null when cancelled. */
+export function askExportName(suggested: string, kind: SaveKind): Promise<string | null> {
+    return new Promise(resolve => {
+        const text = SAVE_TEXT[kind];
+        const layer = document.createElement("div");
+        layer.className = "export-name-layer";
+        layer.setAttribute("role", "dialog");
+        layer.setAttribute("aria-modal", "true");
+        layer.innerHTML = `<div class="export-name-backdrop"></div><form class="export-name-card">
+            <h2>${escapeHtml(text.title)}</h2>
+            <label><span>Name</span><input name="name" maxlength="120" autocomplete="off" required/></label>
+            <p>${escapeHtml(text.hint)}</p>
+            <div class="export-name-actions"><button type="button" class="btn btn-cancel" data-cancel>Cancel</button><button type="submit" class="btn btn-primary">${escapeHtml(text.button)}</button></div>
+        </form>`;
+        const input = layer.querySelector("input")!;
+        input.value = suggested.trim();
+        const done = (value: string | null) => { document.removeEventListener("keydown", onKey, true); layer.remove(); resolve(value); };
+        const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); done(null); } };
+        layer.querySelector("form")!.addEventListener("submit", event => { event.preventDefault(); const value = input.value.trim(); if (value) done(value); else input.focus(); });
+        layer.querySelector("[data-cancel]")!.addEventListener("click", () => done(null));
+        layer.querySelector(".export-name-backdrop")!.addEventListener("click", () => done(null));
+        document.addEventListener("keydown", onKey, true);
+        document.body.appendChild(layer);
+        setTimeout(() => { input.focus(); input.select(); }, 0);
+    });
+}
+
+const readable = (filename: string) => filename.replace(/-\d{4}-\d{2}-\d{2}$/, "").replace(/[-_]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+
+export const exportCsv = async (filename: string, sheet: Sheet) => {
+    const name = await askExportName(readable(filename), "csv");
+    if (name) writeCsv(safeFileName(name), sheet);
+};
+
+export const exportXlsx = async (filename: string, sheet: Sheet, sheetName = "Sheet1") => {
+    const name = await askExportName(sheetName !== "Sheet1" ? sheetName : readable(filename), "xlsx");
+    if (name) writeXlsx(safeFileName(name), sheet, name);
+};
+
+export const exportPdf = async (_filename: string, title: string, sheet: Sheet, subtitle = "") => {
+    const name = await askExportName(title, "pdf");
+    if (name) writePdf(safeFileName(name), name, sheet, subtitle);
+};
+
+export const printSheet = async (title: string, sheet: Sheet, subtitle = "", kpis: { label: string; value: Cell }[] = []) => {
+    const name = await askExportName(title, "print");
+    if (name) sheetPrint(name, sheet, subtitle, kpis);
+};
+
+/** Prints arbitrary HTML; the chosen name becomes the page title and replaces the header title. */
+export const printHtml = async (title: string, body: string, landscape = false) => {
+    const name = await askExportName(title, "print");
+    if (!name) return;
+    const replaced = body.replace(/(<div class="print-head"><div><h1>)[\s\S]*?(<\/h1>)/, `$1${escapeHtml(name)}$2`);
+    openPrint(name, replaced.includes("print-head") ? replaced : printHeader(name) + body, landscape);
+};
+
+export type ExportFormat = "xlsx" | "pdf" | "print";
+
+export const exportSheet = async (format: ExportFormat, title: string, sheet: Sheet, subtitle?: string) => {
+    const name = await askExportName(title, format);
+    if (!name) return;
+    if (format === "xlsx") writeXlsx(safeFileName(name), sheet, name);
+    else if (format === "pdf") writePdf(safeFileName(name), name, sheet, subtitle);
+    else sheetPrint(name, sheet, subtitle);
 };

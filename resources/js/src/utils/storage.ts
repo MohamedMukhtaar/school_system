@@ -9,7 +9,6 @@ const STORAGE_KEYS = {
 
 // Cookie expiry settings
 const COOKIE_EXPIRY = {
-    SHORT: 1, // 1 day
     LONG: 30, // 30 days
 } as const;
 
@@ -21,9 +20,9 @@ const COOKIE_EXPIRY = {
 export const storageUtil = {
     // Cookie operations for tokens
     setToken: (token: string, remember: boolean = false): void => {
-        const days = remember ? COOKIE_EXPIRY.LONG : COOKIE_EXPIRY.SHORT;
+        // remembered: kept for 30 days; otherwise a session cookie that ends when the browser closes
         Cookies.set(STORAGE_KEYS.AUTH_TOKEN, token, {
-            expires: days,
+            ...(remember ? { expires: COOKIE_EXPIRY.LONG } : {}),
             path: "/",
             sameSite: "strict",
         });

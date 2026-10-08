@@ -30,6 +30,9 @@ class Organization extends Model
         'city',
         'postal_code',
         'country',
+        'facebook_url',
+        'tiktok_url',
+        'instagram_url',
     ];
 
     /**

@@ -10,12 +10,6 @@ import { ACADEMIC_YEAR, formatDate, studentMetrics, todayIso, useDb } from "../l
 
 type Range = 5 | 10 | 20;
 const shortDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-US", { day: "2-digit", month: "short" });
-const change = (now: number, before: number) => before ? ((now - before) / before) * 100 : 0;
-
-function Trend({ value, suffix = "vs last month" }: { value: number; suffix?: string }) {
-    const up = value >= 0;
-    return <p className="trend-line"><span className={up ? "text-success" : "text-danger"}>{up ? "+" : ""}{value.toFixed(1)}%</span> {suffix}</p>;
-}
 
 function CardHeader({ icon, tone, title, children }: { icon: IconName; tone: string; title: string; children?: ReactNode }) {
     return <div className="card-header"><div className="card-title-wrap"><span className={`title-icon bg-${tone}-transparent`}><Icon name={icon} size={16}/></span><h5 className="card-title">{title}</h5></div>{children}</div>;
@@ -27,12 +21,10 @@ export default function Home() {
     const [range, setRange] = useState<Range>(10);
 
     const data = useMemo(() => {
-        const { students, teachers, staff, classes, attendance, feePayments, expenses, exams, results, grades, events, examSchedules, academicYears } = db;
+        const { students, teachers, staff, classes, attendance, feePayments, expenses, expensePayments, exams, results, grades, academicYears } = db;
         const active = students.filter(s => s.status === "Active");
         const yearStart = String(academicYears.find(y => y.id === ACADEMIC_YEAR)?.startDate || "2026-09-01");
         const month = todayIso().slice(0, 7);
-        const [y, m] = month.split("-").map(Number);
-        const lastMonth = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 
         // attendance by day (most recent recorded days)
         const dates = [...new Set(attendance.map(a => a.date))].sort();
@@ -42,45 +34,44 @@ export default function Home() {
             if (a.status === "Present") d.present++; else if (a.status === "Late") d.late++; else if (a.status === "Absent") d.absent++; else d.excused++;
             byDate.set(a.date, d);
         });
-        const latest = dates[dates.length - 1], previous = dates[dates.length - 2];
+        const marked = (d: string) => { const x = byDate.get(d)!; return x.present + x.late + x.absent + x.excused; };
+        const full = dates.filter(d => marked(d) >= active.length * 0.5);
+        const latest = full[full.length - 1] ?? dates[dates.length - 1], previous = full[full.length - 2];
         const rateOn = (d?: string) => { const x = d ? byDate.get(d) : undefined; return x ? (x.present + x.late) / Math.max(1, x.present + x.late + x.absent + x.excused) * 100 : 0; };
 
         // fees and expenses
         const metrics = active.map(s => ({ s, m: studentMetrics(s) }));
-        const expected = metrics.reduce((a, x) => a + x.m.expected, 0);
         const paid = feePayments.filter(p => p.status === "Paid");
-        const collected = paid.reduce((a, p) => a + Number(p.amount), 0);
-        const inMonth = (list: typeof paid, m: string) => list.filter(p => String(p.date).startsWith(m)).reduce((a, p) => a + Number(p.amount), 0);
         const approved = expenses.filter(e => e.status === "Approved");
-        const defaulters = metrics.filter(x => x.m.balance > 0);
+        // income = fee receipts, expense = approved expenses; week = last 7 days including today
+        const todayDate = todayIso();
+        const weekStart = (() => { const d = new Date(todayDate + "T00:00:00"); d.setDate(d.getDate() - 6); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+        const sumBetween = (list: typeof paid, from: string, to: string) => { const hit = list.filter(x => String(x.date) >= from && String(x.date) <= to); return { total: hit.reduce((a, x) => a + Number(x.amount || 0), 0), count: hit.length }; };
+        const monthEnd = `${month}-31`;
+        // A/P: approved or pending expenses not yet covered by a paid expense payment
+        const settled = new Map<string, number>();
+        expensePayments.filter(p => p.status === "Paid").forEach(p => settled.set(String(p.expenseId), (settled.get(String(p.expenseId)) || 0) + Number(p.amount || 0)));
+        const payables = expenses.filter(e => e.status !== "Rejected").map(e => Math.max(0, Number(e.amount || 0) - (settled.get(e.id) || 0))).filter(b => b > 0);
 
         // results — latest exam that has marks
         const exam = [...exams].reverse().find(e => results.some(r => r.examId === e.id));
         const ranked = computeResults(exam, active, results, grades);
-        const passRate = ranked.filter(r => r.passed).length / Math.max(1, ranked.length) * 100;
         const classPerf = classes.map(c => { const list = ranked.filter(r => r.student.classId === c.id); return { name: c.name, avg: list.reduce((a, r) => a + r.average, 0) / Math.max(1, list.length), n: list.length }; }).filter(c => c.n).sort((a, b) => b.avg - a.avg);
-
-        const upcoming = [
-            ...events.filter(e => String(e.date) >= todayIso() && e.status !== "Cancelled").map(e => ({ date: String(e.date), title: String(e.title), sub: `${e.venue} · ${e.startTime || ""}`, tag: "Event" })),
-            ...[...new Set(examSchedules.filter(s => String(s.date) >= todayIso()).map(s => `${s.examId}|${s.date}`))].map(key => { const [examId, date] = key.split("|"); return { date, title: exams.find(e => e.id === examId)?.name || examId, sub: `${examSchedules.filter(s => s.examId === examId && s.date === date).length} papers`, tag: "Exam" }; }),
-        ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
 
         return {
             active, teachers: teachers.filter(t => t.status === "Active"), staff: staff.filter(s => s.status === "Active"), classes,
             male: active.filter(s => s.gender === "Male").length, female: active.filter(s => s.gender === "Female").length,
             newAdmissions: students.filter(s => s.admissionDate >= yearStart).length,
             latest, today: latest ? byDate.get(latest)! : { present: 0, absent: 0, late: 0, excused: 0 }, rate: rateOn(latest), rateChange: rateOn(latest) - rateOn(previous),
-            series: dates.map(d => ({ date: d, ...byDate.get(d)! })),
-            expected, collected, outstanding: metrics.reduce((a, x) => a + x.m.balance, 0), defaulters,
-            collectedMonth: inMonth(paid, month), collectedChange: change(inMonth(paid, month), inMonth(paid, lastMonth)),
-            expenseMonth: approved.filter(e => String(e.date).startsWith(month)).reduce((a, e) => a + Number(e.amount), 0),
-            expenseChange: change(approved.filter(e => String(e.date).startsWith(month)).reduce((a, e) => a + Number(e.amount), 0), approved.filter(e => String(e.date).startsWith(lastMonth)).reduce((a, e) => a + Number(e.amount), 0)),
-            exam, ranked, passRate, classPerf,
-            gradeMix: grades.map(g => ({ label: g.id, value: ranked.filter(r => r.grade.id === g.id).length })),
+            series: (full.length ? full : dates).map(d => ({ date: d, ...byDate.get(d)! })),
+            outstanding: metrics.reduce((a, x) => a + x.m.balance, 0),
+            income: { today: sumBetween(paid, todayDate, todayDate), week: sumBetween(paid, weekStart, todayDate), month: sumBetween(paid, `${month}-01`, monthEnd) },
+            expense: { today: sumBetween(approved, todayDate, todayDate), week: sumBetween(approved, weekStart, todayDate), month: sumBetween(approved, `${month}-01`, monthEnd) },
+            payable: { total: payables.reduce((a, b) => a + b, 0), count: payables.length },
+            exam, ranked, classPerf,
             chronic: metrics.filter(x => x.m.schoolDays && x.m.rate < 85).sort((a, b) => a.m.rate - b.m.rate),
             recentAdmissions: [...students].sort((a, b) => b.admissionDate.localeCompare(a.admissionDate)).slice(0, 5),
             recentPayments: paid.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 6),
-            upcoming,
         };
     }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -90,10 +81,6 @@ export default function Home() {
     const peak = Math.max(1, ...series.map(d => d.present + d.late + d.absent + d.excused));
     const gridSteps = [1, 0.75, 0.5, 0.25, 0];
     const genderTotal = Math.max(1, data.male + data.female);
-    const donutColors = ["#fe9f43", "#092c4c", "#0e9384", "#155eef", "#ff0000", "#a6aaaf"];
-    let offset = 0;
-    const gradeTotal = Math.max(1, data.gradeMix.reduce((a, g) => a + g.value, 0));
-    const gradeStops = data.gradeMix.map((g, i) => { const from = offset; offset += g.value / gradeTotal * 100; return `${donutColors[i % donutColors.length]} ${from}% ${offset}%`; }).join(",");
 
     return <div className="dashboard">
         <div className="welcome-row">
@@ -101,7 +88,6 @@ export default function Home() {
             <div className="welcome-chip"><Icon name="calendar" size={15}/> Academic Year <b>{ACADEMIC_YEAR}</b></div>
         </div>
 
-        {data.defaulters.length > 0 && <div className="alert-orange"><Icon name="alert" size={16}/><span><b>{data.defaulters.length} students</b> have outstanding fees totalling <b>{money(data.outstanding)}</b>. </span><Link to="/reports/fee-defaulters">View defaulters</Link></div>}
 
         <div className="dash-row sale-row">
             {[
@@ -115,16 +101,20 @@ export default function Home() {
             </div>)}
         </div>
 
-        <div className="dash-row revenue-row">
+        <div className="stat-grid-finance">
             {[
-                { label: "Fees Collected", value: money(data.collected), icon: "money" as IconName, tone: "teal", trend: data.collectedChange, link: "/finance/fees" },
-                { label: "Outstanding Fees", value: money(data.outstanding), icon: "alert" as IconName, tone: "orange", note: `${pct(data.collected / Math.max(1, data.expected) * 100)} collected`, link: "/reports/fee-defaulters" },
-                { label: "Expenses This Month", value: money(data.expenseMonth), icon: "file" as IconName, tone: "danger", trend: data.expenseChange, link: "/expenses" },
-                { label: `Pass Rate · ${data.exam?.name || "No exam"}`, value: pct(data.passRate, 0), icon: "award" as IconName, tone: "indigo", note: `${data.ranked.length} students assessed`, link: "/exams/results" },
-            ].map(w => <div key={w.label} className="revenue-widget card">
-                <div className="revenue-top"><div><h4>{w.value}</h4><p>{w.label}</p></div><span className={`revenue-icon bg-${w.tone}-transparent`}><Icon name={w.icon} size={18}/></span></div>
-                <div className="revenue-bottom">{w.trend !== undefined ? <Trend value={w.trend}/> : <p className="trend-line">{w.note}</p>}<Link to={w.link}>View All</Link></div>
-            </div>)}
+                { label: "Today Income", value: data.income.today.total, icon: "money" as IconName, tone: "success", link: "/finance/fees" },
+                { label: "Weekly Income", value: data.income.week.total, icon: "chart" as IconName, tone: "success", link: "/finance/fees" },
+                { label: "Monthly Income", value: data.income.month.total, icon: "calendar" as IconName, tone: "success", link: "/reports/fee-collection" },
+                { label: "A/R — Receivable", value: data.outstanding, icon: "users" as IconName, tone: "info", link: "/reports/fee-defaulters" },
+                { label: "Today Expense", value: data.expense.today.total, icon: "file" as IconName, tone: "danger", link: "/expenses" },
+                { label: "Weekly Expense", value: data.expense.week.total, icon: "chart" as IconName, tone: "danger", link: "/expenses" },
+                { label: "Monthly Expense", value: data.expense.month.total, icon: "calendar" as IconName, tone: "danger", link: "/expenses" },
+                { label: "A/P — Payable", value: data.payable.total, icon: "alert" as IconName, tone: "warning", link: "/expenses/payments" },
+            ].map(w => <Link key={w.label} to={w.link} className={`stat-tile stat-${w.tone}`}>
+                <span className="stat-icon"><Icon name={w.icon} size={20}/></span>
+                <div className="stat-copy"><p>{w.label}</p><h4>{money(w.value)}</h4></div>
+            </Link>)}
         </div>
 
         <div className="dash-grid main">
@@ -197,23 +187,6 @@ export default function Home() {
             <section className="card">
                 <CardHeader icon="chart" tone="primary" title="Class Performance"><span className="card-sub">{data.exam?.name}</span></CardHeader>
                 <div className="card-body perf-list">{data.classPerf.map(c => <div key={c.name} className="perf-row"><span>{c.name}</span><div className="progress"><i style={{ width: `${c.avg}%` }} className={c.avg < 60 ? "low" : c.avg < 70 ? "mid" : ""}/></div><b>{pct(c.avg)}</b></div>)}</div>
-            </section>
-        </div>
-
-        <div className="dash-grid halves">
-            <section className="card">
-                <CardHeader icon="award" tone="indigo" title="Grade Distribution"><span className="card-sub">{data.exam?.name}</span></CardHeader>
-                <div className="card-body donut-body">
-                    <div className="radial large" style={{ background: `conic-gradient(${gradeStops || "#e6eaed 0 100%"})` }}><div><b>{data.ranked.length}</b><small>Students</small></div></div>
-                    <div className="legend-list">{data.gradeMix.map((g, i) => <p key={g.label}><i style={{ background: donutColors[i % donutColors.length] }}/>Grade {g.label}<b>{g.value}</b></p>)}</div>
-                </div>
-            </section>
-            <section className="card">
-                <CardHeader icon="calendar" tone="secondary" title="Upcoming Exams & Events"><Link className="card-link" to="/communication/events">View All</Link></CardHeader>
-                <div className="card-body list-body">{data.upcoming.map(u => <div key={u.title + u.date} className="list-item">
-                    <span className="date-tile"><b>{new Date(u.date + "T00:00:00").getDate()}</b>{new Date(u.date + "T00:00:00").toLocaleDateString("en-US", { month: "short" })}</span>
-                    <div><h6>{u.title}</h6><p>{u.sub}</p></div><div className="list-end"><span className={`badge badge-soft-${u.tag === "Exam" ? "primary" : "info"}`}>{u.tag}</span></div>
-                </div>)}{!data.upcoming.length && <p className="empty-note">Nothing scheduled.</p>}</div>
             </section>
         </div>
     </div>;

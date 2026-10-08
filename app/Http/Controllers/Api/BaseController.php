@@ -133,7 +133,8 @@ class BaseController extends Controller
         $this->logActivity(
             class_basename($this->model) . ' was deleted',
             $model,
-            ['old' => $model->getOriginal()],
+            // the reason typed in the delete dialog is kept for the Trash page
+            ['old' => $model->getOriginal(), 'reason' => request()->input('reason')],
             'deleted'
         );
         return $this->noContentResponse('Resource deleted successfully');

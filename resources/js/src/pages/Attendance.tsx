@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
+import { settle } from "../lib/remote";
 import Icon from "../components/Icon";
 import PageHead from "../components/PageHead";
 import ModuleTabs from "../components/ModuleTabs";
 import StatusBadge from "../components/StatusBadge";
 import DataTable, { Column, sheetFromColumns } from "../components/DataTable";
-import { KpiRow } from "../components/Charts";
-import { exportSheet } from "../lib/spreadsheet";
+import { ExportFormat, exportSheet } from "../lib/spreadsheet";
 import { Attendance as AttendanceRecord, collectionApi, formatDate, recentSchoolDays, StaffAttendance, useDb } from "../lib/schoolData";
 
 const STUDENT_STATUSES: AttendanceRecord["status"][] = ["Present", "Absent", "Late", "Excused"];
@@ -16,7 +16,49 @@ const latestDay = () => recentSchoolDays(1, new Date())[0];
 
 export default function Attendance() {
     const { pathname } = useLocation();
+    if (pathname === "/exams/attendance") return <ExamAttendancePage/>;
     return pathname.endsWith("/staff") ? <StaffAttendancePage/> : <StudentAttendancePage/>;
+}
+
+function ExamAttendancePage() {
+    const { db } = useDb();
+    const { exams, examSchedules, students, classes, examAttendance } = db;
+    const [examId, setExamId] = useState(exams[0]?.id || "");
+    const schedules = useMemo(() => examSchedules.filter(s => s.examId === examId), [examSchedules, examId]);
+    const [scheduleId, setScheduleId] = useState("");
+    useEffect(() => { if (!schedules.some(s => s.id === scheduleId)) setScheduleId(schedules[0]?.id || ""); }, [schedules, scheduleId]);
+    const schedule = schedules.find(s => s.id === scheduleId);
+    const roster = useMemo(() => students.filter(s => s.classId === schedule?.classId && s.status === "Active").sort((a, b) => a.name.localeCompare(b.name)), [students, schedule?.classId]);
+    const [marks, setMarks] = useState<Record<string, { status: AttendanceRecord["status"]; remark: string }>>({});
+    useEffect(() => setMarks(Object.fromEntries(roster.map(student => {
+        const saved = examAttendance.find(a => a.scheduleId === scheduleId && a.studentId === student.id);
+        return [student.id, { status: (saved?.status || "Present") as AttendanceRecord["status"], remark: String(saved?.remark || "") }];
+    }))), [scheduleId, roster.length, examAttendance]); // eslint-disable-line react-hooks/exhaustive-deps
+    const [saving, setSaving] = useState(false);
+    const save = async () => {
+        setSaving(true);
+        await settle(collectionApi("examAttendance").upsertMany(roster.map(student => {
+            const saved = examAttendance.find(a => a.scheduleId === scheduleId && a.studentId === student.id);
+            return { id: saved?.id || "", scheduleId, studentId: student.id, status: marks[student.id]?.status || "Present", remark: marks[student.id]?.remark || "" };
+        })), "Exam attendance saved");
+        setSaving(false);
+    };
+    return <div className="operations-page">
+        <PageHead title="Exam Attendance" description="Record attendance separately for each scheduled exam paper."/>
+        <ModuleTabs group="exams"/>
+        <section className="panel filter-card">
+            <label>Exam<select value={examId} onChange={e => setExamId(e.target.value)}>{exams.map(exam => <option key={exam.id} value={exam.id}>{exam.name}</option>)}</select></label>
+            <label>Scheduled Paper<select value={scheduleId} onChange={e => setScheduleId(e.target.value)}><option value="">Select schedule</option>{schedules.map(item => <option key={item.id} value={item.id}>{item.subject} · {classes.find(c => c.id === item.classId)?.name} · {formatDate(String(item.date))}</option>)}</select></label>
+        </section>
+        <section className="panel template-datatable">
+            <div className="panel-heading"><div><h2>{schedule ? `${schedule.subject} · ${classes.find(c => c.id === schedule.classId)?.name}` : "Choose a scheduled paper"}</h2><p>Attendance here does not alter daily student attendance.</p></div></div>
+            <div className="table-wrap"><table><thead><tr><th>#</th><th>Admission No</th><th>Student</th>{STUDENT_STATUSES.map(status => <th key={status} className="align-center">{status}</th>)}<th>Remark</th></tr></thead><tbody>
+                {roster.map((student, index) => <tr key={student.id}><td>{index + 1}</td><td><span className="record-id">{student.id}</span></td><td><b className="text-title">{student.name}</b></td>{STUDENT_STATUSES.map(status => <td key={status} className="align-center"><input className={`attendance-radio ${status.toLowerCase()}`} type="radio" name={`exam-${student.id}`} checked={marks[student.id]?.status === status} onChange={() => setMarks({ ...marks, [student.id]: { status, remark: marks[student.id]?.remark || "" } })}/></td>)}<td><input className="table-input" value={marks[student.id]?.remark || ""} onChange={e => setMarks({ ...marks, [student.id]: { status: marks[student.id]?.status || "Present", remark: e.target.value } })}/></td></tr>)}
+                {!roster.length && <tr><td colSpan={8} className="dt-empty"><b>No students for this scheduled exam.</b></td></tr>}
+            </tbody></table></div>
+            <div className="attendance-submit"><span className="muted">{examAttendance.filter(a => a.scheduleId === scheduleId).length} recorded</span><button className="btn btn-primary" onClick={save} disabled={saving || !scheduleId || !roster.length}><Icon name="check" size={15}/> Save Exam Attendance</button></div>
+        </section>
+    </div>;
 }
 
 function StudentAttendancePage() {
@@ -30,15 +72,17 @@ function StudentAttendancePage() {
 
     useEffect(() => {
         // load what is already recorded for this class and date
-        setMarks(Object.fromEntries(roster.map(s => { const r = attendance.find(a => a.id === `${date}|${s.id}`); return [s.id, { status: r?.status || "Present", remark: r?.remark || "" }]; })));
-    }, [classId, date, roster.length]); // eslint-disable-line react-hooks/exhaustive-deps
+        setMarks(Object.fromEntries(roster.map(s => { const r = attendance.find(a => a.date === date && a.studentId === s.id); return [s.id, { status: r?.status || "Present", remark: r?.remark || "" }]; })));
+    }, [classId, date, roster.length, attendance]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const recorded = attendance.filter(a => a.date === date && a.classId === classId).length;
-    const tally = (status: string) => roster.filter(s => marks[s.id]?.status === status).length;
-    const save = () => {
+    const [saving, setSaving] = useState(false);
+    const save = async () => {
         const cls = classes.find(c => c.id === classId);
-        collectionApi("attendance").upsertMany(roster.map(s => ({ id: `${date}|${s.id}`, date, studentId: s.id, classId, status: marks[s.id]?.status || "Present", remark: marks[s.id]?.remark || "" })));
-        toast.success(`Attendance saved for ${cls?.name} on ${formatDate(date)}`);
+        setSaving(true);
+        // existing marks keep their record (updated); new ones are added — the whole class in one request
+        await settle(collectionApi("attendance").upsertMany(roster.map(s => { const existing = attendance.find(a => a.date === date && a.studentId === s.id); return { id: existing?.id || `${date}|${s.id}`, date, studentId: s.id, classId, status: marks[s.id]?.status || "Present", remark: marks[s.id]?.remark || "" }; })), `Attendance saved for ${cls?.name} on ${formatDate(date)}`);
+        setSaving(false);
     };
 
     /* ------------------------------- Register -------------------------------- */
@@ -58,10 +102,13 @@ function StudentAttendancePage() {
         { key: "rate", header: "Rate", value: r => Number(r.rate.toFixed(1)), render: r => <StatusBadge value={`${r.rate.toFixed(0)}%`}/> },
     ];
 
+    // exports follow the register as shown (search and sort applied)
+    const shown = useRef<RegisterRow[]>(register);
+    const exportRegister = (format: ExportFormat) => exportSheet(format, `Attendance Register ${classes.find(c => c.id === classId)?.name}`, sheetFromColumns(registerColumns, view === "register" ? shown.current : register));
+
     return <div className="operations-page">
         <PageHead title="Student Attendance" description="Record daily attendance per class and review the attendance register."
-            onPdf={() => exportSheet("pdf", `Attendance Register ${classes.find(c => c.id === classId)?.name}`, sheetFromColumns(registerColumns, register))}
-            onExcel={() => exportSheet("xlsx", `Attendance Register ${classes.find(c => c.id === classId)?.name}`, sheetFromColumns(registerColumns, register))}/>
+            onExport={exportRegister}/>
         <ModuleTabs group="attendance"/>
         <section className="panel filter-card">
             <label>Class<select value={classId} onChange={e => setClassId(e.target.value)}>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
@@ -70,12 +117,6 @@ function StudentAttendancePage() {
             {view === "mark" && <div className="filter-meta"><StatusBadge value={recorded ? "Recorded" : "Not recorded"}/></div>}
         </section>
         {view === "mark" ? <>
-            <KpiRow items={[
-                { label: "Students", value: roster.length, hint: classes.find(c => c.id === classId)?.name },
-                { label: "Present", value: tally("Present") + tally("Late"), hint: `${tally("Late")} late`, tone: "teal" },
-                { label: "Absent", value: tally("Absent"), hint: `${tally("Excused")} excused`, tone: "secondary" },
-                { label: "Attendance Rate", value: `${((tally("Present") + tally("Late")) / Math.max(1, roster.length) * 100).toFixed(1)}%`, hint: formatDate(date), tone: "info" },
-            ]}/>
             <section className="panel template-datatable">
                 <div className="panel-heading"><div><h2>{classes.find(c => c.id === classId)?.name} · {formatDate(date)}</h2><p>Select a status for each student, then save.</p></div><button className="btn btn-light compact" onClick={() => setMarks(Object.fromEntries(roster.map(s => [s.id, { status: "Present", remark: marks[s.id]?.remark || "" }])))}>Mark All Present</button></div>
                 <div className="table-wrap dt-scroll" style={{ maxHeight: 560 }}><table><thead><tr><th>#</th><th>Admission No</th><th>Student</th>{STUDENT_STATUSES.map(s => <th key={s} className="align-center">{s}</th>)}<th>Remark</th></tr></thead>
@@ -83,9 +124,9 @@ function StudentAttendancePage() {
                         {STUDENT_STATUSES.map(status => <td key={status} className="align-center"><input className={`attendance-radio ${status.toLowerCase()}`} type="radio" name={s.id} checked={marks[s.id]?.status === status} onChange={() => setMarks({ ...marks, [s.id]: { status, remark: marks[s.id]?.remark || "" } })} aria-label={`${s.name} ${status}`}/></td>)}
                         <td><input className="table-input" value={marks[s.id]?.remark || ""} onChange={e => setMarks({ ...marks, [s.id]: { status: marks[s.id]?.status || "Present", remark: e.target.value } })} placeholder="Optional"/></td></tr>)}
                         {!roster.length && <tr><td colSpan={8} className="dt-empty"><b>No active students in this class.</b></td></tr>}</tbody></table></div>
-                <div className="attendance-submit"><span className="muted">{recorded ? `Attendance already recorded for ${recorded} students — saving updates it.` : "Not yet recorded for this date."}</span><button className="btn btn-primary" onClick={save} disabled={!roster.length}><Icon name="check" size={15}/> Save Attendance</button></div>
+                <div className="attendance-submit"><span className="muted">{recorded ? `Attendance already recorded for ${recorded} students — saving updates it.` : "Not yet recorded for this date."}</span><button className="btn btn-primary" onClick={save} disabled={saving || !roster.length}><Icon name="check" size={15}/> Save Attendance</button></div>
             </section>
-        </> : <DataTable rows={register} columns={registerColumns} title={`Attendance Register ${classes.find(c => c.id === classId)?.name}`} selectable={false} pageSize={25}/>}
+        </> : <DataTable rows={register} columns={registerColumns} viewRef={shown} title={`Attendance Register ${classes.find(c => c.id === classId)?.name}`} selectable={false} pageSize={25}/>}
     </div>;
 }
 
@@ -100,11 +141,11 @@ function StaffAttendancePage() {
     ].filter(p => !dept || p.department === dept), [teachers, staff, dept]);
     const [rows, setRows] = useState<Record<string, StaffAttendance>>({});
     useEffect(() => {
-        setRows(Object.fromEntries(people.map(p => [p.id, staffAttendance.find(a => a.id === `${date}|${p.id}`) || { id: `${date}|${p.id}`, date, employeeId: p.id, checkIn: "", checkOut: "", status: "Present" as const }])));
-    }, [date, people.length]); // eslint-disable-line react-hooks/exhaustive-deps
+        setRows(Object.fromEntries(people.map(p => [p.id, staffAttendance.find(a => a.date === date && a.employeeId === p.id) || { id: `${date}|${p.id}`, date, employeeId: p.id, checkIn: "", checkOut: "", status: "Present" as const }])));
+    }, [date, people.length, staffAttendance]); // eslint-disable-line react-hooks/exhaustive-deps
     const update = (id: string, patch: Partial<StaffAttendance>) => setRows({ ...rows, [id]: { ...rows[id], ...patch } });
-    const count = (s: string) => people.filter(p => rows[p.id]?.status === s).length;
-    const save = () => { collectionApi("staffAttendance").upsertMany(people.map(p => rows[p.id])); toast.success(`Staff attendance saved for ${formatDate(date)}`); };
+    const [saving, setSaving] = useState(false);
+    const save = async () => { setSaving(true); await settle(collectionApi("staffAttendance").upsertMany(people.map(p => rows[p.id])), `Staff attendance saved for ${formatDate(date)}`); setSaving(false); };
     const departments = [...new Set([...teachers.map(t => t.department), ...staff.map(s => String(s.department))])];
 
     return <div className="operations-page">
@@ -114,19 +155,13 @@ function StaffAttendancePage() {
             <label>Date<input type="date" value={date} onChange={e => setDate(e.target.value)}/></label>
             <label>Department<select value={dept} onChange={e => setDept(e.target.value)}><option value="">All Departments</option>{departments.map(d => <option key={d}>{d}</option>)}</select></label>
         </section>
-        <KpiRow items={[
-            { label: "Employees", value: people.length, hint: dept || "All departments" },
-            { label: "Present", value: count("Present") + count("Late"), hint: `${count("Late")} late`, tone: "teal" },
-            { label: "Absent", value: count("Absent"), tone: "secondary" },
-            { label: "On Leave", value: count("On Leave"), tone: "info" },
-        ]}/>
         <section className="panel template-datatable">
             <div className="table-wrap"><table><thead><tr><th>Employee ID</th><th>Name</th><th>Role</th><th>Department</th><th>Status</th><th>Check-in</th><th>Check-out</th></tr></thead>
                 <tbody>{people.map(p => <tr key={p.id}><td><span className="record-id">{p.id}</span></td><td><b className="text-title">{p.name}</b></td><td>{p.role}</td><td>{p.department}</td>
                     <td><select className="table-input" value={rows[p.id]?.status || "Present"} onChange={e => update(p.id, { status: e.target.value as StaffAttendance["status"] })}>{STAFF_STATUSES.map(s => <option key={s}>{s}</option>)}</select></td>
                     <td><input className="table-input" type="time" value={rows[p.id]?.checkIn || ""} disabled={["Absent", "On Leave"].includes(rows[p.id]?.status)} onChange={e => update(p.id, { checkIn: e.target.value })}/></td>
                     <td><input className="table-input" type="time" value={rows[p.id]?.checkOut || ""} disabled={["Absent", "On Leave"].includes(rows[p.id]?.status)} onChange={e => update(p.id, { checkOut: e.target.value })}/></td></tr>)}</tbody></table></div>
-            <div className="attendance-submit"><span className="muted">{staffAttendance.some(a => a.date === date) ? "Already recorded — saving updates it." : "Not yet recorded for this date."}</span><button className="btn btn-primary" onClick={save}><Icon name="check" size={15}/> Save Attendance</button></div>
+            <div className="attendance-submit"><span className="muted">{staffAttendance.some(a => a.date === date) ? "Already recorded — saving updates it." : "Not yet recorded for this date."}</span><button className="btn btn-primary" onClick={save} disabled={saving}><Icon name="check" size={15}/> Save Attendance</button></div>
         </section>
     </div>;
 }

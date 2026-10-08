@@ -27,7 +27,7 @@ type Props<T extends { id: string }> = {
     existingIds: Set<string>;
     /** Entity-specific conversion. Receives normalised values keyed by field.key. */
     build: (values: Record<string, string>, line: number) => { row?: T; errors: string[] };
-    onImport: (rows: T[]) => { created: number; updated: number };
+    onImport: (rows: T[]) => { created: number; updated: number } | Promise<{ created: number; updated: number }>;
     sampleRows?: string[][];
 };
 
@@ -124,34 +124,36 @@ export default function ImportModal<T extends { id: string }>({ open, onClose, t
     const previewRows = useMemo(() => (parsed || []).filter(p => !onlyErrors || p.errors.length).slice(0, 200), [parsed, onlyErrors]);
     const previewFields = fields.slice(0, 6);
 
-    const commit = () => {
-        const { created, updated } = onImport(toImport.map(p => p.row!));
+    const [busy, setBusy] = useState(false);
+    const commit = async () => {
+        let result: { created: number; updated: number };
+        setBusy(true);
+        try { result = await onImport(toImport.map(p => p.row!)); }
+        catch (error) { toast.error((error as { message?: string })?.message || "Import stopped: the server rejected a row."); setBusy(false); return; }
+        setBusy(false);
+        const { created, updated } = result;
         toast.success(`Import complete: ${created} created, ${updated} updated${invalid.length ? `, ${invalid.length} skipped with errors` : ""}.`);
         close();
     };
 
     const drop = (event: DragEvent) => { event.preventDefault(); setDragging(false); handleFile(event.dataTransfer.files[0]); };
 
-    return <Modal open={open} onClose={close} size="wide" title={`Import ${title}`} subtitle={parsed ? `${fileName} · ${parsed.length} rows read` : "Upload an Excel (.xlsx) or CSV file"}
+    return <Modal open={open} onClose={close} size="wide" title={`Import ${title}`} subtitle={parsed ? `${fileName} · ${parsed.length} rows read` : undefined}
         footer={parsed
-            ? <><button className="btn btn-cancel" onClick={reset}>Choose Another File</button><button className="btn btn-primary" disabled={!toImport.length || missing.length > 0} onClick={commit}><Icon name="upload" size={15}/> Import {toImport.length} Record{toImport.length === 1 ? "" : "s"}</button></>
+            ? <><button className="btn btn-cancel" onClick={reset}>Choose Another File</button><button className="btn btn-primary" disabled={busy || !toImport.length || missing.length > 0} onClick={commit}><Icon name="upload" size={15}/> Import {toImport.length} Record{toImport.length === 1 ? "" : "s"}</button></>
             : <button className="btn btn-cancel" onClick={close}>Cancel</button>}>
         {!parsed ? <div className="import-step">
             <div className={`import-dropzone ${dragging ? "is-dragging" : ""}`} onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={drop} onClick={() => input.current?.click()} role="button" tabIndex={0} onKeyDown={e => (e.key === "Enter" || e.key === " ") && input.current?.click()}>
                 <span><Icon name={loading ? "refresh" : "upload"} size={24}/></span>
                 <b>{loading ? "Reading file…" : "Drag & drop your file here, or click to browse"}</b>
-                <small>Supported formats: .xlsx, .csv — first row must contain column headers</small>
+                <small>.xlsx or .csv · first row must be the column headers</small>
                 <input ref={input} type="file" accept=".xlsx,.csv" hidden onChange={e => handleFile(e.target.files?.[0])}/>
             </div>
-            <div className="import-template">
-                <div><b>Need the right format?</b><p>Download the template, fill in your records, then upload it here.</p></div>
-                <div><button className="btn btn-light" onClick={() => exportXlsx(templateName, template, title)}><Icon name="file" size={15}/> Template .xlsx</button><button className="btn btn-light" onClick={() => exportCsv(templateName, template)}><Icon name="file" size={15}/> Template .csv</button></div>
-            </div>
-            <div className="import-columns">
-                <h4>Columns</h4>
-                <div>{fields.map(field => <span key={field.key} className={field.required ? "required" : ""} title={field.hint || (field.options ? `Allowed: ${field.options.join(", ")}` : undefined)}>{field.label}{field.required && <i>*</i>}{field.options && field.options.length <= 4 && <small>{field.options.join(" / ")}</small>}{field.type === "date" && <small>YYYY-MM-DD</small>}</span>)}</div>
-                <p><i>*</i> required. Rows with an existing ID can update the saved record.</p>
-            </div>
+            <p className="import-help">Need the format? Download the template: <button type="button" className="text-button" onClick={() => exportXlsx(templateName, template, title)}>Excel (.xlsx)</button> or <button type="button" className="text-button" onClick={() => exportCsv(templateName, template)}>CSV</button></p>
+            <dl className="import-fields">
+                <div><dt>Required columns</dt><dd>{fields.filter(f => f.required).map(f => f.label).join(", ") || "None"}</dd></div>
+                <div><dt>Optional columns</dt><dd>{fields.filter(f => !f.required).map(f => f.label).join(", ") || "None"}</dd></div>
+            </dl>
         </div> : <div className="import-step">
             {missing.length > 0 && <div className="import-alert error"><Icon name="alert" size={16}/><div><b>Required columns are missing</b><p>{missing.join(", ")}. Add these headers to the file and upload it again.</p></div></div>}
             <div className="import-summary">

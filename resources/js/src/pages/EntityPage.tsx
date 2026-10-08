@@ -1,18 +1,21 @@
-import { ChangeEvent, FormEvent, useMemo, useState } from "react";
+import { ChangeEvent, FormEvent, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import Icon from "../components/Icon";
 import Modal from "../components/Modal";
+import DeleteDialog from "../components/DeleteDialog";
 import PageHead from "../components/PageHead";
 import ModuleTabs from "../components/ModuleTabs";
+import FilterBar, { FilterDef } from "../components/FilterBar";
 import StatusBadge from "../components/StatusBadge";
 import Avatar, { PersonCell } from "../components/Avatar";
 import SearchSelect, { Choice } from "../components/SearchSelect";
 import DataTable, { Column, sheetFromColumns } from "../components/DataTable";
 import ImportModal, { ImportField } from "../components/ImportModal";
-import { KpiRow } from "../components/Charts";
-import { exportSheet } from "../lib/spreadsheet";
-import { CollectionApi, collectionApi, formatDate, nextId, Rec, useDb } from "../lib/schoolData";
+import { ExportFormat, exportSheet } from "../lib/spreadsheet";
+import { CollectionApi, collectionApi, formatDate, nextId, Rec, SYSTEM_ACTOR, useDb } from "../lib/schoolData";
+import { apiError } from "../lib/remote";
+import axiosInstance from "../utils/axios";
 import { EntityConfig, entityForPath, Field } from "../lib/entities";
 import RecordDetails from "./RecordDetails";
 
@@ -28,39 +31,21 @@ export default function EntityPage() {
     return config ? <EntityView key={config.path} config={config}/> : null;
 }
 
-/** Resizes an uploaded photo so it fits comfortably in local storage. */
-const readPhoto = (file: File) => new Promise<string>((resolve, reject) => {
-    if (!/^image\//.test(file.type) || file.size > 2 * 1024 * 1024) { reject(new Error("Choose a JPEG or PNG image up to 2 MB.")); return; }
-    const reader = new FileReader();
-    reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-            const size = 160, canvas = document.createElement("canvas");
-            const scale = Math.max(size / img.width, size / img.height);
-            canvas.width = canvas.height = size;
-            canvas.getContext("2d")!.drawImage(img, (size - img.width * scale) / 2, (size - img.height * scale) / 2, img.width * scale, img.height * scale);
-            resolve(canvas.toDataURL("image/jpeg", 0.82));
-        };
-        img.onerror = () => reject(new Error("The image could not be read."));
-        img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
-});
-
 function EntityView({ config }: { config: EntityConfig }) {
     const { db, version } = useDb();
     const rows = db[config.key] as unknown as Rec[];
     const api = collectionApi(config.key) as unknown as CollectionApi<Rec>;
     const statusField = config.fields.find(f => f.key === "status" && f.options);
-    const [statusTab, setStatusTab] = useState("All");
     const [filters, setFilters] = useState<Record<string, string>>({});
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<Rec | null>(null);
     const [values, setValues] = useState<Record<string, string>>({});
+    const [initialValues, setInitialValues] = useState<Record<string, string>>({});
     const [errors, setErrors] = useState<string[]>([]);
     const [deleting, setDeleting] = useState<Rec[] | null>(null);
     const [importOpen, setImportOpen] = useState(false);
     const [viewing, setViewing] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
 
     const choices = useMemo(() => Object.fromEntries(config.fields.map(f => [f.key, f.choices ? f.choices(db) : f.options ? f.options.map(o => ({ value: o, label: o })) : null])) as Record<string, Choice[] | null>,
         [config, version]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -72,7 +57,9 @@ function EntityView({ config }: { config: EntityConfig }) {
     /* -------------------------------- Columns -------------------------------- */
     const columns = useMemo<Column<Rec>[]>(() => {
         const cols: Column<Rec>[] = [{ key: "id", header: config.idLabel, render: r => <span className="record-id">{r.id}</span> }];
-        config.fields.filter(f => f.key !== "id" && f.key !== "status" && (f.list ?? f.type !== "textarea")).forEach(f => cols.push({
+        // Keep operational tables readable: forms may contain many fields, but tables show only
+        // the first six useful fields. Long notes stay in the details view unless explicitly listed.
+        config.fields.filter(f => f.key !== "id" && f.key !== "status" && (f.list ?? f.type !== "textarea")).slice(0, 6).forEach(f => cols.push({
             key: f.key, header: f.label,
             value: r => f.type === "money" || f.type === "number" ? Number(r[f.key] ?? 0) : f.type === "date" || f.type === "month" ? String(r[f.key] ?? "") : label(f, r[f.key]),
             render: r => {
@@ -80,6 +67,7 @@ function EntityView({ config }: { config: EntityConfig }) {
                 if (config.person?.nameKey === f.key) return <PersonCell name={String(raw)} sub={config.person.subKey ? label(config.fields.find(x => x.key === config.person!.subKey) || f, r[config.person.subKey]) : undefined} photo={r.photo ? String(r.photo) : undefined}/>;
                 if (f.type === "money") return raw === "" || raw === undefined ? "—" : money(Number(raw));
                 if (f.type === "date") return formatDate(String(raw ?? ""));
+                if (f.type === "textarea") { const text = String(raw ?? ""); return text ? <span className="cell-long" title={text}>{text}</span> : "—"; }
                 if (f.type === "month") return monthLabel(String(raw ?? ""));
                 const text = label(f, raw);
                 return config.primary === f.key ? <b className="text-title">{text || "—"}</b> : text || "—";
@@ -87,18 +75,29 @@ function EntityView({ config }: { config: EntityConfig }) {
         }));
         cols.push(...(config.extraColumns?.(db) || []));
         if (statusField) cols.push({ key: "status", header: "Status", render: r => <StatusBadge value={String(r.status || "")}/> });
+        // last column before the actions: the user who added or last changed the record
+        cols.push({ key: "updatedBy", header: "Who", value: r => String(r.updatedBy || SYSTEM_ACTOR) });
         return cols;
     }, [config, version, choices]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const visible = useMemo(() => rows.filter(r => (statusTab === "All" || r.status === statusTab) && config.fields.every(f => !filters[f.key] || String(r[f.key]) === filters[f.key])), [rows, statusTab, filters, config]);
-    const counts = statusField ? Object.fromEntries(statusField.options!.map(o => [o, rows.filter(r => r.status === o).length])) : {};
+    // every dropdown field with a manageable number of options becomes a one-line filter
+    const filterDefs: FilterDef[] = config.fields.filter(f => f.filter !== false && choices[f.key] && choices[f.key]!.length <= 40).map(f => ({ key: f.key, label: f.label, options: choices[f.key]! }));
+    const dateField = config.fields.find(f => f.key === config.dateFilter);
+    const visible = useMemo(() => rows.filter(r => config.fields.every(f => !filters[f.key] || String(r[f.key]) === filters[f.key])
+        && (!dateField || ((!filters.from || String(r[dateField.key] || "") >= filters.from) && (!filters.to || String(r[dateField.key] || "") <= filters.to)))), [rows, filters, config, dateField]);
 
     /* --------------------------------- Form ---------------------------------- */
-    const formFields = config.fields;
+    // generated fields (codes) are filled in by the system, never typed
+    const formFields = config.fields.filter(f => !f.generated);
     const defaults = () => Object.fromEntries(formFields.map(f => [f.key, typeof f.default === "function" ? f.default(db) : f.default ?? ""]));
     const openCreate = () => { setEditing(null); setErrors([]); setValues(defaults()); setFormOpen(true); };
-    const openEdit = (row: Rec) => { setEditing(row); setErrors([]); setValues(Object.fromEntries(Object.entries(row).map(([k, v]) => [k, String(v ?? "")]))); setFormOpen(true); };
+    const openEdit = (row: Rec) => { const current = Object.fromEntries(Object.entries(row).map(([k, v]) => [k, String(v ?? "")])); setEditing(row); setErrors([]); setValues(current); setInitialValues(current); setFormOpen(true); };
+    // when editing, the Save button stays disabled until a value differs from the saved record
+    const dirty = !editing || Object.keys({ ...initialValues, ...values }).some(key => (values[key] ?? "") !== (initialValues[key] ?? ""));
     const set = (key: string, value: string) => setValues(current => ({ ...current, [key]: value }));
+
+    /** New record ids come from Numbering & References when the module has a rule, otherwise from its prefix. */
+    const newId = (row: Rec, taken: Rec[]) => config.idGenerator ? config.idGenerator(row, taken.map(r => String(r.id))) : nextId(config.idPrefix || "", taken, config.idSize);
 
     /** Converts raw string values into a record and validates it. */
     const buildRow = (input: Record<string, string>, editingId: string | null, base: Rec | null): { row?: Rec; errors: string[] } => {
@@ -136,33 +135,47 @@ function EntityView({ config }: { config: EntityConfig }) {
         return custom.length ? { errors: custom } : { row, errors: [] };
     };
 
-    const save = (event: FormEvent) => {
+    const save = async (event: FormEvent) => {
         event.preventDefault();
+        if (busy) return;
         const built = buildRow(values, editing?.id ?? null, editing);
         if (!built.row) { setErrors(built.errors); return; }
-        const row = built.row;
-        if (!row.id) row.id = nextId(config.idPrefix || "", rows, config.idSize);
-        if (editing) api.update(row); else api.add(row);
+        let row = built.row;
+        if (!row.id) row.id = newId(row, rows);
+        const result = editing ? api.update(row) : api.add(row);
+        if (result instanceof Promise) {
+            // saved in the database: the server gives the record its id and may reject it (duplicates, rules …)
+            setBusy(true);
+            try { row = (await result) as Rec || row; } catch (error) { setErrors([apiError(error)]); return; } finally { setBusy(false); }
+        }
         config.afterSave?.(row, db);
-        toast.success(`${config.singular} ${editing ? "updated" : `${row.id} created`}`);
+        const name = api.remote ? String(row[config.primary || ""] || row.name || row.id) : row.id;
+        toast.success(`${config.singular} ${editing ? "updated" : `${name} created`}`);
         setFormOpen(false);
     };
 
     const uploadPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         if (!file) return;
-        try { set("photo", await readPhoto(file)); } catch (error) { toast.error(error instanceof Error ? error.message : "Upload failed"); }
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 2 * 1024 * 1024) { toast.error("Choose a JPEG, PNG or WebP image up to 2 MB."); return; }
+        const body = new FormData();
+        body.append("photo", file);
+        try {
+            const response = await axiosInstance.post("/school/uploads/photo", body, { headers: { "Content-Type": "multipart/form-data" } });
+            set("photo", String(response.data?.data?.url || ""));
+        } catch (error) { toast.error(apiError(error)); }
         event.target.value = "";
     };
 
     /* -------------------------------- Delete --------------------------------- */
     const guard = deleting ? config.deleteGuard?.(deleting, db) ?? null : null;
-    const confirmDelete = () => {
+    const confirmDelete = async (reason: string) => {
         if (!deleting || guard) return;
         const ids = new Set(deleting.map(d => d.id));
-        api.removeMany([...ids]);
+        // every table is in the database: the server keeps the reason in the activity log (Trash page)
+        try { await api.removeMany([...ids], reason); } catch (error) { toast.error(apiError(error)); return; }
         config.afterDelete?.(ids, db);
-        toast.success(`${ids.size} record${ids.size === 1 ? "" : "s"} deleted`);
+        toast.success(`${config.singular} deleted`);
         if (viewing && ids.has(viewing)) setViewing(null);
         setDeleting(null);
     };
@@ -174,11 +187,13 @@ function EntityView({ config }: { config: EntityConfig }) {
     ];
     const sampleRows = rows.slice(0, 2).map(r => importFields.map(f => f.key === "id" ? String(r.id) : label(config.fields.find(x => x.key === f.key)!, r[f.key])));
 
-    const exportAll = (format: "pdf" | "xlsx") => exportSheet(format, config.title, sheetFromColumns(columns.filter(c => c.key !== "photo"), visible));
+    // exports follow the table: filters, search text, sort order and any ticked rows
+    const shown = useRef<Rec[]>(visible);
+    const exportAll = (format: ExportFormat) => exportSheet(format, config.title, sheetFromColumns(columns, shown.current), `${shown.current.length} of ${rows.length} records`);
 
     const viewingRow = viewing ? rows.find(r => r.id === viewing) : null;
     const formModal = <Modal open={formOpen} onClose={() => setFormOpen(false)} title={`${editing ? "Edit" : "Add"} ${config.singular}`} size="wide"
-        footer={<><button className="btn btn-cancel" onClick={() => setFormOpen(false)}>Cancel</button><button className="btn btn-primary" form="entity-form">{editing ? "Save Changes" : `Add ${config.singular}`}</button></>}>
+        footer={<><button className="btn btn-cancel" onClick={() => setFormOpen(false)}>Cancel</button><button className="btn btn-primary" form="entity-form" disabled={!dirty || busy}>{busy ? "Saving…" : editing ? "Save Changes" : `Add ${config.singular}`}</button></>}>
         <form id="entity-form" className="form-grid clean-form" onSubmit={save} noValidate>
             {config.person && <div className="image-upload-row full">
                 <div className="image-placeholder">{values.photo ? <img src={values.photo} alt=""/> : values[config.person.nameKey] ? <Avatar name={values[config.person.nameKey]} size="xl"/> : <><Icon name="plus" size={18}/>Add Image</>}</div>
@@ -187,14 +202,25 @@ function EntityView({ config }: { config: EntityConfig }) {
             {errors.length > 0 && <div className="form-errors full"><Icon name="alert" size={16}/><ul>{errors.map(e => <li key={e}>{e}</li>)}</ul></div>}
             {formFields.map(field => {
                 const value = values[field.key] ?? "";
-                const options = choices[field.key];
+                // a field can show richer choices in the form than in the table (e.g. name -- phone -- balance)
+                const options = field.formChoices ? field.formChoices(db) : choices[field.key];
                 const readOnly = field.key === "id" && !!editing;
+                if (editing && field.lockOnEdit) {
+                    // the value is fixed once saved: show it, but it cannot be changed here
+                    const shown = choices[field.key]?.find(o => o.value === value)?.label ?? (field.type === "money" && value !== "" ? money(Number(value)) : value);
+                    const firstLocked = formFields.find(f => f.lockOnEdit)?.key === field.key;
+                    return <label key={field.key} className={`field ${field.full ? "full" : ""}`}>
+                        <span>{field.label}</span>
+                        <input readOnly disabled value={String(shown || "—")}/>
+                        {firstLocked && <small className="field-hint">{field.lockOnEdit}</small>}
+                    </label>;
+                }
                 return <label key={field.key} className={`field ${field.full ? "full" : ""}`}>
                     <span>{field.label}{field.required && <i> *</i>}</span>
                     {options
                         ? options.length > 12
                             ? <SearchSelect value={value} onChange={v => set(field.key, v)} choices={options} placeholder={`Select ${field.label.toLowerCase()}`}/>
-                            : <select value={value} onChange={e => set(field.key, e.target.value)}><option value="">Select</option>{options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+                            : <select value={value} onChange={e => set(field.key, e.target.value)}><option value="">Select</option>{options.map(o => <option key={o.value} value={o.value}>{o.pick || o.label}</option>)}</select>
                         : field.type === "textarea"
                             ? <textarea rows={3} value={value} onChange={e => set(field.key, e.target.value)} placeholder={field.placeholder}/>
                             : <input readOnly={readOnly} type={field.type === "money" ? "number" : field.type && ["date", "month", "time", "email", "number"].includes(field.type) ? field.type : "text"} step={field.type === "money" ? "0.01" : undefined} min={field.min} max={field.max} placeholder={field.placeholder} value={value} onChange={e => set(field.key, e.target.value)}/>}
@@ -210,27 +236,25 @@ function EntityView({ config }: { config: EntityConfig }) {
     </>;
 
     return <>
-        <PageHead title={config.title} description={config.description} onPdf={() => exportAll("pdf")} onExcel={() => exportAll("xlsx")} onRefresh={() => { setStatusTab("All"); setFilters({}); }}>
+        <PageHead title={config.title} description={config.description} onExport={exportAll} onRefresh={() => setFilters({})}>
             <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><Icon name="upload" size={16}/> Import</button>
             <button className="btn btn-primary" onClick={openCreate}><Icon name="plus" size={16}/> Add {config.singular}</button>
         </PageHead>
         <ModuleTabs group={config.group}/>
-        {config.kpis && <KpiRow items={config.kpis(rows, db)}/>}
-        {statusField && <div className="status-tabs">{["All", ...statusField.options!].map(item => <button key={item} className={statusTab === item ? "active" : ""} onClick={() => setStatusTab(item)}>{item === "All" ? "All" : item}<span>{item === "All" ? rows.length : counts[item]}</span></button>)}</div>}
         <DataTable
             rows={visible}
             columns={columns}
             title={config.title}
             searchPlaceholder="Search"
-            filters={config.fields.filter(f => f.filter && f.key !== "status").map(f => <select key={f.key} value={filters[f.key] || ""} onChange={e => setFilters({ ...filters, [f.key]: e.target.value })}><option value="">{f.label}</option>{choices[f.key]?.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>)}
+            viewRef={shown}
+            filters={<FilterBar filters={filterDefs} values={filters} onChange={setFilters} dateLabel={dateField?.label}/>}
             actions={row => <>
                 {config.hasDetails && <button title="View" onClick={() => setViewing(row.id)}><Icon name="eye" size={14}/></button>}
                 <button title="Edit" onClick={() => openEdit(row)}><Icon name="edit" size={14}/></button>
                 <button className="danger" title="Delete" onClick={() => setDeleting([row])}><Icon name="delete" size={14}/></button>
             </>}
             bulkActions={(selected, clear) => <>
-                {statusField && <select className="bulk-status" value="" onChange={e => { if (!e.target.value) return; api.upsertMany(selected.map(r => ({ ...r, status: e.target.value }))); toast.success(`${selected.length} records set to ${e.target.value}`); clear(); }}><option value="">Change status…</option>{statusField.options!.map(o => <option key={o}>{o}</option>)}</select>}
-                <button className="btn btn-danger compact" onClick={() => setDeleting(selected)}><Icon name="delete" size={13}/> Delete</button>
+                {statusField && <select className="bulk-status" value="" onChange={e => { if (!e.target.value) return; const value = e.target.value; Promise.resolve(api.upsertMany(selected.map(r => ({ ...r, status: value })))).then(() => { toast.success(`${selected.length} records set to ${value}`); clear(); }, error => toast.error(apiError(error))); }}><option value="">Change status…</option>{statusField.options!.map(o => <option key={o}>{o}</option>)}</select>}
             </>}
         />
         {formModal}
@@ -244,14 +268,14 @@ function EntityView({ config }: { config: EntityConfig }) {
             }}
             onImport={items => {
                 const assigned: Rec[] = [];
-                items.forEach(item => assigned.push(item.id.startsWith(NEW_ID) ? { ...item, id: nextId(config.idPrefix || "", [...rows, ...assigned], config.idSize) } : item));
+                items.forEach(item => assigned.push(item.id.startsWith(NEW_ID) ? { ...item, id: newId(item, [...rows, ...assigned]) } : item));
                 const result = api.upsertMany(assigned);
+                if (result instanceof Promise) return result.then(counts => { if (config.afterSave) assigned.forEach(row => config.afterSave!(row, db)); return counts; }, error => { throw new Error(apiError(error)); });
                 if (config.afterSave) assigned.forEach(row => config.afterSave!(row, db));
                 return result;
             }}
             sampleRows={sampleRows}/>
-        <Modal variant="confirm" open={!!deleting} onClose={() => setDeleting(null)} title={`Delete ${deleting && deleting.length > 1 ? `${deleting.length} records` : config.singular}`}
-            subtitle={guard || `Are you sure you want to delete ${deleting && deleting.length > 1 ? "these records" : "this record"}? ${deleting ? config.deleteNote?.(deleting, db) || "" : ""}`}
-            footer={<><button className="btn btn-cancel" onClick={() => setDeleting(null)}>{guard ? "Close" : "Cancel"}</button>{!guard && <button className="btn btn-delete-confirm" onClick={confirmDelete}>Yes Delete</button>}</>}><></></Modal>
+<DeleteDialog open={!!deleting} onClose={() => setDeleting(null)} title={`Delete ${config.singular}`} blocked={guard}
+            message={`Are you sure you want to delete this record? ${deleting ? config.deleteNote?.(deleting, db) || "" : ""}`} onDelete={confirmDelete}/>
     </>;
 }

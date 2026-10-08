@@ -1,33 +1,139 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import Icon from "../components/Icon";
 import PageHead from "../components/PageHead";
 import Modal from "../components/Modal";
+import DataTable, { Column } from "../components/DataTable";
+import axiosInstance from "../utils/axios";
+import { apiError, reloadAll } from "../lib/remote";
 
-const initialLogs=[
- {id:"AUD-2026-1048",user:"Ahmed (Teacher)",action:"Changed Math Mark",module:"Examination Marks",oldValue:"72",newValue:"82",ip:"192.168.1.12",date:"25 Sep 2026 · 10:32 AM",status:"Success"},
- {id:"AUD-2026-1047",user:"Amina Yusuf (Admin)",action:"Changed Student Status",module:"Students",oldValue:"Pending",newValue:"Active",ip:"192.168.1.18",date:"25 Sep 2026 · 09:48 AM",status:"Success"},
- {id:"AUD-2026-1046",user:"Hassan Ali (Accountant)",action:"Updated Payment",module:"Payments",oldValue:"$400",newValue:"$450",ip:"102.68.14.22",date:"24 Sep 2026 · 03:15 PM",status:"Success"},
- {id:"AUD-2026-1045",user:"Admin User",action:"Changed Role Permission",module:"Permissions",oldValue:"Create: No",newValue:"Create: Yes",ip:"192.168.1.12",date:"24 Sep 2026 · 01:05 PM",status:"Success"},
- {id:"AUD-2026-1044",user:"Maryan Omar (Accountant)",action:"Updated Expense",module:"Expenses",oldValue:"$920",newValue:"$945",ip:"192.168.1.24",date:"23 Sep 2026 · 11:37 AM",status:"Success"},
- {id:"AUD-2026-1043",user:"Admin User",action:"Updated Employee Salary",module:"Salaries",oldValue:"$650",newValue:"$700",ip:"192.168.1.12",date:"22 Sep 2026 · 02:10 PM",status:"Success"},
-];
-const initialTrash=[
- {id:"STU-0091",name:"Abdiqani Warsame",type:"Student",deletedBy:"Admin User",date:"Sep 28, 2026 03:22 PM"},
- {id:"TCH-0018",name:"Safiya Mohamed",type:"Teacher",deletedBy:"Admin User",date:"Sep 27, 2026 11:04 AM"},
- {id:"EXP-0412",name:"Laboratory supplies",type:"Expense",deletedBy:"Hassan Ali",date:"Sep 26, 2026 01:18 PM"},
- {id:"USR-0024",name:"Old Staff Account",type:"User",deletedBy:"Admin User",date:"Sep 24, 2026 09:46 AM"},
-];
+/** One entry of the server's activity log (see ActivityController). */
+type Entry = {
+    id: string; module: string; event: string; description: string; type: string; recordId: string; recordName: string;
+    changes: { field: string; old: string; new: string }[]; reason: string; user: string; ip: string; date: string;
+    restorable?: boolean;
+};
 
-export default function SystemPage(){
- const {pathname}=useLocation(),isTrash=pathname==="/trash";
- const [search,setSearch]=useState(""),[trash,setTrash]=useState(initialTrash),[selected,setSelected]=useState<any>(null),[removing,setRemoving]=useState<any>(null);
- const rows=useMemo(()=>isTrash?trash.filter(x=>`${x.name} ${x.type} ${x.id}`.toLowerCase().includes(search.toLowerCase())):initialLogs.filter(x=>`${x.user} ${x.action} ${x.module}`.toLowerCase().includes(search.toLowerCase())),[isTrash,search,trash]);
- const restore=(item:any)=>{setTrash(current=>current.filter(x=>x.id!==item.id));toast.success(`${item.name} restored`)};
- const removeForever=()=>{setTrash(current=>current.filter(x=>x.id!==removing.id));toast.success("Item permanently deleted from this frontend demo");setRemoving(null)};
- return <><PageHead title={isTrash?"Trash":"Activity Logs"} description={isTrash?"Restore deleted records or permanently remove them.":"Review account activity and important changes across the school system."}/>
- <section className="panel template-datatable audit-table"><div className="panel-toolbar"><div className="table-search"><Icon name="search" size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search audit trail"/></div><div className="table-tools"><select><option>{isTrash?"All Record Types":"All Sensitive Modules"}</option><option>Examination Marks</option><option>Student Status</option><option>Payments</option><option>Discounts</option><option>Expenses</option><option>Salaries</option><option>Permissions</option></select></div></div><div className="table-wrap"><table><thead>{isTrash?<tr><th><input type="checkbox"/></th><th>ID</th><th>Deleted Record</th><th>Type</th><th>Deleted By</th><th>Deleted On</th><th></th></tr>:<tr><th>Reference</th><th>Who</th><th>What Changed</th><th>Module</th><th>Old Value</th><th>New Value</th><th>When</th><th></th></tr>}</thead><tbody>{rows.map((item:any)=>isTrash?<tr key={item.id}><td><input type="checkbox"/></td><td><b className="record-id">{item.id}</b></td><td><b>{item.name}</b></td><td>{item.type}</td><td>{item.deletedBy}</td><td>{item.date}</td><td><div className="row-actions"><button title="Restore" onClick={()=>restore(item)}>↻</button><button className="danger" title="Delete Permanently" onClick={()=>setRemoving(item)}><Icon name="delete" size={15}/></button></div></td></tr>:<tr key={item.id}><td><b className="record-id">{item.id}</b></td><td><b>{item.user}</b></td><td>{item.action}</td><td>{item.module}</td><td><span className="audit-old">{item.oldValue}</span></td><td><span className="audit-new">{item.newValue}</span></td><td>{item.date}</td><td><div className="row-actions"><button title="View audit entry" onClick={()=>setSelected(item)}><Icon name="eye" size={15}/></button></div></td></tr>)}</tbody></table></div><div className="datatable-footer"><div>Row Per Page <select><option>10</option><option>25</option></select> Entries</div><div className="circle-pagination"><button>‹</button><b>1</b><button>›</button></div></div></section>
- <Modal open={!!selected} onClose={()=>setSelected(null)} title="Activity Details" footer={<button className="btn btn-primary" onClick={()=>setSelected(null)}>Close</button>}>{selected&&<div className="log-details"><p><span>Activity ID</span><b>{selected.id}</b></p><p><span>User</span><b>{selected.user}</b></p><p><span>Action</span><b>{selected.action}</b></p><p><span>Module</span><b>{selected.module}</b></p><p><span>IP Address</span><b>{selected.ip}</b></p><p><span>Date & Time</span><b>{selected.date}</b></p></div>}</Modal>
- <Modal variant="confirm" open={!!removing} onClose={()=>setRemoving(null)} title="Delete Permanently" subtitle="This record cannot be restored after permanent deletion." footer={<><button className="btn btn-cancel" onClick={()=>setRemoving(null)}>Cancel</button><button className="btn btn-delete-confirm" onClick={removeForever}>Yes, Delete</button></>}><></></Modal></>;
+const toEntry = (a: any): Entry => ({
+    id: String(a.id), module: a.module || "", event: a.event || "", description: a.description || "", type: a.type || "", recordId: a.record_id || "",
+    recordName: a.record_name || "", changes: a.changes || [], reason: a.reason || "", user: a.user || "System", ip: a.ip || "", date: a.date || "", restorable: !!a.restorable,
+});
+const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso || "—" : d.toLocaleString("en-US", { month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }); };
+const EVENTS = ["created", "updated", "deleted", "restored", "graduated", "login", "logout"];
+const label = (event: string) => event ? event[0].toUpperCase() + event.slice(1).replace(/_/g, " ") : "—";
+
+/** Activity Logs (/logs) and Trash (/trash), both read from the server's activity log. */
+export default function SystemPage() {
+    const { pathname } = useLocation();
+    return pathname === "/trash" ? <Trash/> : <ActivityLogs/>;
+}
+
+function ActivityLogs() {
+    const [rows, setRows] = useState<Entry[]>([]);
+    const [modules, setModules] = useState<string[]>([]);
+    const [filters, setFilters] = useState({ module: "", event: "", from: "", to: "" });
+    const [loading, setLoading] = useState(true);
+    const [selected, setSelected] = useState<Entry | null>(null);
+
+    const load = () => {
+        setLoading(true);
+        axiosInstance.get("/school/activity", { params: { per_page: 100, ...filters } })
+            .then(r => { setRows((r.data?.data || []).map(toEntry)); setModules(r.data?.modules || []); })
+            .catch(error => toast.error(apiError(error)))
+            .finally(() => setLoading(false));
+    };
+    useEffect(load, [filters]); // eslint-disable-line react-hooks/exhaustive-deps
+    const set = (key: keyof typeof filters, value: string) => setFilters(current => ({ ...current, [key]: value }));
+
+    const columns: Column<Entry>[] = [
+        { key: "date", header: "When", value: e => e.date, render: e => when(e.date) },
+        { key: "user", header: "Who", render: e => <b>{e.user}</b> },
+        { key: "description", header: "What Happened", value: e => `${e.description} ${e.recordName}`, render: e => <span>{e.description}{e.recordName && !e.description.includes(e.recordName) && <b> · {e.recordName}</b>}</span> },
+        { key: "module", header: "Module" },
+        { key: "event", header: "Action", value: e => label(e.event) },
+        { key: "old", header: "Old Value", value: e => e.changes[0] ? `${e.changes[0].field}: ${e.changes[0].old}` : "—", render: e => e.changes[0] ? <span className="audit-old">{e.changes[0].field}: {e.changes[0].old}</span> : "—" },
+        { key: "new", header: "New Value", value: e => e.changes[0] ? `${e.changes[0].field}: ${e.changes[0].new}` : "—", render: e => e.changes[0] ? <span className="audit-new">{e.changes[0].new}{e.changes.length > 1 && <small> +{e.changes.length - 1} more</small>}</span> : "—" },
+        { key: "ip", header: "IP Address", value: e => e.ip || "—" },
+    ];
+
+    return <>
+        <PageHead title="Activity Logs" description="Who changed what and when, across the school system (latest 100 for the filters chosen)."/>
+        <DataTable rows={rows} columns={columns} title="Activity Logs" selectable={false} emptyText={loading ? "Loading activity…" : "No activity for these filters."} initialSort={{ key: "date", dir: "desc" }}
+            filters={<>
+                <select value={filters.module} onChange={e => set("module", e.target.value)} aria-label="Module"><option value="">All modules</option>{modules.map(m => <option key={m} value={m}>{m.replace(/([a-z])([A-Z])/g, "$1 $2")}</option>)}</select>
+                <select value={filters.event} onChange={e => set("event", e.target.value)} aria-label="Action"><option value="">All actions</option>{EVENTS.map(e => <option key={e} value={e}>{label(e)}</option>)}</select>
+                <input type="date" value={filters.from} onChange={e => set("from", e.target.value)} aria-label="From"/>
+                <input type="date" value={filters.to} onChange={e => set("to", e.target.value)} aria-label="To"/>
+            </>}
+            actions={e => <button title="View details" onClick={() => setSelected(e)}><Icon name="eye" size={15}/></button>}/>
+        <Modal open={!!selected} onClose={() => setSelected(null)} title="Activity Details" footer={<button className="btn btn-primary" onClick={() => setSelected(null)}>Close</button>}>
+            {selected && <div className="log-details">
+                <p><span>Activity ID</span><b>{selected.id}</b></p>
+                <p><span>Who</span><b>{selected.user}</b></p>
+                <p><span>What happened</span><b>{selected.description}</b></p>
+                {selected.recordName && <p><span>Record</span><b>{selected.recordName}{selected.recordId && selected.recordId !== selected.recordName ? ` (${selected.recordId})` : ""}</b></p>}
+                <p><span>Module</span><b>{selected.module}</b></p>
+                {selected.reason && <p><span>Reason</span><b>{selected.reason}</b></p>}
+                <p><span>IP Address</span><b>{selected.ip || "—"}</b></p>
+                <p><span>Date & Time</span><b>{when(selected.date)}</b></p>
+                {selected.changes.length > 0 && <table className="log-changes"><thead><tr><th>Field</th><th>Old</th><th>New</th></tr></thead><tbody>{selected.changes.map(c => <tr key={c.field}><td>{c.field}</td><td><span className="audit-old">{c.old}</span></td><td><span className="audit-new">{c.new}</span></td></tr>)}</tbody></table>}
+            </div>}
+        </Modal>
+    </>;
+}
+
+function Trash() {
+    const [server, setServer] = useState<Entry[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [removing, setRemoving] = useState<Entry | null>(null);
+    const [busy, setBusy] = useState(false);
+    const rows = server;
+
+    const load = () => {
+        setLoading(true);
+        axiosInstance.get("/school/trash").then(r => setServer((r.data?.data || []).map(toEntry))).catch(error => toast.error(apiError(error))).finally(() => setLoading(false));
+    };
+    useEffect(load, []);
+
+    const restore = async (item: Entry) => {
+        if (busy) return;
+        setBusy(true);
+        try {
+            await axiosInstance.post(`/school/trash/${item.id}/restore`);
+            toast.success(`${item.recordName || item.type} restored`);
+            load();
+            void reloadAll();   // the restored record shows again on its page
+        } catch (error) { toast.error(apiError(error)); }
+        finally { setBusy(false); }
+    };
+    const removeForever = async () => {
+        if (!removing || busy) return;
+        setBusy(true);
+        try { await axiosInstance.delete(`/school/trash/${removing.id}`); toast.success("Removed permanently"); setRemoving(null); load(); }
+        catch (error) { toast.error(apiError(error)); }
+        finally { setBusy(false); }
+    };
+
+    const columns: Column<Entry>[] = [
+        { key: "recordId", header: "ID", render: e => <b className="record-id">{e.recordId || "—"}</b> },
+        { key: "recordName", header: "Deleted Record", render: e => <b>{e.recordName || e.description}</b> },
+        { key: "type", header: "Type" },
+        { key: "reason", header: "Reason", render: e => <span className="reason-cell" title={e.reason}>{e.reason || "—"}</span> },
+        { key: "user", header: "Deleted By" },
+        { key: "date", header: "Deleted On", value: e => e.date, render: e => when(e.date) },
+    ];
+
+    return <>
+        <PageHead title="Trash" description="Deleted records with the reason given. Restore them, or remove them for good."/>
+        <DataTable rows={rows} columns={columns} title="Trash" selectable={false} initialSort={{ key: "date", dir: "desc" }}
+            emptyText={loading ? "Loading trash…" : "Trash is empty. Deleted records appear here with the reason given."}
+            actions={e => <>
+                {e.restorable ? <button title="Restore" disabled={busy} onClick={() => void restore(e)}><Icon name="refresh" size={15}/></button> : <span className="muted-small" title="Removed for good (only the history is kept)">History</span>}
+                <button className="danger" title={e.restorable ? "Delete permanently" : "Remove from the list"} onClick={() => setRemoving(e)}><Icon name="delete" size={15}/></button>
+            </>}/>
+        <Modal variant="confirm" open={!!removing} onClose={() => setRemoving(null)} title={removing?.restorable ? "Delete Permanently" : "Remove from Trash"}
+            subtitle={removing?.restorable ? "This record cannot be restored after permanent deletion." : "The record is already gone; this only removes the entry from the trash list (the activity log keeps it)."}
+            footer={<><button className="btn btn-cancel" onClick={() => setRemoving(null)}>Cancel</button><button className="btn btn-delete-confirm" disabled={busy} onClick={() => void removeForever()}>Yes, Delete</button></>}><></></Modal>
+    </>;
 }

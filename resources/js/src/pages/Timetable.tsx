@@ -1,19 +1,19 @@
 import { FormEvent, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
+import { settle } from "../lib/remote";
 import Icon from "../components/Icon";
 import Modal from "../components/Modal";
 import PageHead from "../components/PageHead";
 import DataTable, { Column } from "../components/DataTable";
-import ExportMenu from "../components/ExportMenu";
 import ImportModal, { ImportField } from "../components/ImportModal";
-import { KpiRow } from "../components/Charts";
 import { ExportFormat, exportSheet, Sheet } from "../lib/spreadsheet";
-import { ACADEMIC_YEAR, buildTimetable, collectionApi, DAYS, PERIODS, SchoolClass, Slot, SUBJECT_ROOMS, SUBJECTS, Teacher, useCollection, useSubjects } from "../lib/schoolData";
+import { ACADEMIC_YEAR, buildTimetable, collectionApi, DAYS, PERIODS, SchoolClass, Slot, SUBJECT_ROOMS, Teacher, useCollection, useSubjects } from "../lib/schoolData";
+import { SettingsTabs } from "./settings/settingsKit";
+import { usePermission } from "../hooks/usePermission";
 
 type Mode = "class" | "teacher" | "master" | "workload";
 const teachable = PERIODS.map((p, i) => ({ ...p, index: i })).filter(p => !p.isBreak);
-const subjectTone = (subject: string) => { const i = SUBJECTS.indexOf(subject); return i >= 0 ? `subj-${i}` : `subj-${[...subject].reduce((a, c) => a + c.charCodeAt(0), 0) % 8}`; };
 const periodIndex = (value: string) => {
     const v = value.trim().toLowerCase();
     const byLabel = PERIODS.findIndex(p => p.label.toLowerCase() === v || p.time.replace(/\s/g, "") === v.replace(/\s/g, ""));
@@ -39,6 +39,10 @@ export default function Timetable() {
 }
 
 function TimetablePage({ pathname }: { pathname: string }) {
+    const { hasPermission } = usePermission();
+    const canCreate = hasPermission("create timetable");
+    const canEdit = hasPermission("edit timetable");
+    const canDelete = hasPermission("delete timetable");
     const [slots] = useCollection("timetable");
     const [classes] = useCollection("classes");
     const [teachers] = useCollection("teachers");
@@ -53,12 +57,14 @@ function TimetablePage({ pathname }: { pathname: string }) {
     const [day, setDay] = useState(DAYS[0]);
     const [form, setForm] = useState<Slot | null>(null);
     const [isNew, setIsNew] = useState(true);
+    const [formBase, setFormBase] = useState("");
     const [importOpen, setImportOpen] = useState(false);
     const [regenerate, setRegenerate] = useState(false);
 
     const className = (id: string) => classes.find(c => c.id === id)?.name || id;
     const teacher = (id: string) => teachers.find(t => t.id === id);
-    const rooms = useMemo(() => [...new Set([...classes.map(c => c.room), ...Object.values(SUBJECT_ROOMS), "Library", "Sports Field"])], [classes]);
+    const [roomRows] = useCollection("rooms");
+    const rooms = useMemo(() => roomRows.filter(r => r.status !== "Inactive").map(r => String(r.name)), [roomRows]);
     const shown = mode === "teacher" ? slots.filter(s => s.teacherId === teacherId) : slots.filter(s => s.classId === classId);
     const conflicts = form ? findConflicts(form, slots, classes, teachers) : [];
     const warnings: string[] = [];
@@ -71,17 +77,18 @@ function TimetablePage({ pathname }: { pathname: string }) {
 
     const openSlot = (slot?: Slot, preset?: Partial<Slot>) => {
         setIsNew(!slot);
-        setForm(slot ? { ...slot } : { id: "", classId: mode === "teacher" ? activeClasses[0]?.id : classId, day: DAYS[0], period: teachable[0].index, subject: mode === "teacher" ? teacher(teacherId)?.subject || subjects[0] : subjects[0], teacherId: mode === "teacher" ? teacherId : "", room: "", type: "lesson", ...preset });
+        const next: Slot = slot ? { ...slot } : { id: "", classId: mode === "teacher" ? activeClasses[0]?.id : classId, day: DAYS[0], period: teachable[0].index, subject: mode === "teacher" ? teacher(teacherId)?.subject || subjects[0] : subjects[0], teacherId: mode === "teacher" ? teacherId : "", room: "", type: "lesson", ...preset };
+        setForm(next);
+        setFormBase(JSON.stringify(next));
     };
-    const save = (event: FormEvent) => {
+    const save = async (event: FormEvent) => {
         event.preventDefault();
         if (!form || conflicts.length) return;
         const slot = { ...form, room: form.room || SUBJECT_ROOMS[form.subject] || classes.find(c => c.id === form.classId)?.room || "", id: form.id || `${form.classId}-${form.day}-${form.period}-${Date.now().toString(36)}` };
-        if (isNew) api.add(slot); else api.update(slot);
-        toast.success(isNew ? "Period added — no conflicts found" : "Period updated");
+        if (!await settle(isNew ? api.add(slot) : api.update(slot), isNew ? "Period added — no conflicts found" : "Period updated")) return;
         setForm(null);
     };
-    const remove = () => { if (!form) return; api.remove(form.id); toast.success("Period removed"); setForm(null); };
+    const remove = async () => { if (!form) return; if (await settle(api.remove(form.id), "Period removed")) setForm(null); };
 
     /* ------------------------------- Exports ------------------------------- */
     const gridSheet = (filter: (s: Slot) => boolean, describe: (s: Slot) => string): Sheet => ({
@@ -135,20 +142,14 @@ function TimetablePage({ pathname }: { pathname: string }) {
     const capacity = DAYS.length * teachable.length;
 
     return <div className="operations-page timetable-page">
-        <PageHead title="Timetable Management" description="Plan weekly lessons for every class and teacher with automatic conflict validation." onPdf={() => exportView("pdf")} onExcel={() => exportView("xlsx")}>
-            <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><Icon name="upload" size={16}/> Import</button>
-            <button className="btn btn-light" onClick={() => setRegenerate(true)}><Icon name="refresh" size={16}/> Auto Generate</button>
-            <button className="btn btn-primary" onClick={() => openSlot()}><Icon name="plus" size={16}/> Add Period</button>
+        <PageHead title="Timetable Management" description="Plan weekly lessons for every class and teacher with automatic conflict validation." onExport={exportView}>
+            {canCreate && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><Icon name="upload" size={16}/> Import</button>}
+            {canCreate && canDelete && <button className="btn btn-light" onClick={() => setRegenerate(true)}><Icon name="refresh" size={16}/> Auto Generate</button>}
+            {canCreate && <button className="btn btn-primary" onClick={() => openSlot()}><Icon name="plus" size={16}/> Add Period</button>}
         </PageHead>
-        <div className="school-tabs standalone-tabs">{([["class", "Class Timetable"], ["teacher", "Teacher Timetable"], ["master", "Daily Master View"], ["workload", "Teacher Workload"]] as [Mode, string][]).map(([key, label]) => <button key={key} className={mode === key ? "active" : ""} onClick={() => setMode(key)}>{label}</button>)}</div>
+        <SettingsTabs tabs={[{ id: "class", label: "Class Timetable" }, { id: "teacher", label: "Teacher Timetable" }, { id: "master", label: "Daily Master View" }, { id: "workload", label: "Teacher Workload" }]} active={mode} onChange={setMode}/>
 
         {mode === "workload" ? <>
-            <KpiRow items={[
-                { label: "Active Teachers", value: workload.length, hint: "With timetable access" },
-                { label: "Scheduled Periods", value: slots.length, hint: "Across all classes / week", tone: "blue" },
-                { label: "Overloaded", value: workload.filter(w => w.state === "Overloaded").length, hint: "Above weekly maximum", tone: "violet" },
-                { label: "Average Load", value: (slots.length / Math.max(1, workload.length)).toFixed(1), hint: "Periods per teacher", tone: "green" },
-            ]}/>
             <DataTable rows={workload} columns={workloadColumns} title="Teacher Workload" selectable={false} initialSort={{ key: "periods", dir: "desc" }}/>
         </> : <>
             <section className="panel timetable-board">
@@ -159,30 +160,29 @@ function TimetablePage({ pathname }: { pathname: string }) {
                         {mode === "master" && <label>Day<select value={day} onChange={e => setDay(e.target.value)}>{DAYS.map(d => <option key={d}>{d}</option>)}</select></label>}
                         <span>Academic Year {ACADEMIC_YEAR} · Term 1{mode !== "master" && <> · <b>{scheduled}</b> of {capacity} periods scheduled</>}{mode === "class" && <> · Class teacher: <b>{teacher(classes.find(c => c.id === classId)?.classTeacher || "")?.name || "—"}</b></>}</span>
                     </div>
-                    <div className="table-tools"><ExportMenu onExport={exportView}/>{mode === "master" && <button onClick={exportAllClasses}>All classes (.xlsx)</button>}</div>
+                    {mode === "master" && <div className="table-tools"><button onClick={exportAllClasses}>All classes (.xlsx)</button></div>}
                 </div>
                 <div className="timetable-scroll">
                     {mode === "master" ? <table className="master-table"><thead><tr><th>Class</th>{teachable.map(p => <th key={p.index}>{p.label}<small>{p.time}</small></th>)}</tr></thead>
-                        <tbody>{activeClasses.map(c => <tr key={c.id}><th>{c.name}<small>{c.room}</small></th>{teachable.map(p => { const s = slots.find(x => x.classId === c.id && x.day === day && x.period === p.index); return <td key={p.index}>{s ? <button className={`period-card ${subjectTone(s.subject)}`} onClick={() => openSlot(s)}><b>{s.subject}</b><span>{teacher(s.teacherId)?.name || "Unassigned"}</span></button> : <button className="empty-period" onClick={() => openSlot(undefined, { classId: c.id, day, period: p.index })}>+ Add</button>}</td>; })}</tr>)}</tbody>
+                        <tbody>{activeClasses.map(c => <tr key={c.id}><th>{c.name}<small>{c.room}</small></th>{teachable.map(p => { const s = slots.find(x => x.classId === c.id && x.day === day && x.period === p.index); return <td key={p.index}>{s ? <button className="period-card" onClick={() => openSlot(s)}><b>{s.subject}</b><span>{teacher(s.teacherId)?.name || "Unassigned"}</span></button> : <button className="empty-period" onClick={() => openSlot(undefined, { classId: c.id, day, period: p.index })}>+ Add</button>}</td>; })}</tr>)}</tbody>
                     </table> : <table><thead><tr><th>Period</th>{DAYS.map(d => <th key={d}>{d}</th>)}</tr></thead>
                         <tbody>{PERIODS.map((p, i) => p.isBreak
                             ? <tr key={p.label} className="break-row"><th>{p.label}<small>{p.time}</small></th><td colSpan={DAYS.length}><div className="period-card break"><b>Break Time</b><span>All classes · {p.time}</span></div></td></tr>
-                            : <tr key={p.label}><th>{p.label}<small>{p.time}</small></th>{DAYS.map(d => { const s = shown.find(x => x.day === d && x.period === i); return <td key={d}>{s ? <button className={`period-card ${s.type === "lesson" ? subjectTone(s.subject) : "non-teaching"}`} onClick={() => openSlot(s)}><b>{s.subject}</b><span>{mode === "class" ? teacher(s.teacherId)?.name || "Unassigned" : className(s.classId)}</span><small>{s.room}</small></button> : <button className="empty-period" onClick={() => openSlot(undefined, mode === "class" ? { classId, day: d, period: i } : { teacherId, day: d, period: i })}>+ Add</button>}</td>; })}</tr>)}</tbody>
+                            : <tr key={p.label}><th>{p.label}<small>{p.time}</small></th>{DAYS.map(d => { const s = shown.find(x => x.day === d && x.period === i); return <td key={d}>{s ? <button className={`period-card ${s.type === "lesson" ? "" : "non-teaching"}`} onClick={() => openSlot(s)}><b>{s.subject}</b><span>{mode === "class" ? teacher(s.teacherId)?.name || "Unassigned" : className(s.classId)}</span><small>{s.room}</small></button> : <button className="empty-period" onClick={() => openSlot(undefined, mode === "class" ? { classId, day: d, period: i } : { teacherId, day: d, period: i })}>+ Add</button>}</td>; })}</tr>)}</tbody>
                     </table>}
                 </div>
             </section>
-            {mode === "class" && <section className="panel subject-coverage"><div className="panel-heading"><div><h2>Weekly Subject Coverage</h2><p>Periods per subject for {className(classId)}</p></div></div><div className="chip-list">{classSubjects.map(c => <span key={c.subject} className={`chip ${subjectTone(c.subject)} ${c.count ? "" : "missing"}`}>{c.subject}<b>{c.count}</b></span>)}</div></section>}
+            {mode === "class" && <section className="panel subject-coverage"><div className="panel-heading"><div><h2>Weekly Subject Coverage</h2><p>Periods per subject for {className(classId)}</p></div></div><div className="chip-list">{classSubjects.map(c => <span key={c.subject} className={`chip ${c.count ? "" : "missing"}`}>{c.subject}<b>{c.count}</b></span>)}</div></section>}
             <div className="validation-key"><span><Icon name="check" size={12}/> Teacher conflicts</span><span><Icon name="check" size={12}/> Classroom conflicts</span><span><Icon name="check" size={12}/> Class conflicts</span><span><Icon name="check" size={12}/> Weekly load limits</span></div>
         </>}
 
         <Modal open={!!form} onClose={() => setForm(null)} title={isNew ? "Add Period" : "Edit Period"} subtitle="Conflicts are checked as you edit" size="wide"
-            footer={<>{!isNew && <button className="btn btn-danger" style={{ marginRight: "auto" }} onClick={remove}><Icon name="delete" size={14}/> Remove</button>}<button className="btn btn-cancel" onClick={() => setForm(null)}>Cancel</button><button className="btn btn-primary" form="slot-form" disabled={conflicts.length > 0}>{isNew ? "Validate & Add" : "Save Changes"}</button></>}>
+            footer={<>{!isNew && canDelete && <button className="btn btn-danger" style={{ marginRight: "auto" }} onClick={remove}><Icon name="delete" size={14}/> Remove</button>}<button className="btn btn-cancel" onClick={() => setForm(null)}>Cancel</button>{(isNew ? canCreate : canEdit) && <button className="btn btn-primary" form="slot-form" disabled={conflicts.length > 0 || (!isNew && JSON.stringify(form) === formBase)}>{isNew ? "Validate & Add" : "Save Changes"}</button>}</>}>
             {form && <form id="slot-form" className="form-grid clean-form" onSubmit={save}>
-                <label className="field"><span>Period Type</span><select value={form.type} onChange={e => setForm({ ...form, type: e.target.value as Slot["type"] })}><option value="lesson">Teaching Period</option><option value="non-teaching">Non-teaching (Assembly, Library, Sports)</option></select></label>
                 <label className="field"><span>Class <i>*</i></span><select value={form.classId} onChange={e => setForm({ ...form, classId: e.target.value })}>{activeClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
                 <label className="field"><span>Day <i>*</i></span><select value={form.day} onChange={e => setForm({ ...form, day: e.target.value })}>{DAYS.map(d => <option key={d}>{d}</option>)}</select></label>
                 <label className="field"><span>Period <i>*</i></span><select value={form.period} onChange={e => setForm({ ...form, period: Number(e.target.value) })}>{teachable.map(p => <option key={p.index} value={p.index}>{p.label} · {p.time}</option>)}</select></label>
-                <label className="field"><span>Subject <i>*</i></span>{form.type === "lesson" ? <select value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value, teacherId: teachers.find(t => t.id === form.teacherId)?.subject === e.target.value ? form.teacherId : activeTeachers.find(t => t.subject === e.target.value)?.id || form.teacherId })}>{subjects.map(s => <option key={s}>{s}</option>)}</select> : <input value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} placeholder="e.g. Assembly"/>}</label>
+                <label className="field"><span>Subject <i>*</i></span><select required value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value, teacherId: teachers.find(t => t.id === form.teacherId)?.subject === e.target.value ? form.teacherId : activeTeachers.find(t => t.subject === e.target.value)?.id || form.teacherId })}>{subjects.map(s => <option key={s}>{s}</option>)}</select></label>
                 <label className="field"><span>Teacher</span><select value={form.teacherId} onChange={e => setForm({ ...form, teacherId: e.target.value })}><option value="">Unassigned</option><optgroup label={`${form.subject} teachers`}>{activeTeachers.filter(t => t.subject === form.subject).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup><optgroup label="Other teachers">{activeTeachers.filter(t => t.subject !== form.subject).map(t => <option key={t.id} value={t.id}>{t.name} · {t.subject}</option>)}</optgroup></select></label>
                 <label className="field full"><span>Room</span><select value={form.room} onChange={e => setForm({ ...form, room: e.target.value })}><option value="">Default ({SUBJECT_ROOMS[form.subject] || classes.find(c => c.id === form.classId)?.room})</option>{rooms.map(r => <option key={r}>{r}</option>)}</select></label>
                 <div className="full slot-checks">
@@ -194,7 +194,7 @@ function TimetablePage({ pathname }: { pathname: string }) {
         </Modal>
 
         <Modal variant="confirm" open={regenerate} onClose={() => setRegenerate(false)} title="Auto-generate timetable" subtitle="This replaces all current periods with a new conflict-free weekly timetable for every active class, based on subject quotas and teacher availability."
-            footer={<><button className="btn btn-cancel" onClick={() => setRegenerate(false)}>Cancel</button><button className="btn btn-primary" onClick={() => { const next = buildTimetable(classes, teachers, subjectRows); api.replaceAll(next); setRegenerate(false); toast.success(`Generated ${next.length} periods with no conflicts`); }}>Generate</button></>}><></></Modal>
+            footer={<><button className="btn btn-cancel" onClick={() => setRegenerate(false)}>Cancel</button><button className="btn btn-primary" onClick={async () => { const next = buildTimetable(classes, teachers, subjectRows); if (await settle(api.replaceAll(next), `Generated ${next.length} periods with no conflicts`)) setRegenerate(false); }}>Generate</button></>}><></></Modal>
 
         <ImportModal<Slot> open={importOpen} onClose={() => setImportOpen(false)} title="Timetable" fields={importFields}
             existingIds={new Set(slots.map(s => `${s.classId}|${s.day}|${s.period}`))}
@@ -214,9 +214,8 @@ function TimetablePage({ pathname }: { pathname: string }) {
                 const cells = new Set(rows.map(r => r.id));
                 const kept = slots.filter(s => !cells.has(`${s.classId}|${s.day}|${s.period}`));
                 const replaced = slots.length - kept.length;
-                api.replaceAll([...kept, ...rows]);
-                return { created: rows.length - replaced, updated: replaced };
+                return Promise.resolve(api.replaceAll([...kept, ...rows])).then(() => ({ created: rows.length - replaced, updated: replaced }));
             }}
-            sampleRows={[[activeClasses[0]?.id || "G6A", DAYS[0], "Period 1", "Mathematics", activeTeachers[0]?.name || "", ""]]}/>
+            sampleRows={[]}/>
     </div>;
 }

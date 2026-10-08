@@ -1,64 +1,78 @@
-import { FormEvent, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
-import Icon from "../components/Icon";
+import Icon, { IconName } from "../components/Icon";
 import Roles from "./Roles";
-import Modal from "../components/Modal";
+import { DEFAULT_RULES } from "../lib/numbering";
+import Grading from "./Grading";
+import StatusSettings from "./settings/StatusSettings";
+import GraduationSettings from "./settings/GraduationSettings";
+import OrganizationSettings from "./settings/OrganizationSettings";
+import PaymentSettings from "./settings/PaymentSettings";
+import { useSearchParams } from "react-router-dom";
+import BranchSettings from "./settings/BranchSettings";
+import { saveSetting, useSetting } from "../lib/remote";
 
-const sections = [
-    {id:"organization",label:"Organization",icon:"school"},
+const sections: {id:string;label:string;icon:IconName}[] = [
+    {id:"organization",label:"Organization",icon:"building"},
+    {id:"branches",label:"Branches",icon:"school"},
     {id:"roles",label:"Roles & Permissions",icon:"shield"},
-    {id:"academic",label:"Academic Settings",icon:"logs"},
+    {id:"payment",label:"Payment Configurations",icon:"wallet"},
+    {id:"grading",label:"Grading System",icon:"award"},
+    {id:"status",label:"Status",icon:"lock"},
+    {id:"graduation",label:"Graduation",icon:"school"},
     {id:"numbering",label:"Numbering & References",icon:"logs"},
-    {id:"payment",label:"Payment Configurations",icon:"settings"},
-    {id:"notifications",label:"Notifications",icon:"bell"},
-] as const;
-
-const referenceRows=[
-    ["Student","STD","Year + Sequence","4","STD-2026-0001"],
-    ["Employee","EMP","Year + Sequence","4","EMP-2026-0012"],
-    ["Admission","ADM","Year + Sequence","4","ADM-2026-0041"],
-    ["Payment","PAY","Year + Sequence","4","PAY-2026-0105"],
-    ["Receipt","REC","Year + Sequence","4","REC-2026-0105"],
-    ["Expense","EXP","Year + Sequence","4","EXP-2026-0035"],
-    ["Payroll","PAYR","Year + Month","2","PAYR-2026-09"],
-    ["Exam","EXM","Year + Sequence","3","EXM-2026-002"],
 ];
+type SectionId = string;
+
+// defaults match lib/numbering.ts; every new record's number is generated from these rules
+const referenceRows=(Object.entries(DEFAULT_RULES) as [string,{prefix:string;format:string;padding:number}][]).map(([name,r])=>[name,r.prefix,r.format,String(r.padding),""]);
+type SavedNumbering={rows?:string[][];enabled?:Record<string,boolean>;options?:{reset:boolean;duplicates:boolean;exports:boolean}}|null;
 function ReferenceSettings(){
-    const saved=(()=>{try{return JSON.parse(localStorage.getItem("school-reference-settings")||"null")}catch{return null}})();
-    const [rows,setRows]=useState<string[][]>(saved?.rows||referenceRows);
-    const [enabled,setEnabled]=useState<Record<string,boolean>>(saved?.enabled||Object.fromEntries(referenceRows.map(row=>[row[0],true])));
+    // saved per branch in the database (the server numbers records with the same rules)
+    const [server]=useSetting<SavedNumbering>("numbering",null);
+    return <ReferenceEditor key={JSON.stringify(server)} saved={server}/>;
+}
+function ReferenceEditor({saved}:{saved:SavedNumbering}){
+    // rules added in newer versions (e.g. Charge) are merged into settings saved earlier
+    const merged=referenceRows.map(row=>(saved?.rows as string[][]|undefined)?.find(r=>r[0]===row[0])||row);
+    const [rows,setRows]=useState<string[][]>(merged);
+    const [enabled,setEnabled]=useState<Record<string,boolean>>({...Object.fromEntries(referenceRows.map(row=>[row[0],true])),...(saved?.enabled||{})});
     const [options,setOptions]=useState(saved?.options||{reset:true,duplicates:true,exports:true});
     const [isEditing,setIsEditing]=useState(!saved);
-    const sequences:Record<string,number>={Student:1,Employee:12,Admission:41,Payment:105,Receipt:105,Expense:35,Payroll:9,Exam:2};
+    const [baseline,setBaseline]=useState(()=>JSON.stringify({rows:merged,enabled:{...Object.fromEntries(referenceRows.map(row=>[row[0],true])),...(saved?.enabled||{})},options:saved?.options||{reset:true,duplicates:true,exports:true}}));
+    const dirty=JSON.stringify({rows,enabled,options})!==baseline;
+    const sequences:Record<string,number>={Student:241,Employee:1,Admission:1,Payment:20,Receipt:603,Expense:24,Payroll:1,Exam:1,Charge:1};
     const change=(index:number,field:number,value:string)=>setRows(current=>current.map((row,i)=>i===index?row.map((cell,j)=>j===field?value:cell):row));
-    const preview=(row:string[])=>{const prefix=row[1]||"REF",format=row[2],padding=Math.max(2,Math.min(8,Number(row[3])||2)),sequence=String(sequences[row[0]]||1).padStart(padding,"0");if(format==="Sequence Only")return `${prefix}-${sequence}`;if(format==="Year + Month")return `${prefix}-2026-09`;if(format==="Year + Month + Sequence")return `${prefix}-2026-09-${sequence}`;return `${prefix}-2026-${sequence}`};
-    const save=()=>{localStorage.setItem("school-reference-settings",JSON.stringify({rows,enabled,options}));setIsEditing(false);toast.success("Numbering and reference rules saved")};
+    const preview=(row:string[])=>{const prefix=row[1]||"REF",format=row[2],padding=Math.max(2,Math.min(8,Number(row[3])||2)),sequence=String(sequences[row[0]]||1).padStart(padding,"0"),ym=new Date().toISOString().slice(0,7).replace("-","-");if(format==="Sequence Only")return `${prefix}-${sequence}`;if(format==="Year + Sequence")return `${prefix}-${ym.slice(0,4)}-${sequence}`;return `${prefix}-${ym}-${sequence}`};
+    const [busy,setBusy]=useState(false);
+    const save=async()=>{setBusy(true);const value={rows,enabled,options};const ok=await saveSetting("numbering",value);setBusy(false);if(!ok)return;setBaseline(JSON.stringify(value));setIsEditing(false);toast.success("Numbering and reference rules saved")};
     return <div className={`reference-settings ${isEditing?"is-editing":"is-saved"}`}>
-        <div className="settings-title"><div><h2>Numbering & Reference System</h2><p>Configure unique, searchable references for every major school transaction.</p></div>{isEditing?<button className="btn btn-primary" onClick={save}>Save Changes</button>:<button className="btn btn-primary" onClick={()=>setIsEditing(true)}><Icon name="edit" size={15}/> Edit</button>}</div>
+        <div className="settings-title"><div><h2>Numbering & Reference System</h2><p>Configure unique, searchable references for every major school transaction.</p></div>{isEditing?<button className="btn btn-primary" onClick={save} disabled={!dirty||busy}>{busy?"Saving…":"Save Changes"}</button>:<button className="btn btn-primary" onClick={()=>setIsEditing(true)}><Icon name="edit" size={15}/> Edit</button>}</div>
         <div className="reference-warning"><Icon name="shield" size={17}/> References are generated once and remain unique. Existing transaction references will not be changed.</div>
-        <section className="panel template-datatable"><div className="table-wrap"><table><thead><tr><th>Transaction</th><th>Prefix</th><th>Format</th><th>Sequence Padding</th><th>Live Preview</th><th>Enabled</th></tr></thead><tbody>{rows.map((row,index)=><tr key={row[0]} className={!enabled[row[0]]?"reference-disabled":""}><td><b>{row[0]}</b></td><td><input disabled={!isEditing||!enabled[row[0]]} className="reference-input prefix" value={row[1]} onChange={e=>change(index,1,e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""))}/></td><td><select disabled={!isEditing||!enabled[row[0]]} className="reference-input" value={row[2]} onChange={e=>change(index,2,e.target.value)}><option>Year + Sequence</option><option>Sequence Only</option><option>Year + Month</option><option>Year + Month + Sequence</option></select></td><td><input disabled={!isEditing||!enabled[row[0]]} className="reference-input padding" type="number" min="2" max="8" value={row[3]} onChange={e=>change(index,3,String(Math.max(2,Math.min(8,Number(e.target.value)||2))))}/></td><td><code>{enabled[row[0]]?preview(row):"Disabled"}</code></td><td><button disabled={!isEditing} type="button" aria-label={`Toggle ${row[0]} references`} className={`mini-toggle ${enabled[row[0]]?"on":""}`} onClick={()=>setEnabled(current=>({...current,[row[0]]:!current[row[0]]}))}><i/></button></td></tr>)}</tbody></table></div></section>
+        <section className="panel template-datatable"><div className="table-wrap"><table><thead><tr><th>Transaction</th><th>Prefix</th><th>Format</th><th>Sequence Padding</th><th>Live Preview</th><th>Enabled</th></tr></thead><tbody>{rows.map((row,index)=><tr key={row[0]} className={!enabled[row[0]]?"reference-disabled":""}><td><b>{row[0]}</b></td><td><input disabled={!isEditing||!enabled[row[0]]} className="reference-input prefix" value={row[1]} onChange={e=>change(index,1,e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""))}/></td><td><select disabled={!isEditing||!enabled[row[0]]} className="reference-input" value={row[2]} onChange={e=>change(index,2,e.target.value)}><option>Year + Sequence</option><option>Sequence Only</option><option>Year + Month + Sequence</option></select></td><td><input disabled={!isEditing||!enabled[row[0]]} className="reference-input padding" type="number" min="2" max="8" value={row[3]} onChange={e=>change(index,3,String(Math.max(2,Math.min(8,Number(e.target.value)||2))))}/></td><td><code>{enabled[row[0]]?preview(row):"Disabled"}</code></td><td><button disabled={!isEditing} type="button" aria-label={`Toggle ${row[0]} references`} className={`mini-toggle ${enabled[row[0]]?"on":""}`} onClick={()=>setEnabled(current=>({...current,[row[0]]:!current[row[0]]}))}><i/></button></td></tr>)}</tbody></table></div></section>
         <div className="reference-options panel"><label><input disabled={!isEditing} type="checkbox" checked={options.reset} onChange={e=>setOptions({...options,reset:e.target.checked})}/> Reset sequences at the start of each year</label><label><input disabled={!isEditing} type="checkbox" checked={options.duplicates} onChange={e=>setOptions({...options,duplicates:e.target.checked})}/> Prevent duplicate references across deleted records</label><label><input disabled={!isEditing} type="checkbox" checked={options.exports} onChange={e=>setOptions({...options,exports:e.target.checked})}/> Include references in exports, receipts, and audit logs</label></div>
     </div>
 }
 
-function PaymentSettings(){
-    const [tab,setTab]=useState("accounts"),[search,setSearch]=useState(""),[modal,setModal]=useState(false),[editing,setEditing]=useState(false),[enabled,setEnabled]=useState(false);
-    const [accounts,setAccounts]=useState([{id:1,number:"0165843794",type:"Hormuud",institution:"Hormuud",opening:"$ 0.00",balance:"$ 0.00",date:"Sep 21, 2026",status:true,user:"System"}]);
-    const saveAccount=(e:FormEvent)=>{e.preventDefault();if(!editing)setAccounts(current=>[...current,{id:current.length+1,number:"0612345678",type:"Bank",institution:"Premier Bank",opening:"$ 0.00",balance:"$ 0.00",date:"Sep 29, 2026",status:true,user:"System"}]);toast.success(editing?"Account updated":"Account added");setModal(false)};
-    return <div className="payment-settings"><div className="role-tabs payment-tabs"><button className={tab==="accounts"?"active":""} onClick={()=>setTab("accounts")}>Accounts</button><button className={tab==="waafi"?"active":""} onClick={()=>setTab("waafi")}>WAAFI</button></div>
-    {tab==="accounts"?<><div className="payment-heading"><div><h2>Bank Accounts</h2><p>Manage your Accounts List</p></div><div className="payment-actions"><button className="btn btn-light">PDF</button><button className="btn btn-light">Excel</button><button className="btn btn-light">Print</button><button className="btn btn-light">Download</button><button className="btn btn-light">↻</button><button className="btn btn-primary" onClick={()=>{setEditing(false);setModal(true)}}><Icon name="plus" size={15}/> Add Account</button></div></div><section className="panel template-datatable"><div className="panel-toolbar"><div className="table-search"><Icon name="search" size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search"/></div><select><option>Status</option><option>Active</option><option>Inactive</option></select></div><div className="table-wrap"><table><thead><tr><th><input type="checkbox"/></th><th>ID</th><th>Account No</th><th>Type</th><th>Institution</th><th>Opening Balance</th><th>Balance</th><th>Datetime</th><th>Status</th><th>User</th><th></th></tr></thead><tbody>{accounts.filter(x=>`${x.number} ${x.institution}`.includes(search)).map(account=><tr key={account.id}><td><input type="checkbox"/></td><td>{account.id}</td><td>{account.number}</td><td>{account.type}</td><td>{account.institution}</td><td>{account.opening}</td><td>{account.balance}</td><td>{account.date}</td><td><button className={`mini-toggle ${account.status?"on":""}`} onClick={()=>setAccounts(current=>current.map(x=>x.id===account.id?{...x,status:!x.status}:x))}><i/></button></td><td>{account.user}</td><td><div className="row-actions"><button onClick={()=>{setEditing(true);setModal(true)}}><Icon name="edit" size={15}/></button><button className="danger" onClick={()=>setAccounts(current=>current.filter(x=>x.id!==account.id))}><Icon name="delete" size={15}/></button></div></td></tr>)}</tbody></table></div><div className="datatable-footer"><div>Row Per Page <select><option>10</option></select> Entries</div><div className="circle-pagination"><button>‹</button><b>1</b><button>›</button></div></div></section></>:<form className="waafi-form clean-form" onSubmit={e=>{e.preventDefault();toast.success("WAAFI settings saved")}}><div className="payment-heading"><div><h2>WAAFI Payments</h2><p>Secure mobile-wallet collection and invoice posting</p></div></div><section className="settings-card"><h3><span>Gateway Configuration</span><label className="gateway-enabled"><button type="button" className={`mini-toggle ${enabled?"on":""}`} onClick={()=>setEnabled(!enabled)}><i/></button> Enabled</label></h3><div className="settings-card-body"><div className="gateway-note"><Icon name="shield" size={18}/> Credentials remain encrypted on the server. Request IDs, timestamps, references, invoice values and descriptions are generated automatically.</div><div className="settings-grid"><label className="field"><span>Environment *</span><select><option>Sandbox / Test</option><option>Production</option></select></label><label className="field"><span>API endpoint *</span><input placeholder="https://gateway.example/asm"/></label><label className="field"><span>Merchant UID *</span><input/></label><label className="field"><span>API User ID *</span><input/></label><label className="field"><span>API Key *</span><input type="password"/></label><label className="field"><span>Receiving account *</span><select><option>Select account</option>{accounts.map(x=><option key={x.id}>{x.number}</option>)}</select></label><label className="field"><span>Currency *</span><input defaultValue="USD"/></label><label className="field"><span>Timeout seconds *</span><input defaultValue="30"/></label><label className="field"><span>Schema version *</span><input defaultValue="1.0"/></label><label className="field"><span>Channel *</span><input defaultValue="WEB"/></label><label className="field"><span>Service *</span><input defaultValue="API_PURCHASE"/></label><label className="field"><span>Payment method *</span><select><option>Mobile wallet account</option></select></label></div><label className="partial-payment"><input type="checkbox"/> Allow customers to enter a partial payment amount</label></div><div className="waafi-footer"><button type="button" className="btn btn-light" onClick={()=>toast.success("Configuration validated")}>Validate Configuration</button><button className="btn btn-primary">Save WAAFI Settings</button></div></section></form>}
-    <Modal open={modal} onClose={()=>setModal(false)} title={editing?"Edit Account":"Add Account"} footer={<><button className="btn btn-cancel" onClick={()=>setModal(false)}>Cancel</button><button className="btn btn-primary" form="account-form">{editing?"Save Changes":"Add Account"}</button></>}><form id="account-form" className="form-grid clean-form" onSubmit={saveAccount}><label className="field full"><span>Account Number *</span><input defaultValue={editing?accounts[0]?.number:""} required/></label><label className="field"><span>Account Type *</span><select><option>Bank</option><option>Mobile Wallet</option><option>Cash</option></select></label><label className="field"><span>Institution *</span><input defaultValue={editing?accounts[0]?.institution:""} required/></label><label className="field"><span>Opening Balance</span><input type="number" defaultValue="0"/></label><label className="field"><span>Status</span><select><option>Active</option><option>Inactive</option></select></label></form></Modal></div>;
-}
-
 export default function Settings(){
-    const [active,setActive] = useState("organization");
-    const select = (id:string) => setActive(id);
-    const save = (event:FormEvent) => {event.preventDefault();toast.success("Settings saved in frontend demo")};
-    const title = sections.find(item=>item.id===active)?.label || "Organization";
+    const [params, setParams] = useSearchParams();
+    const initial = params.get("section");
+    const [active,setActive] = useState<SectionId>(sections.some(item=>item.id===initial)?initial as SectionId:"organization");
+    const select = (id:SectionId) => {setActive(id);setParams(id==="organization"?{}:{section:id},{replace:true})};
     return <>
         <div className="breadcrumb settings-breadcrumb"><span>Dashboard</span><span>›</span><b>Settings</b></div>
-        <section className="settings-shell panel"><h1>Settings</h1><div className="settings-layout"><aside className="settings-nav">{sections.map(item=><button key={item.id} className={active===item.id?"active":""} onClick={()=>select(item.id)}><Icon name={item.icon as any} size={17}/>{item.label}</button>)}</aside><main className="settings-content">{active!=="roles"&&active!=="payment"&&active!=="numbering"&&<div className="settings-title"><div><h2>{title}</h2><p>{active==="organization"?"Manage school identity and contact information":`Configure ${title.toLowerCase()} for your school`}</p></div><button className="btn btn-primary" form="settings-form">Save Changes</button></div>}
-            {active==="roles"?<Roles embedded/>:active==="payment"?<PaymentSettings/>:active==="numbering"?<ReferenceSettings/>:active==="organization"?<form id="settings-form" className="settings-form clean-form" onSubmit={save}><section className="settings-card"><h3><Icon name="school" size={17}/> School Profile</h3><div className="settings-card-body"><h4>Brand Images</h4><div className="brand-images"><div><span className="brand-preview"><img src="/assets/img/logo.svg" alt="Light logo"/></span><label>Light Logo<input/><button type="button">Remove</button><small>↥ &nbsp; Upload</small></label></div><div><span className="brand-preview dark"><img src="/assets/img/logo-white.svg" alt="Dark logo"/></span><label>Dark Logo<input/><button type="button">Remove</button><small>↥ &nbsp; Upload</small></label></div><div><span className="brand-preview icon"><img src="/assets/img/logo-small.svg" alt="App icon"/></span><label>Icon / Favicon<input/><small>↥ &nbsp; Upload</small></label></div></div><div className="settings-grid"><label className="field"><span>School Name <i>*</i></span><input defaultValue="Dreams Academy"/></label><label className="field"><span>Founded Date</span><input type="date"/></label><label className="field"><span>Email</span><input defaultValue="info@dreamsacademy.edu"/></label><label className="field"><span>Phone</span><input defaultValue="+252 615 000 000"/></label><label className="field"><span>Website</span><input defaultValue="https://school.example.com"/></label><label className="field"><span>Academic Year</span><input defaultValue="2026–2027"/></label><label className="field"><span>Country</span><input defaultValue="Somalia"/></label><label className="field"><span>City</span><input defaultValue="Mogadishu"/></label><label className="field full"><span>Address</span><textarea rows={3} defaultValue="Main Campus, Hodan District"/></label></div></div></section></form>:<form id="settings-form" className="settings-form clean-form" onSubmit={save}><section className="settings-card"><h3><Icon name={active==="notifications"?"bell":"settings"} size={17}/>{title}</h3><div className="settings-card-body settings-grid"><label className="field"><span>Configuration Name <i>*</i></span><input defaultValue={`Default ${title}`}/></label><label className="field"><span>Status</span><select defaultValue="active"><option value="active">Active</option><option value="inactive">Inactive</option></select></label><label className="field"><span>Academic Year</span><select><option>2026–2027</option><option>2027–2028</option></select></label><label className="field"><span>Default Option</span><select><option>School Default</option><option>Custom</option></select></label><label className="field full"><span>Description</span><textarea rows={4} defaultValue={`Primary ${title.toLowerCase()} used by the school.`}/></label></div></section></form>}
-        </main></div></section>
+        <section className="settings-shell panel"><h1>Settings</h1><div className="settings-layout">
+            <aside className="settings-nav">{sections.map(item=><button key={item.id} className={active===item.id?"active":""} onClick={()=>select(item.id)}><Icon name={item.icon} size={17}/>{item.label}</button>)}</aside>
+            <main className="settings-content" key={active}>
+                {active==="organization"?<OrganizationSettings/>
+                :active==="branches"?<BranchSettings/>
+                :active==="roles"?<Roles embedded/>
+                :active==="payment"?<PaymentSettings/>
+                :active==="grading"?<Grading/>
+                :active==="status"?<StatusSettings/>
+                :active==="graduation"?<GraduationSettings/>
+                :<ReferenceSettings/>}
+            </main>
+        </div></section>
     </>;
 }

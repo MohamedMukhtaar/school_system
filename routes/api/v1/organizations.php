@@ -20,8 +20,6 @@ Route::middleware('auth:sanctum')->group(function () {
     // Standard CRUD operations (adapted for single organization)
     Route::get('/', [OrganizationController::class, 'index'])->middleware('permission:view organizations');
     Route::post('/', [OrganizationController::class, 'store'])->middleware('permission:edit organizations');
-    Route::get('/{id}', [OrganizationController::class, 'show'])->middleware('permission:view organizations');
-    Route::patch('/{id}', [OrganizationController::class, 'update'])->middleware('permission:edit organizations');
 
     // Organization profile specific routes
     Route::get('/profile', [OrganizationController::class, 'getProfile'])->middleware('permission:view organizations');
@@ -38,4 +36,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Favicon/Icon management routes
     Route::post('/icon', [OrganizationController::class, 'uploadIcon'])->middleware('permission:edit organizations');
     Route::delete('/icon', [OrganizationController::class, 'removeIcon'])->middleware('permission:edit organizations');
+    // after the fixed paths, otherwise "/profile" is taken as an id
+    Route::get('/{id}', [OrganizationController::class, 'show'])->middleware('permission:view organizations');
+    Route::patch('/{id}', [OrganizationController::class, 'update'])->middleware('permission:edit organizations');
 });

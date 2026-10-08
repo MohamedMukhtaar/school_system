@@ -1,0 +1,333 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Services\ReferenceNumber;
+use App\Services\SchoolRecordHooks;
+use App\Support\CurrentBranch;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * One controller for every table of database/schema.sql listed in config/school.php.
+ * Rows are limited to the current branch (X-Branch-Id header) by the BelongsToBranch trait,
+ * and the database itself enforces the schema rules (checks, composite keys, triggers);
+ * their errors are turned into readable 422 messages.
+ */
+class SchoolResourceController extends BaseController
+{
+    protected array $resource = [];
+    protected string $slug = '';
+
+    /** Store person photos/logos as files; database varchar columns keep only the public URL. */
+    public function uploadPhoto(Request $request)
+    {
+        $request->validate(['photo' => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:2048']]);
+        $path = $request->file('photo')->store('school/photos', 'public');
+        return $this->successResponse(['url' => Storage::disk('public')->url($path)], 'Image uploaded');
+    }
+
+    protected function boot(Request $request, ?string $slug = null): void
+    {
+        $this->slug = $slug ?? (string) $request->route('resource');
+        $this->resource = config("school.resources.{$this->slug}") ?? abort(404, 'Unknown resource');
+        $this->model = $this->resource['model'];
+        $this->searchableFields = $this->resource['search'] ?? [];
+        $this->relationships = $this->resource['with'] ?? [];
+        $table = (new $this->model)->getTable();
+        $this->sortableFields = Schema::getColumnListing($table);
+        if (in_array('updated_by', $this->sortableFields, true)) {
+            $this->relationships[] = 'editor:id,name';   // "Who" column
+        }
+        $this->defaultSortField = 'id';
+    }
+
+    protected function allow(Request $request, string $action): void
+    {
+        // Every database resource has its own CRUD permissions.
+        $resourceName = str_replace('-', ' ', $this->slug);
+        $name = "{$action} {$resourceName}";
+        abort_unless($request->user()?->can($name), 403, "You need the \"{$name}\" permission.");
+        if ($action !== 'view' && app(CurrentBranch::class)->isAll()) {
+            abort(422, 'Choose a branch before changing records (you are viewing all branches).');
+        }
+    }
+
+    /** Fillable fields of one input row; computed columns are ignored. */
+    protected function input(array $input, $instance): array
+    {
+        return collect($input)->only($instance->getFillable())
+            ->map(fn ($v) => $v === '' ? null : $v)
+            ->all();
+    }
+
+    /**
+     * Writes one row (new or existing): reference number, user columns, name → id lookups,
+     * branch checks, then the related rows (see SchoolRecordHooks). Runs inside the caller's transaction.
+     */
+    protected function saveRow($row, array $input, Request $request): void
+    {
+        $creating = ! $row->exists;
+        $data = $this->input($input, $row);
+        if ($creating) {
+            foreach (['created_by', 'entered_by', 'recorded_by', 'received_by', 'issued_by', 'assigned_by'] as $userColumn) {
+                if (in_array($userColumn, $row->getFillable(), true) && empty($data[$userColumn])) {
+                    $data[$userColumn] = $request->user()->id;
+                }
+            }
+            if (! empty($this->resource['reference'])) {
+                [$column, $rule] = $this->resource['reference'];
+                if (empty($data[$column])) {
+                    $data[$column] = ReferenceNumber::next($row, $column, $rule);
+                }
+            }
+        } else {
+            unset($data['branch_id']);   // moving a record to another branch goes through transfers
+        }
+        $data = SchoolRecordHooks::before($this->slug, $row, $data, $input);
+        $this->checkSameBranch($row->getTable(), $data);
+        $old = $creating ? null : $row->getOriginal();
+        $row->fill($data)->save();
+        SchoolRecordHooks::after($this->slug, $row, $input);
+        $row->refresh();   // generated columns and trigger results
+        $this->logActivity(class_basename($row) . ($creating ? ' was created' : ' was updated'), $row, array_filter(['old' => $old, 'attributes' => $row->getAttributes()]), $creating ? 'created' : 'updated');
+    }
+
+    public function index(Request $request)
+    {
+        $this->boot($request);
+        $this->allow($request, 'view');
+
+        $query = $this->model::query();
+        // simple equality filters: ?class_id=3&status=active
+        foreach ($request->query() as $key => $value) {
+            if (is_scalar($value) && $value !== '' && in_array($key, $this->sortableFields, true)) {
+                $query->where($query->getModel()->getTable() . '.' . $key, $value);
+            }
+        }
+        $query = $this->applyApiFilters($query, $request, $this->searchableFields, $this->sortableFields, $this->defaultSortField, $request->input('sort_direction', 'desc'));
+        if ($this->relationships) {
+            $query->with($this->relationships);
+        }
+        if ($request->boolean('all')) {
+            return $this->successResponse($query->limit(50000)->get(), 'Data retrieved successfully');
+        }
+        return $this->paginateResponse($query, $request);
+    }
+
+    /**
+     * Several lists in ONE request (the screens' start-up load): {"requests":[{"resource":"students","query":"status=active"}, …]}.
+     * Answers {"data":{"students":[…], …}}; a list the user may not view comes back as null instead of failing the whole batch.
+     */
+    public function batch(Request $request)
+    {
+        $request->validate(['requests' => 'required|array|max:100', 'requests.*.resource' => 'required|string']);
+        @ini_set('memory_limit', '1024M');
+        @set_time_limit(300);
+        $out = [];
+        foreach ($request->input('requests') as $item) {
+            $slug = (string) $item['resource'];
+            parse_str((string) ($item['query'] ?? ''), $params);
+            $sub = Request::create('/', 'GET', array_merge($params, ['all' => 1]));
+            $sub->setUserResolver(fn () => $request->user());
+            $worker = new static();
+            try {
+                if (! config("school.resources.{$slug}")) { $out[$slug] = null; continue; }
+                $worker->boot($sub, $slug);
+                $worker->allow($sub, 'view');
+                $out[$slug] = $worker->listQuery($sub)->limit(50000)->get();
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+                $out[$slug] = null;   // no permission
+            }
+        }
+        return response()->json(['success' => true, 'data' => $out]);
+    }
+
+    /** The list query of index() (branch scope, ?column=value filters, search, sort, relations). */
+    protected function listQuery(Request $request)
+    {
+        $query = $this->model::query();
+        foreach ($request->query() as $key => $value) {
+            if (is_scalar($value) && $value !== '' && in_array($key, $this->sortableFields, true)) {
+                $query->where($query->getModel()->getTable() . '.' . $key, $value);
+            }
+        }
+        $query = $this->applyApiFilters($query, $request, $this->searchableFields, $this->sortableFields, $this->defaultSortField, $request->input('sort_direction', 'desc'));
+        if ($this->relationships) {
+            $query->with($this->relationships);
+        }
+        return $query;
+    }
+
+    public function showRow(Request $request, string $resource, $id)
+    {
+        $this->boot($request);
+        $this->allow($request, 'view');
+        $row = $this->model::with($this->relationships)->find($id);
+        return $row ? $this->successResponse($row) : $this->notFoundResponse();
+    }
+
+    public function store(Request $request)
+    {
+        $this->boot($request);
+        $this->allow($request, 'create');
+        $row = new $this->model;
+        return $this->guard(function () use ($row, $request) {
+            $this->saveRow($row, $request->all(), $request);
+            return $this->createdResponse($row->load($this->relationships));
+        });
+    }
+
+    public function updateRow(Request $request, string $resource, $id)
+    {
+        $this->boot($request);
+        $this->allow($request, 'edit');
+        $row = $this->model::find($id);
+        if (! $row) {
+            return $this->notFoundResponse();
+        }
+        return $this->guard(function () use ($row, $request) {
+            $this->saveRow($row, $request->all(), $request);
+            return $this->successResponse($row->load($this->relationships), 'Record updated successfully');
+        });
+    }
+
+    /**
+     * POST /school/{resource}/bulk  { rows: [...], replace?: bool }
+     * Saves many rows in one transaction (attendance of a class, marks of an exam, a generated timetable …).
+     * A row with "id" updates that record; otherwise the resource's natural key (config "upsert_by")
+     * finds an existing record, else a new one is created. "replace" (timetable) first removes the
+     * current rows of the branch. Nothing is saved when one row fails; the error names the row.
+     */
+    public function bulk(Request $request, string $resource)
+    {
+        $this->boot($request);
+        $rows = $request->input('rows');
+        abort_unless(is_array($rows) && count($rows) <= 5000, 422, 'Send between 1 and 5000 rows.');
+        $replace = $request->boolean('replace');
+        $this->allow($request, 'create');
+        $this->allow($request, 'edit');
+        if ($replace) {
+            abort_unless(! empty($this->resource['replaceable']), 422, 'This list cannot be replaced at once.');
+            $this->allow($request, 'delete');
+        }
+        $keys = $this->resource['upsert_by'] ?? [];
+
+        return $this->guard(function () use ($rows, $replace, $keys, $request) {
+            if ($replace) {
+                $this->model::query()->get()->each->delete();
+            }
+            $saved = [];
+            foreach (array_values($rows) as $index => $input) {
+                try {
+                    $row = null;
+                    if (! empty($input['id'])) {
+                        $row = $this->model::find($input['id']) ?? abort(422, 'Record ' . $input['id'] . ' was not found.');
+                    } elseif ($keys && collect($keys)->every(fn ($k) => array_key_exists($k, $input))) {
+                        $row = $this->model::query()->where(collect($keys)->mapWithKeys(fn ($k) => [$k => $input[$k]])->all())->first();
+                    }
+                    $row ??= new $this->model;
+                    $this->saveRow($row, $input, $request);
+                    $saved[] = $row;
+                } catch (QueryException $e) {
+                    throw new \DomainException('Row ' . ($index + 1) . ': ' . $this->explain($e));
+                } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                    throw new \DomainException('Row ' . ($index + 1) . ': ' . $e->getMessage());
+                }
+            }
+            $ids = collect($saved)->pluck('id');
+            $fresh = $this->model::query()->whereIn('id', $ids)->with($this->relationships)->get();
+            return $this->successResponse($fresh, count($saved) . ' records saved');
+        });
+    }
+
+    public function destroyRow(Request $request, string $resource, $id)
+    {
+        $this->boot($request);
+        $this->allow($request, 'delete');
+        if (! empty($this->resource['money'])) {
+            return $this->errorResponse('Money records are never deleted. Change the status to "cancelled" instead.', [], 422);
+        }
+        $row = $this->model::find($id);
+        if (! $row) {
+            return $this->notFoundResponse();
+        }
+        $reason = $request->input('reason');
+        return $this->guard(function () use ($row, $reason) {
+            $row->delete();
+            $this->logActivity(class_basename($row) . ' was deleted', $row, ['old' => $row->getOriginal(), 'reason' => $reason], 'deleted');
+            return $this->noContentResponse('Record deleted successfully');
+        });
+    }
+
+    public function trashed(Request $request)
+    {
+        $this->boot($request);
+        $this->allow($request, 'view');
+        abort_unless(in_array(SoftDeletes::class, class_uses_recursive($this->model), true), 404, 'This list has no trash.');
+        return parent::trashed($request);
+    }
+
+    public function restoreRow(Request $request, string $resource, $id)
+    {
+        $this->boot($request);
+        $this->allow($request, 'edit');
+        abort_unless(in_array(SoftDeletes::class, class_uses_recursive($this->model), true), 404, 'This list has no trash.');
+        return $this->guard(fn () => parent::restore($id));
+    }
+
+    /**
+     * Every *_id value must point at a record the current branch can see (a class, student, account …
+     * of another branch is rejected), using the table's foreign keys.
+     */
+    protected function checkSameBranch(string $table, array $data): void
+    {
+        static $models = null;
+        $models ??= collect(config('school.resources'))->mapWithKeys(fn ($r) => [(new $r['model'])->getTable() => $r['model']])->all()
+            + ['branches' => null, 'users' => null, 'roles' => null, 'organizations' => null];
+        static $foreignKeys = [], $seen = [];
+        $foreignKeys[$table] ??= Schema::getForeignKeys($table);
+        foreach ($foreignKeys[$table] as $fk) {
+            $column = $fk['columns'][0];
+            $model = $models[$fk['foreign_table']] ?? null;
+            if (! $model || empty($data[$column]) || $fk['foreign_columns'][0] !== 'id') {
+                continue;
+            }
+            $key = $model . '#' . $data[$column];
+            if (! ($seen[$key] ??= $model::query()->whereKey($data[$column])->exists())) {
+                throw new \DomainException('The selected ' . str_replace('_', ' ', preg_replace('/_id$/', '', $column)) . ' does not exist in this branch.');
+            }
+        }
+    }
+
+    /** Run a write and translate database rule violations into a readable 422. */
+    protected function guard(callable $write)
+    {
+        try {
+            return DB::transaction($write);
+        } catch (\DomainException $e) {
+            return $this->errorResponse($e->getMessage(), [], 422);
+        } catch (QueryException $e) {
+            return $this->errorResponse($this->explain($e), [], 422);
+        }
+    }
+
+    protected function explain(QueryException $e): string
+    {
+        $code = $e->errorInfo[1] ?? null;
+        $message = $e->errorInfo[2] ?? $e->getMessage();
+        return match (true) {
+            $e->errorInfo[0] === '45000' => $message,                                   // SIGNAL from a trigger
+            $code === 1062 => 'This record already exists (' . (preg_match("/for key '([^']+)'/", $message, $m) ? $m[1] : 'duplicate') . ').',
+            $code === 1451 => 'This record is used by other records and cannot be removed.',
+            $code === 1452 => 'A selected item does not exist (or belongs to another branch / academic year).',
+            in_array($code, [3819, 4025], true) => 'A value breaks a rule: ' . (preg_match('/`?(chk_\w+)`?/', $message, $m) ? $m[1] : $message),
+            $code === 1048 => 'A required field is missing: ' . (preg_match("/Column '([^']+)'/", $message, $m) ? $m[1] : ''),
+            default => $message,
+        };
+    }
+}

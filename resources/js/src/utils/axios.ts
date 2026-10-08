@@ -68,6 +68,16 @@ axiosInstance.interceptors.request.use(
             config.headers["Authorization"] = `Bearer ${accessToken}`;
         }
 
+        // Multi-branch: the branch the user is working in (the backend falls back to the user's default branch)
+        try {
+            const branchId = localStorage.getItem("school-current-branch");
+            if (branchId && config.headers && !config.headers["X-Branch-Id"]) {
+                config.headers["X-Branch-Id"] = branchId;
+            }
+        } catch {
+            /* storage unavailable */
+        }
+
         return config;
     },
     (error: AxiosError): Promise<AxiosError> => {

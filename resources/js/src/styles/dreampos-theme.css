@@ -332,3 +332,223 @@ html[data-theme="dark"] .status-tabs button.active span{background:#33261f}
 
 /* full-width rows inside two-column forms (photo upload, error list) */
 .form-grid>.full{grid-column:1/-1}
+
+/* Timetable — clean, colourless grid */
+.timetable-board td{border-left:1px solid var(--dp-border)}
+.period-card,button.period-card,.period-card.break,.period-card.non-teaching{background:#fff;border:1px solid var(--dp-border);border-left:1px solid var(--dp-border);border-radius:5px;box-shadow:none}
+button.period-card:hover{background:var(--dp-light);border-color:#cfd5db;transform:none;box-shadow:none}
+.period-card b{color:var(--dp-title);font-size:13px;font-weight:600}
+.period-card span{color:var(--dp-body);font-size:12px}
+.period-card small{color:var(--dp-muted);font-size:11px}
+.timetable-board .break-row td{background:var(--dp-light)}
+.timetable-board .break-row .period-card{background:transparent;border:0}
+.period-card.non-teaching b{font-style:italic}
+.empty-period{border:1px dashed var(--dp-border);color:var(--dp-muted);background:transparent}
+.empty-period:hover{border-color:#b8c0c8;color:var(--dp-title);background:var(--dp-light)}
+.chip,.chip.missing{background:#fff;border:1px solid var(--dp-border);border-left:1px solid var(--dp-border);color:var(--dp-title);font-size:12px;opacity:1}
+.chip b{background:var(--dp-light);color:var(--dp-title)}
+.chip.missing{color:var(--dp-muted)}
+.validation-key span{background:#fff;border:1px solid var(--dp-border);color:var(--dp-body)}
+html[data-theme="dark"] .period-card,html[data-theme="dark"] button.period-card,html[data-theme="dark"] .period-card.break,html[data-theme="dark"] .period-card.non-teaching{background:#1d2735!important;border-color:#344152}
+html[data-theme="dark"] .timetable-board .break-row td{background:#1a2230!important}
+html[data-theme="dark"] .timetable-board .break-row .period-card{background:transparent!important}
+html[data-theme="dark"] .chip,html[data-theme="dark"] .validation-key span{background:#1d2735;border-color:#344152;color:#cbd5e1}
+
+/* ------------------------------ One-line filter bar ------------------------------ */
+.filter-bar,.filter-card{display:flex;align-items:center;flex-wrap:nowrap;gap:10px;padding:12px 16px;overflow-x:auto;scrollbar-width:thin}
+.filter-bar-label{display:inline-flex;align-items:center;gap:6px;flex:none;padding-right:6px;color:var(--dp-title);font-weight:700;font-size:14px}
+.filter-bar select,.filter-bar input[type=date]{flex:none;height:36px;min-width:150px;max-width:210px;padding:0 30px 0 12px;border:1px solid var(--dp-border);border-radius:5px;background:#fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e") no-repeat right 8px center/18px;appearance:none;color:var(--dp-body);font-size:14px;cursor:pointer}
+.filter-bar input[type=date]{min-width:140px;padding:0 10px;background-image:none;appearance:auto}
+.filter-bar select:hover,.filter-bar input:hover{border-color:#cfd5db}
+.filter-bar select:focus,.filter-bar input:focus{outline:0;border-color:var(--dp-primary)}
+.filter-bar .is-set{border-color:var(--dp-primary);background-color:#fff6ee;color:var(--dp-title);font-weight:600}
+.filter-bar-dates{display:flex;align-items:center;gap:6px;flex:none;color:var(--dp-muted);font-size:13px}
+.filter-bar-meta{flex:none;margin-left:auto;color:var(--dp-muted);font-size:13px}
+.filter-bar-reset{flex:none;margin-left:auto;height:36px;padding:0 12px;border:1px solid var(--dp-border);border-radius:5px;background:#fff;color:var(--dp-title);font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+.filter-bar-meta+.filter-bar-reset{margin-left:10px}
+.filter-bar-reset:hover:not(:disabled){background:var(--dp-primary);border-color:var(--dp-primary);color:#fff}
+.filter-bar-reset:disabled{opacity:.5;cursor:default}
+.page-header+.filter-bar,.module-tabs+.filter-bar{margin-bottom:20px}
+.operations-page .filter-bar{margin-bottom:0}
+/* older filter cards (attendance, results) use the same single line */
+.filter-card label{flex-direction:row;align-items:center;gap:8px;min-width:0;flex:none;white-space:nowrap;font-weight:600}
+.filter-card select,.filter-card input{height:36px;min-width:150px}
+.filter-card .segmented{align-self:center;flex:none}
+.filter-card .segmented button{height:36px}
+.filter-card .filter-meta{flex:none;white-space:nowrap}
+.filter-card>.btn{flex:none;min-height:36px}
+html[data-theme="dark"] .filter-bar select,html[data-theme="dark"] .filter-bar input,html[data-theme="dark"] .filter-bar-reset{background-color:#1d2735;border-color:#344152;color:#cbd5e1}
+html[data-theme="dark"] .filter-bar .is-set{background-color:#33261f;border-color:var(--dp-primary);color:#fff}
+
+/* ------------------------------ Dashboard finance tiles ------------------------------ */
+.stat-grid-finance{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.stat-tile{--tone:var(--dp-success);--tint:#eefaf1;display:flex;align-items:center;gap:14px;min-width:0;padding:18px 20px;border:1px solid var(--dp-border);border-left:4px solid var(--tone);border-radius:8px;background:#fff;text-decoration:none;transition:box-shadow .2s,transform .2s}
+.stat-tile:hover{box-shadow:0 6px 18px rgba(33,43,54,.08);transform:translateY(-1px)}
+.stat-success{--tone:var(--dp-success);--tint:#eefaf1}.stat-danger{--tone:#e5484d;--tint:#ffeeee}.stat-info{--tone:var(--dp-info);--tint:#eaf1fe}.stat-warning{--tone:var(--dp-primary);--tint:#fff6ee}
+.stat-icon{width:46px;height:46px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--tint);color:var(--tone)}
+.stat-copy{min-width:0}
+.stat-copy p{margin:0 0 2px;color:var(--dp-body);font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-copy h4{margin:0 0 2px;color:var(--dp-title);font-size:22px;font-weight:700;line-height:1.2}
+.stat-copy small{display:block;color:var(--dp-muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-copy small b{color:var(--tone)}
+html[data-theme="dark"] .stat-tile{background:#1d2735;border-color:#344152;border-left-color:var(--tone)}
+html[data-theme="dark"] .stat-icon{background:rgba(255,255,255,.06)}
+@media(max-width:1200px){.stat-grid-finance{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.stat-grid-finance{grid-template-columns:1fr}}
+
+/* Settings: grading */
+.settings-title-actions{display:flex;gap:8px;flex-wrap:wrap}
+.settings-grading .grade-editor{margin-top:4px}
+
+/* Filters inside the datatable search line */
+.data-table .dt-toolbar{flex-wrap:nowrap;gap:10px}
+.data-table .dt-toolbar .table-search{flex:0 0 220px;width:220px}
+.data-table .dt-toolbar .table-tools{flex:1;min-width:0;display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:10px}
+.filter-inline{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:2px 0}
+.filter-inline select,.filter-inline input[type=date]{flex:none;height:38px;min-width:132px;max-width:190px;font-size:14px;color:var(--dp-body)}
+.filter-inline input[type=date]{min-width:132px;padding:0 8px;border:1px solid var(--dp-border);border-radius:5px;background:#fff}
+.filter-inline .is-set{border-color:var(--dp-primary)!important;background-color:#fff6ee!important;color:var(--dp-title)!important;font-weight:600}
+.filter-inline .filter-bar-dates{gap:4px}
+.filter-inline .filter-bar-reset{margin-left:0;height:38px}
+.data-table .dt-toolbar .dt-dropdown{flex:none}
+html[data-theme="dark"] .filter-inline input[type=date]{background:#1d2735;border-color:#344152;color:#cbd5e1}
+html[data-theme="dark"] .filter-inline .is-set{background-color:#33261f!important;color:#fff!important}
+@media(max-width:900px){
+    .data-table .dt-toolbar{flex-wrap:wrap}
+    .data-table .dt-toolbar .table-search{flex:1 1 100%;width:100%}
+    .data-table .dt-toolbar .table-tools{flex:1 1 100%;justify-content:space-between}
+}
+
+/* compact inline filters: fit beside the search box, wrap (not scroll) when the screen is narrow */
+.data-table .dt-toolbar .table-search{flex:0 0 190px;width:190px}
+.filter-inline{flex-wrap:wrap;justify-content:flex-end;overflow:visible;gap:8px}
+.filter-inline select{min-width:118px;max-width:160px;padding:0 26px 0 10px;background-position:right 6px center;font-size:13px}
+.filter-inline input[type=date]{min-width:0;width:128px;font-size:13px}
+.filter-inline .filter-bar-reset{position:relative;width:38px;padding:0;justify-content:center}
+.filter-inline .filter-bar-reset b{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--dp-primary);color:#fff;font-size:10px;line-height:17px;text-align:center}
+/* let inline filters shrink to share the line (overrides the wider toolbar select default) */
+.data-table .table-tools .filter-inline{flex:1 1 auto;flex-wrap:nowrap}
+.data-table .table-tools .filter-inline select{flex:0 1 150px;min-width:92px;width:auto}
+.data-table .table-tools .filter-inline input[type=date]{flex:0 1 128px;min-width:112px;width:auto}
+.data-table .table-tools .filter-inline .filter-bar-dates{flex:0 1 auto;min-width:0}
+@media(max-width:1100px){.data-table .table-tools .filter-inline{flex-wrap:wrap}}
+
+/* Export menu — plain list, no boxed rows */
+.dt-export,.dt-export:hover,.dt-export[aria-expanded="true"]{background:#fff;border:1px solid var(--dp-border);color:var(--dp-title)}
+.dt-export:hover,.dt-export[aria-expanded="true"]{border-color:var(--dp-primary);color:var(--dp-primary)}
+.dt-menu{width:170px;padding:6px;border:1px solid var(--dp-border);border-radius:8px;box-shadow:0 8px 24px rgba(33,43,54,.1)}
+.data-table .table-tools .dt-menu button,.dt-menu button{width:100%;height:36px!important;padding:0 10px;display:flex;align-items:center;gap:10px;border:0!important;border-radius:5px;background:transparent;color:var(--dp-title);font-size:14px;font-weight:500;text-align:left}
+.dt-menu button .ui-icon{color:var(--dp-body)}
+.dt-menu button:hover{background:var(--dp-light);color:var(--dp-primary)}
+.dt-menu button:hover .ui-icon{color:var(--dp-primary)}
+html[data-theme="dark"] .dt-menu button{color:#e8edf4}
+
+/* Import — simpler upload step */
+.import-step{gap:14px}
+.import-dropzone{padding:28px 20px;border:1.5px dashed #d5dae0;border-radius:8px;background:var(--dp-light)}
+.import-dropzone:hover,.import-dropzone.is-dragging{border-color:var(--dp-primary);background:#fff9f3}
+.import-dropzone>span{width:44px;height:44px;margin-bottom:10px;background:#fff;border:1px solid var(--dp-border);color:var(--dp-primary)}
+.import-dropzone b{font-size:15px;font-weight:600;color:var(--dp-title)}
+.import-dropzone small{font-size:13px;color:var(--dp-muted)}
+.import-help{margin:0;font-size:14px;color:var(--dp-body)}
+.import-help .text-button{padding:0;font-size:14px;text-decoration:underline}
+.import-fields{margin:0;display:grid;gap:8px}
+.import-fields>div{display:grid;grid-template-columns:140px 1fr;gap:12px;font-size:14px}
+.import-fields dt{color:var(--dp-title);font-weight:600}
+.import-fields dd{margin:0;color:var(--dp-body)}
+
+/* Longer search box: it takes the free space, filters keep their natural width */
+.data-table .dt-toolbar .table-search{flex:1 1 280px;width:auto;min-width:220px;max-width:none}
+.data-table .dt-toolbar .table-tools{flex:0 1 auto}
+.data-table .table-tools .filter-inline{flex:0 1 auto}
+
+/* Disabled primary buttons (nothing to save yet) */
+.btn:disabled,.btn[disabled]{opacity:.5;cursor:not-allowed;pointer-events:none}
+
+/* Reports landing page */
+.report-hub .page-header{margin-bottom:4px}
+.report-hub .report-hub-search{width:300px!important;height:38px!important;border:1px solid var(--dp-border);border-radius:8px;background:#fff;padding:0 10px;display:flex;align-items:center;gap:6px;color:var(--dp-muted)}
+.report-hub .report-hub-search input{border:0;outline:0;width:100%;font-size:14px;color:var(--dp-title);background:transparent}
+.report-group{margin:0}
+.report-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px 20px 20px}
+.report-link{display:flex;align-items:flex-start;gap:12px;min-width:0;padding:14px;border:1px solid var(--dp-border);border-radius:8px;background:#fff;text-decoration:none;transition:border-color .2s,background .2s}
+.report-link:hover{border-color:var(--dp-primary);background:#fffaf5}
+.report-link-icon{width:38px;height:38px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--dp-light);color:var(--dp-secondary)}
+.report-link:hover .report-link-icon{background:#fff6ee;color:var(--dp-primary)}
+.report-link b{display:block;margin-bottom:3px;color:var(--dp-title);font-size:14px;font-weight:600}
+.report-link p{margin:0;color:var(--dp-body);font-size:13px;line-height:1.45}
+html[data-theme="dark"] .report-link{background:#1d2735;border-color:#344152}
+html[data-theme="dark"] .report-link:hover{background:#243042}
+html[data-theme="dark"] .report-link-icon{background:#263241;color:#cbd5e1}
+@media(max-width:1200px){.report-links{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.report-links{grid-template-columns:1fr}.report-hub .report-hub-search{width:100%!important}}
+
+/* Login inputs — clean outlined fields with inline icons */
+.login-form>label>span{font-size:14px;font-weight:500;color:#212b36;margin-bottom:8px}
+.login-form>label>div{height:48px;padding:0 14px;gap:10px;border:1px solid #d7dce2;border-radius:8px;background:#fff;transition:border-color .2s,box-shadow .2s}
+.login-form>label>div:focus-within{border-color:#fe9f43;box-shadow:0 0 0 3px rgba(254,159,67,.14)}
+.login-form>label>div>.ui-icon{color:#8a94a3;flex:none}
+.login-form input:not([type="checkbox"]){height:100%;font:400 15px "Nunito",sans-serif!important;color:#212b36}
+.login-form input::placeholder{color:#8a94a3}
+.login-form>label>div button{display:grid;place-items:center;padding:4px;color:#8a94a3;border-radius:5px}
+.login-form>label>div button:hover,.login-form>label>div button[aria-pressed="true"]{color:#fe9f43}
+.login-form .remember-check span{font-size:14px}
+html[data-theme="dark"] .login-form>label>span{color:#f1f5f9}
+html[data-theme="dark"] .login-form>label>div{background:#1d2735;border-color:#3a4657}
+html[data-theme="dark"] .login-form input:not([type="checkbox"]){color:#fff}
+
+/* header tools: PDF, Excel, Print, Refresh */
+.table-top-head li button .ui-icon{color:var(--dp-secondary)}
+
+/* Login — stronger type, and no browser autofill tint inside the fields */
+.login-card h1{font-size:26px;font-weight:700;color:#212b36;letter-spacing:-.2px}
+.login-card>p{font-size:14px;font-weight:500;color:#646b72}
+.login-tabs button{font-size:14px;font-weight:600}
+.login-form>label>span{font-weight:600}
+.login-form input:not([type="checkbox"]){font-weight:500!important}
+.login-form input::placeholder{font-weight:400}
+.login-form .remember-check span{font-weight:500;color:#212b36}
+.login-submit{font:700 15px "Nunito",sans-serif}
+.login-form input:-webkit-autofill,.login-form input:-webkit-autofill:hover,.login-form input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 1000px #fff inset;box-shadow:0 0 0 1000px #fff inset;-webkit-text-fill-color:#212b36;caret-color:#212b36;transition:background-color 99999s ease-out}
+html[data-theme="dark"] .login-form input:-webkit-autofill,html[data-theme="dark"] .login-form input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 1000px #1d2735 inset;box-shadow:0 0 0 1000px #1d2735 inset;-webkit-text-fill-color:#fff;caret-color:#fff}
+html[data-theme="dark"] .login-card h1,html[data-theme="dark"] .login-form .remember-check span{color:#f1f5f9}
+
+/* Dashboard finance tiles — tinted cards */
+.stat-tile{background:var(--tint);border:1px solid transparent;border-left:1px solid transparent;padding:18px 20px}
+.stat-tile:hover{border-color:var(--tone);border-left-color:var(--tone)}
+.stat-icon{background:var(--tone);color:#fff}
+.stat-copy p{color:var(--dp-body)}
+.stat-copy h4{margin:0}
+html[data-theme="dark"] .stat-tile{background:#1d2735;border-color:#344152}
+html[data-theme="dark"] .stat-icon{background:var(--tone);color:#fff}
+
+/* Settings: status and graduation */
+.status-kind-tabs{margin:0 0 16px}
+.settings-status .data-table,.settings-graduation .data-table{margin-top:0}
+.graduation-form{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;padding:20px;margin-bottom:16px}
+.graduation-form .field{min-width:200px}
+.graduation-summary{flex:1;min-width:200px;padding-bottom:9px;color:var(--dp-title);font-size:14px}
+.graduation-preview{padding:0 0 16px}
+
+/* Settings: organization profile in three columns */
+.settings-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1000px){.settings-grid.three{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.settings-grid.three{grid-template-columns:1fr}}
+
+/* Checkboxes — orange box with a white tick everywhere (native ticks render dark on orange) */
+input[type="checkbox"]{appearance:none;-webkit-appearance:none;flex:none;width:18px;height:18px;margin:0;border:1px solid #cfd5db;border-radius:5px;background:#fff;display:inline-grid;place-content:center;vertical-align:middle;cursor:pointer;transition:background .15s,border-color .15s}
+input[type="checkbox"]:hover{border-color:var(--dp-primary)}
+input[type="checkbox"]:focus-visible{outline:2px solid rgba(254,159,67,.4);outline-offset:1px}
+input[type="checkbox"]:checked,input[type="checkbox"]:indeterminate{background:var(--dp-primary);border-color:var(--dp-primary)}
+input[type="checkbox"]:checked::after{content:"";width:5px;height:10px;margin-top:-2px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+input[type="checkbox"]:indeterminate::after{content:"";width:9px;height:2px;border-radius:1px;background:#fff}
+input[type="checkbox"]:disabled{opacity:.5;cursor:not-allowed}
+html[data-theme="dark"] input[type="checkbox"]:not(:checked):not(:indeterminate){background:#151e2a!important;border-color:#3a4759!important}
+html[data-theme="dark"] input[type="checkbox"]:checked,html[data-theme="dark"] input[type="checkbox"]:indeterminate{background:var(--dp-primary)!important;border-color:var(--dp-primary)!important}
+
+/* Delete reason step */
+.delete-reason textarea{width:100%;min-height:96px;padding:10px 12px;border:1px solid var(--dp-border);border-radius:5px;font-size:14px;color:var(--dp-title);resize:vertical;outline:0}
+.delete-reason textarea:focus{border-color:var(--dp-primary)}
+.reason-count{font-size:13px;color:var(--dp-danger)}
+.reason-count.ok{color:var(--dp-success)}
+.reason-cell{max-width:320px;white-space:normal;line-height:1.4}

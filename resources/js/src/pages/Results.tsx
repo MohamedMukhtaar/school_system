@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { settle } from "../lib/remote";
 import Icon from "../components/Icon";
 import PageHead from "../components/PageHead";
 import DataTable, { Column, sheetFromColumns } from "../components/DataTable";
 import ImportModal, { ImportField } from "../components/ImportModal";
-import { BarList, ColumnChart, KpiRow } from "../components/Charts";
-import { exportSheet, exportXlsx, fileStamp, printHeader, printHtml } from "../lib/spreadsheet";
+import { BarList, ColumnChart } from "../components/Charts";
+import { ExportFormat, exportSheet, exportXlsx, fileStamp, printHeader, printHtml } from "../lib/spreadsheet";
 import { autoComment, computeResults, ordinal, pct, StudentResult, subjectStats } from "../lib/analytics";
 import { ACADEMIC_YEAR, collectionApi, gradeFor, Result, studentMetrics, useCollection, useSubjects } from "../lib/schoolData";
 import Avatar from "../components/Avatar";
@@ -42,21 +43,24 @@ export default function Results() {
     const [draft, setDraft] = useState<Record<string, string>>({});
     const key = `${exam?.id}|${classId}|${subject}`;
     useEffect(() => {
-        setDraft(Object.fromEntries(roster.map(s => [s.id, String(results.find(r => r.id === `${exam?.id}|${s.id}|${subject}`)?.marks ?? "")])));
+        setDraft(Object.fromEntries(roster.map(s => [s.id, String(results.find(r => r.examId === exam?.id && r.studentId === s.id && r.subject === subject)?.marks ?? "")])));
         // re-seed only when the selection changes, not after every save
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [key, roster.length]);
+    }, [key, roster.length, results.length === 0]);
     const invalid = roster.filter(s => draft[s.id] !== "" && draft[s.id] !== undefined && (Number.isNaN(Number(draft[s.id])) || Number(draft[s.id]) < 0 || Number(draft[s.id]) > (exam?.maxMarks || 100)));
     const entered = roster.filter(s => draft[s.id] !== "" && draft[s.id] !== undefined && !invalid.includes(s));
-    const enteredMarks = entered.map(s => Number(draft[s.id]));
-    const saveMarks = () => {
-        if (!exam) return;
+    const [saving, setSaving] = useState(false);
+    const existing = (studentId: string) => results.find(r => r.examId === exam?.id && r.studentId === studentId && r.subject === subject);
+    const saveMarks = async () => {
+        if (!exam || saving) return;
         if (invalid.length) { toast.error(`Fix ${invalid.length} invalid mark${invalid.length === 1 ? "" : "s"} before saving.`); return; }
-        const cleared = new Set(roster.filter(s => draft[s.id] === "").map(s => `${exam.id}|${s.id}|${subject}`));
-        const rows: Result[] = entered.map(s => ({ id: `${exam.id}|${s.id}|${subject}`, examId: exam.id, studentId: s.id, subject, marks: Number(draft[s.id]) }));
-        resultsApi.removeMany([...cleared]);
-        resultsApi.upsertMany(rows);
-        toast.success(`${rows.length} ${subject} marks saved for ${cls?.name}`);
+        // marks taken away are removed; the others are saved for the whole class in one request
+        const cleared = roster.filter(s => draft[s.id] === "").map(s => existing(s.id)?.id).filter(Boolean) as string[];
+        const rows: Result[] = entered.map(s => ({ id: existing(s.id)?.id || `${exam.id}|${s.id}|${subject}`, examId: exam.id, studentId: s.id, subject, marks: Number(draft[s.id]) }));
+        setSaving(true);
+        const ok = await settle(Promise.resolve(cleared.length ? resultsApi.removeMany(cleared, "Mark cleared on the marks entry screen") : undefined).then(() => rows.length ? resultsApi.upsertMany(rows) : undefined));
+        setSaving(false);
+        if (ok) toast.success(`${rows.length} ${subject} marks saved for ${cls?.name}`);
     };
     const downloadMarkSheet = () => exportXlsx(fileStamp(`${exam?.name} ${cls?.name} ${subject} mark sheet`), { headers: ["Admission No", "Student Name", "Marks"], rows: roster.map(s => [s.id, s.name, draft[s.id] === "" || draft[s.id] === undefined ? null : Number(draft[s.id])]) }, "Marks");
 
@@ -99,10 +103,12 @@ export default function Results() {
         { key: "marks", label: "Marks", required: true, type: "number", min: 0, max: exam?.maxMarks || 100, aliases: ["score", "mark"] },
     ];
 
-    const exportSheetView = (format: "pdf" | "xlsx") => exportSheet(format, `${exam?.name} Results ${cls?.name}`, sheetFromColumns(sheetColumns, sheet), `${cls?.name} · ${sheet.length} students · class average ${pct(classAverage)}`);
+    // exports follow the result sheet as shown (search and sort applied)
+    const shown = useRef<StudentResult[]>(sheet);
+    const exportSheetView = (format: ExportFormat) => exportSheet(format, `${exam?.name} Results ${cls?.name}`, sheetFromColumns(sheetColumns, tab === "sheet" ? shown.current : sheet), `${cls?.name} · ${sheet.length} students · class average ${pct(classAverage)}`);
 
     return <div className="operations-page results-page">
-        <PageHead title="Exam Results" description="Enter marks, review class result sheets, rank students and print report cards." onPdf={() => exportSheetView("pdf")} onExcel={() => exportSheetView("xlsx")}>
+        <PageHead title="Exam Results" description="Enter marks, review class result sheets, rank students and print report cards." onExport={exportSheetView}>
             <button className="btn btn-secondary" onClick={() => setImportOpen("results")}><Icon name="upload" size={16}/> Import Results</button>
             <button className="btn btn-primary" onClick={() => setTab("entry")}><Icon name="edit" size={16}/> Enter Marks</button>
         </PageHead>
@@ -114,18 +120,11 @@ export default function Results() {
             <label>Class<select value={classId} onChange={e => { setClassId(e.target.value); setStudentId(""); }}>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
             {tab === "entry" && <label>Subject<select value={subject} onChange={e => setSubject(e.target.value)}>{SUBJECTS.map(s => <option key={s}>{s}</option>)}</select></label>}
             {tab === "cards" && <label>Student<select value={cardStudent?.id || ""} onChange={e => setStudentId(e.target.value)}>{sheet.map(r => <option key={r.id} value={r.id}>{r.student.name} · {ordinal(r.position)}</option>)}</select></label>}
-            <div className="filter-meta"><span>Max <b>{exam?.maxMarks}</b></span><span>Pass <b>{exam?.passMarks}</b></span><span className={`status-pill ${exam?.status === "Published" ? "" : "draft"}`}><i/> {exam?.status}</span></div>
-            {exam && <button className="btn btn-light" onClick={() => { collectionApi("exams").update({ ...exam, status: exam.status === "Published" ? "Draft" : "Published" }); toast.success(`${exam.name} ${exam.status === "Published" ? "moved to draft" : "published"}`); }}>{exam.status === "Published" ? <><Icon name="unlock" size={15}/> Unpublish</> : <><Icon name="check" size={15}/> Publish Results</>}</button>}
+            <div className="filter-meta"><span>Max <b>{exam?.maxMarks}</b></span><span>Pass <b>{exam?.passMarks}</b></span><span className={`status-pill ${exam?.status === "Completed" ? "" : "pending"}`}><i/> {exam?.status}</span></div>
         </section>
 
         {tab === "entry" && <>
-            <KpiRow items={[
-                { label: "Marks Entered", value: `${entered.length} / ${roster.length}`, hint: `${subject} · ${cls?.name}` },
-                { label: "Subject Average", value: enteredMarks.length ? pct(enteredMarks.reduce((a, b) => a + b, 0) / enteredMarks.length / (exam?.maxMarks || 100) * 100) : "—", hint: "Of entered marks", tone: "blue" },
-                { label: "Highest / Lowest", value: enteredMarks.length ? `${Math.max(...enteredMarks)} / ${Math.min(...enteredMarks)}` : "—", hint: `Out of ${exam?.maxMarks}`, tone: "green" },
-                { label: "Pass Rate", value: enteredMarks.length ? pct(enteredMarks.filter(m => m >= (exam?.passMarks || 50)).length / enteredMarks.length * 100, 0) : "—", hint: `Pass mark ${exam?.passMarks}`, tone: "violet" },
-            ]}/>
-            {exam?.status === "Published" && <div className="import-alert"><Icon name="lock" size={16}/><div><b>These results are published</b><p>Changes you save will be visible on report cards immediately.</p></div></div>}
+            {exam?.status === "Completed" && <div className="import-alert"><Icon name="lock" size={16}/><div><b>This exam is completed</b><p>Saved marks are used to generate report cards and certificates.</p></div></div>}
             <section className="panel template-datatable marks-entry">
                 <div className="panel-heading"><div><h2>{subject} Mark Sheet</h2><p>{exam?.name} · {cls?.name} · {roster.length} students</p></div>
                     <div className="table-tools"><button onClick={downloadMarkSheet}><Icon name="download" size={14}/> Download Sheet</button><button onClick={() => setImportOpen("marks")}><Icon name="upload" size={14}/> Upload Marks</button><button onClick={() => setDraft(Object.fromEntries(roster.map(s => [s.id, ""])))}>Clear</button></div></div>
@@ -149,17 +148,11 @@ export default function Results() {
         </>}
 
         {tab === "sheet" && <>
-            <KpiRow items={[
-                { label: "Students Ranked", value: sheet.length, hint: `${roster.length} in ${cls?.name}` },
-                { label: "Class Average", value: pct(classAverage), hint: `Grade ${gradeFor(classAverage, grades).id}`, tone: "blue" },
-                { label: "Pass Rate", value: pct(sheet.filter(r => r.passed).length / Math.max(1, sheet.length) * 100, 0), hint: `${sheet.filter(r => !r.passed).length} failed`, tone: "green" },
-                { label: "Top Student", value: sheet[0]?.student.name || "—", hint: sheet[0] ? pct(sheet[0].average) : "", tone: "violet" },
-            ]}/>
             <div className="report-charts">
                 <section className="panel"><div className="panel-heading"><div><h2>Grade Distribution</h2><p>Students per grade band</p></div></div><ColumnChart items={gradeCounts}/></section>
                 <section className="panel"><div className="panel-heading"><div><h2>Subject Averages</h2><p>{cls?.name} · {exam?.name}</p></div></div><BarList items={stats.filter(s => s.entries).map(s => ({ label: s.subject, value: s.average, tone: s.average < 50 ? "bad" : s.average < 65 ? "warn" : "good" }))} max={100} suffix="%" decimals={1}/></section>
             </div>
-            <DataTable rows={sheet} columns={sheetColumns} title={`${exam?.name} Results ${cls?.name}`} selectable={false} initialSort={{ key: "position", dir: "asc" }} emptyText="No results recorded for this exam and class."
+            <DataTable rows={sheet} columns={sheetColumns} viewRef={shown} title={`${exam?.name} Results ${cls?.name}`} selectable={false} initialSort={{ key: "position", dir: "asc" }} emptyText="No results recorded for this exam and class."
                 actions={r => <button title="Report card" onClick={() => { setStudentId(r.id); setTab("cards"); }}><Icon name="file" size={15}/></button>}/>
         </>}
 
@@ -182,7 +175,7 @@ export default function Results() {
                 return errors.length || !e || !s ? { errors } : { errors: [], row: { id: `${e.id}|${s.id}|${v.subject}`, examId: e.id, studentId: s.id, subject: v.subject, marks: Number(v.marks) } };
             }}
             onImport={rows => resultsApi.upsertMany(rows)}
-            sampleRows={[[exam?.id || "T1-MID", roster[0]?.id || "STU-2026-001", "Mathematics", "78"], [exam?.id || "T1-MID", roster[0]?.id || "STU-2026-001", "English", "84"]]}/>
+            sampleRows={[]}/>
         <ImportModal<Result> open={importOpen === "marks"} onClose={() => setImportOpen(null)} title={`${subject} Marks`} fields={markFields}
             existingIds={new Set(results.filter(r => r.examId === exam?.id && r.subject === subject).map(r => r.id))}
             build={v => {

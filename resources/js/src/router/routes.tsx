@@ -1,20 +1,25 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import { Navigate } from "react-router-dom";
-import Home from "../pages/Home";
-import Login from "../pages/Login";
-import NotFound from "../pages/NotFound";
-import Unauthorized from "../pages/Unauthorized";
-import Users from "../pages/Users";
-import Roles from "../pages/Roles";
-import Settings from "../pages/Settings";
-import SystemPage from "../pages/SystemPage";
-import EntityPage from "../pages/EntityPage";
-import Attendance from "../pages/Attendance";
-import Grading from "../pages/Grading";
 import { ENTITIES } from "../lib/entities";
-import Timetable from "../pages/Timetable";
-import Results from "../pages/Results";
-import Reports from "../pages/Reports";
+
+const Home = lazy(() => import("../pages/Home"));
+const Login = lazy(() => import("../pages/Login"));
+const LockScreen = lazy(() => import("../pages/LockScreen"));
+const NotFound = lazy(() => import("../pages/NotFound"));
+const Unauthorized = lazy(() => import("../pages/Unauthorized"));
+const Users = lazy(() => import("../pages/Users"));
+const Roles = lazy(() => import("../pages/Roles"));
+const Settings = lazy(() => import("../pages/Settings"));
+const SystemPage = lazy(() => import("../pages/SystemPage"));
+const EntityPage = lazy(() => import("../pages/EntityPage"));
+const Attendance = lazy(() => import("../pages/Attendance"));
+const Timetable = lazy(() => import("../pages/Timetable"));
+const Results = lazy(() => import("../pages/Results"));
+const Reports = lazy(() => import("../pages/Reports"));
+const PricingEngine = lazy(() => import("../pages/PricingEngine"));
+const StudentCharges = lazy(() => import("../pages/StudentCharges"));
+
+const page = (element: React.ReactNode) => <Suspense fallback={<div className="page-loading">Loading…</div>}>{element}</Suspense>;
 
 export type RouteConfig = {
     path: string;
@@ -29,7 +34,13 @@ const RedirectToDashboard = () => <Navigate to="/dashboard" replace />;
 export const publicRoutes: RouteConfig[] = [
     {
         path: "/auth/login",
-        element: <Login />,
+        element: page(<Login />),
+        layout: "blank",
+        isPublic: true,
+    },
+    {
+        path: "/auth/lock-screen",
+        element: page(<LockScreen />),
         layout: "blank",
         isPublic: true,
     },
@@ -37,15 +48,21 @@ export const publicRoutes: RouteConfig[] = [
 
 const schoolFeatureRoutes: RouteConfig[] = [
     // record-based modules (students, parents, classes, subjects, expenses, library, …)
-    ...ENTITIES.map(entity => ({ path: entity.path, element: <EntityPage />, layout: "default" as const })),
-    { path: "/academics/class-timetable", element: <Timetable />, layout: "default" },
-    { path: "/academics/teacher-timetable", element: <Timetable />, layout: "default" },
-    { path: "/attendance/students", element: <Attendance />, layout: "default" },
-    { path: "/attendance/staff", element: <Attendance />, layout: "default" },
-    { path: "/exams/results", element: <Results />, layout: "default" },
-    { path: "/exams/grades", element: <Grading />, layout: "default" },
-    { path: "/reports", element: <Reports />, layout: "default" },
-    { path: "/reports/:slug", element: <Reports />, layout: "default" },
+    ...ENTITIES.filter(entity => !["feeStructure", "departments"].includes(entity.key)).map(entity => ({ path: entity.path, element: page(<EntityPage />), layout: "default" as const })),
+    { path: "/academics/class-timetable", element: page(<Timetable />), layout: "default" },
+    { path: "/academics/teacher-timetable", element: page(<Timetable />), layout: "default" },
+    { path: "/attendance/students", element: page(<Attendance />), layout: "default" },
+    { path: "/attendance/staff", element: page(<Attendance />), layout: "default" },
+    { path: "/exams/attendance", element: page(<Attendance />), layout: "default" },
+    { path: "/exams/results", element: page(<Results />), layout: "default" },
+    // Class Bases opens on its first tab; grades now live in Settings
+    { path: "/class-bases", element: <Navigate to="/class-bases/student-classes" replace />, layout: "default" },
+    { path: "/exams/grades", element: <Navigate to="/settings?section=grading" replace />, layout: "default" },
+    { path: "/finance/charges", element: page(<StudentCharges />), layout: "default" },
+    // fees are now managed in the Pricing Engine
+    { path: "/finance/structure", element: <Navigate to="/pricing-engine?tab=fees" replace />, layout: "default" },
+    { path: "/reports", element: page(<Reports />), layout: "default" },
+    { path: "/reports/:slug", element: page(<Reports />), layout: "default" },
 ];
 
 export const protectedRoutes: RouteConfig[] = [
@@ -57,39 +74,40 @@ export const protectedRoutes: RouteConfig[] = [
     },
     {
         path: "/dashboard",
-        element: <Home />,
+        element: page(<Home />),
         layout: "default",
         permissions: ["view dashboard"],
     },
     {
         path: "/users",
-        element: <Users />,
+        element: page(<Users />),
         layout: "default",
         permissions: ["view users"],
     },
     {
         path: "/roles",
-        element: <Roles />,
+        element: page(<Roles />),
         layout: "default",
         permissions: ["view roles"],
     },
     {
         path: "/settings",
-        element: <Settings />,
+        element: page(<Settings />),
         layout: "default",
         permissions: ["manage settings"],
     },
-    { path: "/logs", element: <SystemPage />, layout: "default", permissions: ["view logs"] },
-    { path: "/trash", element: <SystemPage />, layout: "default", permissions: ["view trash items"] },
+    { path: "/pricing-engine", element: page(<PricingEngine />), layout: "default", permissions: ["view pricing"] },
+    { path: "/logs", element: page(<SystemPage />), layout: "default", permissions: ["view logs"] },
+    { path: "/trash", element: page(<SystemPage />), layout: "default", permissions: ["view trash items"] },
     ...schoolFeatureRoutes,
     {
         path: "/unauthorized",
-        element: <Unauthorized />,
+        element: page(<Unauthorized />),
         layout: "default",
     },
     {
         path: "*",
-        element: <NotFound />,
+        element: page(<NotFound />),
         layout: "default",
     },
 ];

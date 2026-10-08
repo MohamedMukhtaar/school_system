@@ -25,7 +25,9 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
+        'branch_id',
         'name',
+        'username',
         'email',
         'password',
         'role_id',
@@ -39,6 +41,8 @@ class User extends Authenticatable
         'fcm_token',
         'provider',
         'status',
+        'last_login_at',
+        'preferences',
     ];
 
     /**
@@ -64,6 +68,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'email_verification_expires_at' => 'datetime',
+            'last_login_at' => 'datetime',
+            'preferences' => 'array',
             'password' => 'hashed',
             'status' => UserStatus::class,
             'user_type' => UserType::class,
@@ -76,5 +82,57 @@ class User extends Authenticatable
     public function role()
     {
         return $this->belongsTo(Role::class);
+    }
+
+    /** Default branch opened after login (schema users.branch_id). */
+    public function branch()
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    /** Branches this user may open, with the role held there (schema user_branch). */
+    public function branches()
+    {
+        return $this->belongsToMany(Branch::class, 'user_branch')
+            ->withPivot(['role_id', 'is_primary', 'joined_at'])
+            ->withTimestamps();
+    }
+
+    /** Staff / student / parent records linked to this login. */
+    public function staff()
+    {
+        return $this->hasOne(Staff::class);
+    }
+
+    public function student()
+    {
+        return $this->hasOne(Student::class);
+    }
+
+    public function responsible()
+    {
+        return $this->hasOne(Responsible::class);
+    }
+
+    public function notificationsList()
+    {
+        return $this->hasMany(UserNotification::class);
+    }
+
+    public function canAccessBranch(int $branchId): bool
+    {
+        if ($this->can('view all branches')) {
+            return true;
+        }
+        return (int) $this->branch_id === $branchId || $this->branches()->where('branches.id', $branchId)->exists();
+    }
+
+    /** Ids of every branch the user may open. */
+    public function accessibleBranchIds(): array
+    {
+        if ($this->can('view all branches')) {
+            return Branch::pluck('id')->all();
+        }
+        return $this->branches()->pluck('branches.id')->push($this->branch_id)->filter()->unique()->values()->all();
     }
 }

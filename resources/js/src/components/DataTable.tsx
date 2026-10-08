@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Icon from "./Icon";
-import ExportMenu from "./ExportMenu";
-import { Cell, ExportFormat, exportSheet, Sheet } from "../lib/spreadsheet";
+import { Cell, Sheet } from "../lib/spreadsheet";
 
 export type Column<T> = {
     key: string;
@@ -20,7 +19,6 @@ export type Column<T> = {
 type Props<T extends { id: string }> = {
     rows: T[];
     columns: Column<T>[];
-    /** Used for export file names and print titles. */
     title: string;
     searchPlaceholder?: string;
     /** Extra controls rendered next to the search box (filters, selects). */
@@ -28,7 +26,8 @@ type Props<T extends { id: string }> = {
     actions?: (row: T) => React.ReactNode;
     selectable?: boolean;
     bulkActions?: (selected: T[], clear: () => void) => React.ReactNode;
-    exportable?: boolean;
+    /** Receives the rows as currently shown (search, sort and selection applied) so page-level exports match the table. */
+    viewRef?: React.MutableRefObject<T[]>;
     pageSize?: number;
     emptyText?: string;
     /** Enables vertical scrolling with a sticky header. */
@@ -61,7 +60,7 @@ const pageList =(current: number, total: number): (number | "…")[] => {
     return pages;
 };
 
-export default function DataTable<T extends { id: string }>({ rows, columns, title, searchPlaceholder = "Search", filters, actions, selectable = true, bulkActions, exportable = true, pageSize = 10, emptyText = "No records found.", maxHeight, rowClassName, footer, initialSort }: Props<T>) {
+export default function DataTable<T extends { id: string }>({ rows, columns, title, searchPlaceholder = "Search", filters, actions, selectable = true, bulkActions, viewRef, pageSize = 10, emptyText = "No records found.", maxHeight, rowClassName, footer, initialSort }: Props<T>) {
     const [search, setSearch] = useState("");
     const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(initialSort || null);
     const [page, setPage] = useState(1);
@@ -95,10 +94,8 @@ export default function DataTable<T extends { id: string }>({ rows, columns, tit
     const clear = () => setSelected(new Set());
     const cycleSort = (key: string) => setSort(current => !current || current.key !== key ? { key, dir: "asc" } : current.dir === "asc" ? { key, dir: "desc" } : null);
 
-    const exportRows = (format: ExportFormat) => {
-        const source = selectedRows.length ? filtered.filter(row => selected.has(row.id)) : filtered;
-        exportSheet(format, title, sheetFromColumns(columns, source), `${source.length} record${source.length === 1 ? "" : "s"}${selectedRows.length ? " (selected)" : ""}`);
-    };
+    // header export / print buttons use this: the selected rows if any, otherwise everything that matches
+    useEffect(() => { if (viewRef) viewRef.current = selected.size ? filtered.filter(row => selected.has(row.id)) : filtered; });
 
     const from = filtered.length ? (page - 1) * perPage + 1 : 0;
     const to = Math.min(page * perPage, filtered.length);
@@ -106,13 +103,13 @@ export default function DataTable<T extends { id: string }>({ rows, columns, tit
     return <section className="panel school-table-panel template-datatable data-table">
         <div className="panel-toolbar dt-toolbar">
             <div className="table-search"><Icon name="search" size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder={searchPlaceholder} aria-label={searchPlaceholder}/>{search && <button className="dt-clear" onClick={() => setSearch("")} aria-label="Clear search"><Icon name="close" size={12}/></button>}</div>
-            <div className="table-tools">{filters}{exportable && <ExportMenu onExport={exportRows} label={selectedRows.length ? `Export (${selectedRows.length})` : "Export"}/>}</div>
+            {filters && <div className="table-tools">{filters}</div>}
         </div>
         {selectable && selectedRows.length > 0 && <div className="dt-bulkbar"><span><b>{selectedRows.length}</b> selected</span><button className="text-button" onClick={clear}>Clear selection</button><div>{bulkActions?.(selectedRows, clear)}</div></div>}
         <div className={`table-wrap ${maxHeight ? "dt-scroll" : ""}`} style={maxHeight ? { maxHeight } : undefined}>
             <table>
                 <thead><tr>
-                    {selectable && <th className="dt-check"><input type="checkbox" checked={allVisibleSelected} onChange={toggleAll} aria-label="Select all on page"/></th>}
+                    {selectable && <th className="dt-check"><input type="checkbox" checked={allVisibleSelected} ref={box => { if (box) box.indeterminate = !allVisibleSelected && visible.some(row => selected.has(row.id)); }} onChange={toggleAll} aria-label="Select all on page"/></th>}
                     {columns.map(column => <th key={column.key} className={`${column.className || ""} ${column.align ? `align-${column.align}` : ""}`}>
                         {column.sortable === false ? column.header : <button className={`dt-sort ${sort?.key === column.key ? sort.dir : ""}`} onClick={() => cycleSort(column.key)}>{column.header}<span aria-hidden="true"/></button>}
                     </th>)}

@@ -138,13 +138,8 @@ tr.has-error td{background:#fff6f6!important}
 .chip b{padding:1px 6px;border-radius:8px;background:#fff;font-size:10px}
 .chip.missing{opacity:.55;border-left-color:#e31c25}
 
-/* Subject colours (period cards and chips) */
-.subj-0{--subj:#fe9f43;--subj-bg:#fff5e8}.subj-1{--subj:#367bf5;--subj-bg:#edf3ff}.subj-2{--subj:#16a36a;--subj-bg:#eaf7f0}.subj-3{--subj:#5148e8;--subj-bg:#efeeff}
-.subj-4{--subj:#0f9fb0;--subj-bg:#e7f7f9}.subj-5{--subj:#d9488f;--subj-bg:#fdeef5}.subj-6{--subj:#8c6a2f;--subj-bg:#f7f1e6}.subj-7{--subj:#1b2850;--subj-bg:#eceef4}.subj-x{--subj:#818a99;--subj-bg:#f1f3f5}
-.chip[class*="subj-"]{border-left-color:var(--subj)}
-button.period-card{width:100%;border:0;border-left:3px solid var(--subj,#eca74b);background:var(--subj-bg,#fff5e8);text-align:left;cursor:pointer;font:inherit;transition:transform .12s,box-shadow .12s}
-button.period-card:hover{transform:translateY(-1px);box-shadow:0 6px 14px rgba(27,40,80,.1)}
-button.period-card.non-teaching{--subj:#818a99;--subj-bg:#f1f3f5}
+/* Period cards — neutral, no per-subject colours */
+button.period-card{width:100%;text-align:left;cursor:pointer;font:inherit}
 .empty-period{cursor:pointer}
 .empty-period:hover{border-color:#fe9f43;color:#fe9f43;background:#fff8f1}
 

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Icon from "./Icon";
 
-export type Choice = { value: string; label: string; hint?: string };
+/** `pick` is the one-line text shown in dropdowns (e.g. "Khadija Nur--612004100"); `label` is what tables show. */
+export type Choice = { value: string; label: string; hint?: string; pick?: string };
+const shown = (c: Choice) => c.pick || c.label;
 
 /** Searchable dropdown (DreamPOS react-select look) for long lists such as students. */
 export default function SearchSelect({ value, onChange, choices, placeholder = "Select", disabled }: { value: string; onChange: (value: string) => void; choices: Choice[]; placeholder?: string; disabled?: boolean }) {
@@ -13,7 +15,9 @@ export default function SearchSelect({ value, onChange, choices, placeholder = "
     const selected = choices.find(c => c.value === value);
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase();
-        return (q ? choices.filter(c => `${c.label} ${c.value} ${c.hint || ""}`.toLowerCase().includes(q)) : choices).slice(0, 150);
+        // hints are not shown but still searchable (e.g. admission number, class)
+        const digits = q.replace(/\D/g, "");
+        return (q ? choices.filter(c => { const text = `${shown(c)} ${c.label} ${c.value} ${c.hint || ""}`.toLowerCase(); return text.includes(q) || (digits.length >= 3 && text.replace(/\D/g, "").includes(digits)); }) : choices).slice(0, 150);
     }, [choices, query]);
 
     useEffect(() => {
@@ -29,7 +33,7 @@ export default function SearchSelect({ value, onChange, choices, placeholder = "
 
     return <div className={`search-select ${open ? "is-open" : ""}`} ref={ref}>
         <button type="button" className="search-select-control" disabled={disabled} onClick={() => setOpen(!open)} aria-haspopup="listbox" aria-expanded={open}>
-            <span className={selected ? "" : "placeholder"}>{selected ? selected.label : placeholder}</span>
+            <span className={selected ? "" : "placeholder"}>{selected ? shown(selected) : placeholder}</span>
             <Icon name="chevron" size={14}/>
         </button>
         {open && <div className="search-select-menu" role="listbox">
@@ -43,7 +47,7 @@ export default function SearchSelect({ value, onChange, choices, placeholder = "
             <div className="search-select-options">
                 {value && <button type="button" className="search-select-clear" onClick={() => { onChange(""); setOpen(false); }}>Clear selection</button>}
                 {filtered.map((choice, i) => <button type="button" key={choice.value} role="option" aria-selected={choice.value === value} className={`${choice.value === value ? "selected" : ""} ${i === active ? "active" : ""}`} onMouseEnter={() => setActive(i)} onClick={() => pick(choice)}>
-                    <span>{choice.label}</span>{choice.hint && <small>{choice.hint}</small>}
+                    <span>{shown(choice)}</span>
                 </button>)}
                 {!filtered.length && <p>No matches</p>}
             </div>

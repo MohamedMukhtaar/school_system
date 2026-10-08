@@ -35,6 +35,9 @@ interface OrganizationContextType {
 
 const OrganizationContext = createContext<OrganizationContextType | undefined>(undefined);
 
+/** Same as useOrganization, but returns undefined outside the provider. */
+export const useOptionalOrganization = () => useContext(OrganizationContext);
+
 export const useOrganization = () => {
     const context = useContext(OrganizationContext);
     if (context === undefined) {

@@ -1,10 +1,11 @@
 // Declarative definitions for every record-based module. One field list drives the form (with
 // dropdowns bound to other collections), the datatable columns, filters, import and export.
+import { codeFromName, generateRef, RefKind, subjectCode } from "./numbering";
 import { ReactNode } from "react";
 import type { Choice } from "../components/SearchSelect";
 import type { Column } from "../components/DataTable";
 import {
-    ACADEMIC_YEAR, BILLED_MONTHS, CollectionKey, Collections, collectionApi, DISTRICTS, Rec, studentMetrics, TERMS, todayIso,
+    ACADEMIC_YEAR, BILLED_MONTHS, CollectionKey, Collections, collectionApi, db as schoolDb, DISTRICTS, isRemote, Rec, reloadCollection, studentMetrics, todayIso,
 } from "./schoolData";
 
 export type Db = Collections;
@@ -27,12 +28,16 @@ export type Field = {
     full?: boolean;
     /** Show in the table (default true, except textareas). */
     list?: boolean;
-    /** Show as a toolbar filter. */
+    /** Dropdown fields are filters automatically; set false to leave one out of the filter bar. */
     filter?: boolean;
     aliases?: string[];
+    /** Choices shown only in the form dropdown; the table and filters keep using `choices`. */
+    formChoices?: (db: Db) => Choice[];
+    /** Filled in by the system (e.g. a code); shown in the table but not in the form. */
+    generated?: boolean;
+    /** Cannot be changed once saved (shown read-only when editing), with the reason. */
+    lockOnEdit?: string;
 };
-
-export type Kpi = { label: string; value: ReactNode; hint?: string; tone?: string };
 
 export type EntityConfig = {
     key: CollectionKey;
@@ -52,13 +57,16 @@ export type EntityConfig = {
     /** Column rendered bold as the record's main label. */
     primary?: string;
     extraColumns?: (db: Db) => Column<Row>[];
-    kpis?: (rows: Row[], db: Db) => Kpi[];
     validate?: (row: Row, db: Db, editingId: string | null) => string[];
+    /** Builds the id of a new record (reference numbers from Settings → Numbering & References). */
+    idGenerator?: (row: Row, taken: string[]) => string;
     afterSave?: (row: Row, db: Db) => void;
     deleteGuard?: (rows: Row[], db: Db) => string | null;
     deleteNote?: (rows: Row[], db: Db) => string;
     afterDelete?: (ids: Set<string>, db: Db) => void;
     hasDetails?: boolean;
+    /** Date field offered as a From / To range in the filter bar. */
+    dateFilter?: string;
 };
 
 /* --------------------------------- Choices -------------------------------- */
@@ -66,28 +74,39 @@ export type EntityConfig = {
 const byName = (rows: Rec[]) => rows.map(r => ({ value: String(r.name), label: String(r.name) }));
 export const choice = {
     years: (db: Db) => db.academicYears.map(y => ({ value: y.id, label: y.id, hint: String(y.status) })),
+    terms: (db: Db) => db.terms.map(t => ({ value: t.id, label: String(t.name), hint: String(t.academicYear) })),
     classes: (db: Db) => db.classes.map(c => ({ value: c.id, label: c.name, hint: c.id })),
-    students: (db: Db) => db.students.map(s => ({ value: s.id, label: s.name, hint: `${s.id} · ${db.classes.find(c => c.id === s.classId)?.name || s.classId}` })),
-    teachers: (db: Db) => db.teachers.map(t => ({ value: t.id, label: t.name, hint: t.subject })),
-    employees: (db: Db) => [...db.teachers.map(t => ({ value: t.id, label: t.name, hint: `Teacher · ${t.subject}` })), ...db.staff.map(s => ({ value: s.id, label: String(s.name), hint: String(s.designation) }))],
+    // people are picked as "Name--phone" on one line; tables still show just the name
+    students: (db: Db) => db.students.map(s => ({ value: s.id, label: s.name, pick: `${s.name}--${localPhone(s.phone)}`, hint: `${s.id} ${db.classes.find(c => c.id === s.classId)?.name || s.classId}` })),
+    parents: (db: Db) => db.parents.map(p => ({ value: p.id, label: String(p.name), pick: `${p.name}--${localPhone(p.phone)}`, hint: `${p.id} ${p.altPhone || ""}` })),
+    addresses: (db: Db) => db.addresses.map(a => ({ value: a.id, label: addressLabel(a), hint: String(a.id) })),
+    /** Payment form: name--phone--balance (e.g. "Khadija Nur--612004100--$130"), so the cashier sees what is owed before choosing. */
+    payers: (db: Db) => db.students.filter(s => s.status === "Active").map(s => { const balance = studentMetrics(s).balance; return { value: s.id, label: `${s.name}--${localPhone(s.phone)}--$${Number(balance.toFixed(2))}` }; }),
+    teachers: (db: Db) => db.teachers.map(t => ({ value: t.id, label: t.name, pick: `${t.name}--${localPhone(t.phone)}`, hint: `${t.id} ${t.subject}` })),
+    employees: (db: Db) => [...db.teachers.map(t => ({ value: t.id, label: t.name, pick: `${t.name}--${localPhone(t.phone)}`, hint: `${t.id} Teacher ${t.subject}` })), ...db.staff.map(s => ({ value: s.id, label: String(s.name), pick: `${s.name}--${localPhone(s.phone)}`, hint: `${s.id} ${s.designation}` }))],
     people: (db: Db) => [...choice.students(db), ...choice.employees(db)],
     subjects: (db: Db) => byName(db.subjects),
     levels: (db: Db) => byName(db.levels),
     departments: (db: Db) => byName(db.departments),
     shifts: (db: Db) => byName(db.shifts),
+    rooms: (db: Db) => db.rooms.map(r => ({ value: String(r.name), label: String(r.name), hint: String(r.type) })),
     exams: (db: Db) => db.exams.map(e => ({ value: e.id, label: e.name, hint: e.id })),
     charges: (db: Db) => db.expenseCharges.map(c => ({ value: c.id, label: String(c.name), hint: String(c.category) })),
     expenses: (db: Db) => db.expenses.map(e => ({ value: e.id, label: String(e.title), hint: `$${e.amount}` })),
     feeTypes: (db: Db) => [...new Set(db.feeStructure.map(f => String(f.name)))].map(n => ({ value: n, label: n })),
-    books: (db: Db) => db.books.map(b => ({ value: b.id, label: String(b.title), hint: String(b.author) })),
-    members: (db: Db) => db.libraryMembers.map(m => ({ value: m.id, label: choice.people(db).find(p => p.value === m.personId)?.label || String(m.personId), hint: String(m.memberType) })),
-    drivers: (db: Db) => byName(db.drivers).map((c, i) => ({ ...c, value: db.drivers[i].id })),
-    vehicles: (db: Db) => db.vehicles.map(v => ({ value: v.id, label: String(v.name), hint: String(v.registration) })),
 };
 
-const status = (options = ["Active", "Inactive"], filter = false): Field => ({ key: "status", label: "Status", type: "select", options, default: options[0], filter });
+/** Reference number from Settings → Numbering & References, dated by one of the record's fields. */
+const ref = (kind: RefKind, dateKey?: string, month = false) => (row: Row, taken: string[]) => generateRef(kind, taken, dateKey ? (month ? `${row[dateKey] || ""}-01` : String(row[dateKey] || "")) || undefined : undefined);
+/** "Area, Village, District" for an address record. */
+export const addressLabel = (a: Rec) => [a.area, a.village, a.district].filter(Boolean).join(", ") || String(a.id);
+/** Local phone number without the country code or spaces: "+252 61 200 4100" → "612004100". */
+const localPhone = (phone: unknown) => String(phone || "").replace(/\D/g, "").replace(/^252/, "") || "—";
+const status = (options = ["Active", "Inactive"]): Field => ({ key: "status", label: "Status", type: "select", options, default: options[0] });
 const year: Field = { key: "academicYear", label: "Academic Year", required: true, type: "select", choices: choice.years, default: ACADEMIC_YEAR, filter: true };
 const genders = ["Male", "Female"];
+/** A saved payment is already spread over the student's charges: it is corrected by cancelling it and recording a new one. */
+const PAYMENT_LOCK = "A saved payment cannot be changed. Set its status to Cancelled and record a new payment.";
 const methods = ["Cash", "EVC Plus", "Bank Transfer"];
 const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const endAfterStart = (startKey: string, endKey: string, label: string) => (row: Row) => row[startKey] && row[endKey] && String(row[endKey]) < String(row[startKey]) ? [`${label} must be after the start`] : [];
@@ -98,16 +117,14 @@ const personName = (db: Db, id: string) => choice.people(db).find(p => p.value =
 /* ---------------------------------- Groups -------------------------------- */
 
 export const GROUPS: Record<string, { label: string; path: string }[]> = {
-    students: [{ label: "Students", path: "/students" }, { label: "Parents", path: "/students/parents" }, { label: "Addresses", path: "/students/addresses" }, { label: "Shifts", path: "/students/shifts" }, { label: "Student Classes", path: "/students/classes" }],
-    academics: [{ label: "Academic Years", path: "/academics" }, { label: "Levels", path: "/academics/levels" }, { label: "Classes", path: "/academics/classes" }, { label: "Subjects", path: "/academics/subjects" }, { label: "Subject Classes", path: "/academics/subject-classes" }],
-    staff: [{ label: "Teachers", path: "/teachers" }, { label: "Staff", path: "/staff" }, { label: "Departments", path: "/departments" }, { label: "Payroll", path: "/payroll" }],
+    students: [{ label: "Students", path: "/students" }, { label: "Parents", path: "/students/parents" }, { label: "Addresses", path: "/students/addresses" }, { label: "Shifts", path: "/students/shifts" }],
+    academics: [{ label: "Academic Years", path: "/academics" }, { label: "Terms", path: "/academics/terms" }, { label: "Levels", path: "/academics/levels" }, { label: "Classes", path: "/academics/classes" }, { label: "Subjects", path: "/academics/subjects" }, { label: "Rooms", path: "/academics/rooms" }],
+    classBases: [{ label: "Student Classes", path: "/class-bases/student-classes" }, { label: "Subject Classes", path: "/class-bases/subject-classes" }],
+    staff: [{ label: "Teachers", path: "/teachers" }, { label: "Staff", path: "/staff" }, { label: "Payroll", path: "/payroll" }],
     attendance: [{ label: "Student Attendance", path: "/attendance/students" }, { label: "Staff Attendance", path: "/attendance/staff" }, { label: "Leave Requests", path: "/attendance/leaves" }],
-    exams: [{ label: "Exams", path: "/exams" }, { label: "Registrations", path: "/exams/registrations" }, { label: "Schedules", path: "/exams/schedules" }, { label: "Results", path: "/exams/results" }, { label: "Grades", path: "/exams/grades" }],
-    expenses: [{ label: "Expenses", path: "/expenses" }, { label: "Expense Charges", path: "/expenses/charges" }, { label: "Expense Payments", path: "/expenses/payments" }],
-    finance: [{ label: "Fee Collection", path: "/finance/fees" }, { label: "Fee Structure", path: "/finance/structure" }],
-    library: [{ label: "Books", path: "/library/books" }, { label: "Issues & Returns", path: "/library/issues" }, { label: "Members", path: "/library/members" }],
-    transport: [{ label: "Vehicles", path: "/transport/vehicles" }, { label: "Routes", path: "/transport/routes" }, { label: "Drivers", path: "/transport/drivers" }],
-    communication: [{ label: "Announcements", path: "/communication/announcements" }, { label: "Events", path: "/communication/events" }, { label: "Messages", path: "/communication/messages" }],
+    exams: [{ label: "Exams", path: "/exams" }, { label: "Schedules & Invigilators", path: "/exams/schedules" }, { label: "Exam Attendance", path: "/exams/attendance" }, { label: "Results & Report Cards", path: "/exams/results" }, { label: "Certificates", path: "/exams/certificates" }],
+    expenses: [{ label: "Expenses", path: "/expenses" }, { label: "Expense Categories", path: "/expenses/charges" }, { label: "Expense Payments", path: "/expenses/payments" }],
+    finance: [{ label: "Fee Structure", path: "/finance/structure" }, { label: "Student Charges", path: "/finance/charges" }, { label: "Receipts", path: "/finance/fees" }],
 };
 
 /* ---------------------------------- Modules ------------------------------- */
@@ -115,27 +132,38 @@ export const GROUPS: Record<string, { label: string; path: string }[]> = {
 export const ENTITIES: EntityConfig[] = [
     /* ------------------------------- Students ------------------------------- */
     {
-        key: "students", path: "/students", group: "students", title: "Students", singular: "Student", description: "Manage student profiles, enrollment, guardians and class placement.",
-        idMode: "auto", idPrefix: "STU-2026-", idLabel: "Admission No", person: { nameKey: "name", subKey: "email" }, hasDetails: true,
+        dateFilter: "admissionDate", key: "students", path: "/students", group: "students", title: "Students", singular: "Student", description: "Manage student profiles, enrollment, guardians and class placement.",
+        idMode: "auto", idPrefix: "STU-2026-", idGenerator: ref("Student", "admissionDate"), idLabel: "Admission No", person: { nameKey: "name" }, hasDetails: true,
         fields: [
             { key: "name", label: "Full Name", required: true, aliases: ["student name", "name"] },
+            { key: "phone", label: "Phone", aliases: ["phone", "mobile"] },
             { key: "gender", label: "Gender", required: true, type: "select", options: genders, filter: true },
-            { key: "classId", label: "Class", required: true, type: "select", choices: choice.classes, filter: true, aliases: ["class name", "class code", "grade"] },
             { key: "dob", label: "Date of Birth", type: "date", aliases: ["dob", "birth date"] },
+            { key: "pob", label: "Place of Birth", aliases: ["pob", "birth place"] },
+            { key: "bloodGroup", label: "Blood Group" },
+            { key: "parentId", label: "Parent", required: true, type: "select", choices: choice.parents, filter: false, aliases: ["parent", "guardian"] },
+            { key: "addressId", label: "Address", required: true, type: "select", choices: choice.addresses, filter: false, aliases: ["address"] },
             { key: "admissionDate", label: "Admission Date", type: "date", default: () => todayIso() },
-            { key: "guardian", label: "Guardian Name", aliases: ["parent", "guardian"] },
-            { key: "phone", label: "Guardian Phone", aliases: ["phone", "mobile"] },
-            { key: "email", label: "Email Address", type: "email", list: false, aliases: ["email"] },
-            status(),
-            { key: "address", label: "Address", full: true, list: false },
+            { key: "motherName", label: "Mother Name" },
+            { key: "motherPhone", label: "Mother Phone" },
+            { key: "busFee", label: "Bus Fee", type: "money", min: 0, default: "0" },
+            { key: "level", label: "Level", required: true, type: "select", choices: choice.levels, filter: true, aliases: ["level", "grade"] },
+            { key: "classId", label: "Class", required: true, type: "select", choices: choice.classes, filter: true, aliases: ["class name", "class code"] },
+            status(["Active", "Inactive", "Graduated"]),
         ],
-        kpis: rows => [
-            { label: "Total Students", value: rows.length, hint: `${rows.filter(s => s.status === "Active").length} active` },
-            { label: "Male", value: rows.filter(s => s.gender === "Male").length, hint: "Male students", tone: "secondary" },
-            { label: "Female", value: rows.filter(s => s.gender === "Female").length, hint: "Female students", tone: "teal" },
-            { label: "Classes", value: new Set(rows.map(s => s.classId)).size, hint: `Academic year ${ACADEMIC_YEAR}`, tone: "info" },
-        ],
+        // the class must be in the chosen level; guardian name and address text are kept for reports
+        validate: (row, db) => {
+            const cls = db.classes.find(c => c.id === row.classId);
+            if (cls && row.level && cls.level !== row.level) return [`${cls.name} is not in ${row.level}. Choose a ${row.level} class.`];
+            const parent = db.parents.find(p => p.id === row.parentId);
+            if (parent) { row.guardian = String(parent.name); row.guardianPhone = String(parent.phone); }
+            const address = db.addresses.find(a => a.id === row.addressId);
+            if (address) row.address = addressLabel(address);
+            return [];
+        },
         afterSave: (row, db) => {
+            // database: the server keeps the enrollment in step with the student's class
+            if (isRemote("enrollments")) { void reloadCollection("enrollments"); return; }
             // keep the current-year enrollment in step with the student's class
             const existing = db.enrollments.find(e => e.studentId === row.id && e.academicYear === ACADEMIC_YEAR);
             const api = collectionApi("enrollments");
@@ -144,35 +172,45 @@ export const ENTITIES: EntityConfig[] = [
         },
         deleteNote: (rows, db) => { const ids = new Set(rows.map(r => r.id)); const n = db.results.filter(r => ids.has(r.studentId)).length; return n ? `${n} exam marks and their attendance records will also be removed.` : ""; },
         afterDelete: (ids, db) => {
+            if (isRemote("results")) return;   // the database keeps a deleted student's history
             collectionApi("results").replaceAll(db.results.filter(r => !ids.has(r.studentId)));
             collectionApi("attendance").replaceAll(db.attendance.filter(r => !ids.has(r.studentId)));
             collectionApi("enrollments").replaceAll(db.enrollments.filter(r => !ids.has(String(r.studentId))));
         },
     },
     {
-        key: "parents", path: "/students/parents", group: "students", title: "Parents & Guardians", singular: "Parent", description: "Parents and guardians linked to each student, with contact details.",
+        key: "parents", path: "/students/parents", group: "students", title: "Parents & Guardians", singular: "Parent", description: "Parents and guardians; brothers and sisters share one parent.",
         idMode: "auto", idPrefix: "PAR-", idSize: 4, idLabel: "Parent ID", primary: "name",
         fields: [
             { key: "name", label: "Parent Name", required: true },
-            { key: "relationship", label: "Relationship", required: true, type: "select", options: ["Father", "Mother", "Guardian", "Other"], filter: true },
-            { key: "studentId", label: "Student", required: true, type: "select", choices: choice.students },
-            { key: "phone", label: "Phone Number", required: true },
-            { key: "email", label: "Email Address", type: "email" },
-            { key: "occupation", label: "Occupation" },
-            status(),
+            { key: "phone", label: "Phone", required: true },
+            { key: "altPhone", label: "Alternative Phone" },
+            { key: "state", label: "State", type: "select", options: ["Active", "Inactive"], default: "Active" },
         ],
+        extraColumns: db => [{ key: "children", header: "Children", value: r => db.students.filter(s => s.parentId === r.id).map(s => s.name).join(", ") || "—" }],
+        validate: (row, db, editingId) => {
+            const phone = String(row.phone).replace(/\D/g, "").slice(-9);
+            return db.parents.some(p => p.id !== editingId && String(p.phone).replace(/\D/g, "").slice(-9) === phone) ? ["Another parent already has this phone number."] : [];
+        },
+        deleteGuard: (rows, db) => { const ids = new Set(rows.map(r => r.id)); const n = db.students.filter(s => ids.has(String(s.parentId))).length; return n ? `${n} student${n === 1 ? " is" : "s are"} linked to this parent. Choose another parent for them first.` : null; },
     },
     {
-        key: "addresses", path: "/students/addresses", group: "students", title: "Student Addresses", singular: "Address", description: "Home and emergency addresses for each student.",
+        key: "addresses", path: "/students/addresses", group: "students", title: "Addresses", singular: "Address", description: "Home locations by district, village and area.",
         idMode: "auto", idPrefix: "ADR-", idSize: 4, idLabel: "Address ID",
         fields: [
-            { key: "studentId", label: "Student", required: true, type: "select", choices: choice.students },
-            { key: "type", label: "Address Type", required: true, type: "select", options: ["Home", "Emergency", "Mailing"], filter: true },
-            { key: "addressLine", label: "Address Line", required: true },
             { key: "district", label: "District", required: true, type: "select", options: DISTRICTS, filter: true },
-            { key: "city", label: "City", default: "Mogadishu" },
+            { key: "village", label: "Village", required: true },
+            { key: "area", label: "Area", required: true },
+            { key: "line1", label: "Address Line 1" },
+            { key: "line2", label: "Address Line 2" },
+            { key: "city", label: "City" },
+            { key: "region", label: "Region / State" },
             { key: "country", label: "Country", default: "Somalia" },
+            { key: "postalCode", label: "Postal Code" },
         ],
+        extraColumns: db => [{ key: "students", header: "Students", align: "center", value: r => db.students.filter(s => s.addressId === r.id).length }],
+        validate: (row, db, editingId) => db.addresses.some(a => a.id !== editingId && [a.district, a.village, a.area].join("|").toLowerCase() === [row.district, row.village, row.area].join("|").toLowerCase()) ? ["This address already exists."] : [],
+        deleteGuard: (rows, db) => { const ids = new Set(rows.map(r => r.id)); const n = db.students.filter(s => ids.has(String(s.addressId))).length; return n ? `${n} student${n === 1 ? " lives" : "s live"} at this address. Choose another address for them first.` : null; },
     },
     {
         key: "shifts", path: "/students/shifts", group: "students", title: "Shifts", singular: "Shift", description: "School shifts with their start and end times.",
@@ -188,14 +226,14 @@ export const ENTITIES: EntityConfig[] = [
         validate: endAfterStart("startTime", "endTime", "End time"),
     },
     {
-        key: "enrollments", path: "/students/classes", group: "students", title: "Student Classes", singular: "Student Class", description: "Assign students to a class for each academic year.",
+        key: "enrollments", path: "/class-bases/student-classes", group: "classBases", title: "Student Classes", singular: "Student Class", description: "Assign students to a class for each academic year.",
         idMode: "auto", idPrefix: "ENR-", idLabel: "Enrollment ID",
         fields: [
             year,
             { key: "studentId", label: "Student", required: true, type: "select", choices: choice.students },
             { key: "classId", label: "Class", required: true, type: "select", choices: choice.classes, filter: true },
             { key: "rollNo", label: "Roll Number", type: "number", min: 1 },
-            status(["Active", "Promoted", "Transferred", "Inactive"], true),
+            status(["Active", "Promoted", "Transferred", "Graduated", "Inactive"]),
         ],
         validate: (row, db, editingId) => {
             const errors = unique(db, "enrollments", row, editingId, ["studentId", "academicYear"], "This student already has a class for that academic year.");
@@ -208,67 +246,87 @@ export const ENTITIES: EntityConfig[] = [
             // the current-year enrollment decides the student's class
             if (row.academicYear !== ACADEMIC_YEAR) return;
             const student = db.students.find(s => s.id === row.studentId);
+            if (isRemote("students")) { void reloadCollection("students"); return; }
             if (student && student.classId !== row.classId) collectionApi("students").update({ ...student, classId: String(row.classId) });
         },
     },
 
     /* ------------------------------- Academics ------------------------------ */
     {
-        key: "academicYears", path: "/academics", group: "academics", title: "Academic Years", singular: "Academic Year", description: "Academic years, their dates, number of terms and which one is current.",
-        idMode: "manual", idLabel: "Academic Year", primary: "id",
+        key: "academicYears", path: "/academics", group: "academics", title: "Academic Years", singular: "Academic Year", description: "Academic years, their dates and which one is current.",
+        // the year label (e.g. 2027/28) is built from the start and end dates
+        idMode: "auto", idLabel: "Academic Year", primary: "id",
+        idGenerator: row => `${String(row.startDate).slice(0, 4)}/${String(row.endDate).slice(2, 4)}`,
         fields: [
-            { key: "id", label: "Academic Year", required: true, placeholder: "e.g. 2027/28" },
-            { key: "name", label: "Display Name", placeholder: "Academic Year 2027/28" },
+            { key: "name", label: "Name", required: true, placeholder: "2027/2028" },
             { key: "startDate", label: "Start Date", required: true, type: "date" },
             { key: "endDate", label: "End Date", required: true, type: "date" },
-            { key: "terms", label: "Number of Terms", type: "number", min: 1, max: 4, default: "3" },
-            status(["Active", "Upcoming", "Closed"]),
+            { key: "isCurrent", label: "Current Academic Year", required: true, type: "select", options: ["Yes", "No"], default: "No" },
         ],
         validate: (row, db, editingId) => [
-            ...(/^\d{4}\/\d{2}$/.test(row.id) ? [] : ["Academic year must look like 2027/28"]),
+            ...(!editingId && db.academicYears.some(y => y.id === `${String(row.startDate).slice(0, 4)}/${String(row.endDate).slice(2, 4)}`) ? [`Academic year ${String(row.startDate).slice(0, 4)}/${String(row.endDate).slice(2, 4)} already exists`] : []),
             ...endAfterStart("startDate", "endDate", "End date")(row),
-            ...(row.status === "Active" && db.academicYears.some(y => y.id !== editingId && y.status === "Active") ? ["Only one academic year can be active. Close the current one first."] : []),
+            ...(row.isCurrent === "Yes" && db.academicYears.some(y => y.id !== editingId && y.isCurrent === "Yes") ? ["Only one academic year can be current. Change the current year first."] : []),
         ],
         extraColumns: db => [{ key: "classes", header: "Enrollments", align: "center", value: r => db.enrollments.filter(e => e.academicYear === r.id).length }],
         deleteGuard: (rows, db) => { const ids = new Set(rows.map(r => r.id)); return db.enrollments.some(e => ids.has(String(e.academicYear))) ? "Students are enrolled in this academic year. Remove their enrollments first." : null; },
+    },
+    {
+        key: "terms", path: "/academics/terms", group: "academics", title: "Terms", singular: "Term", description: "Terms belonging to each academic year.",
+        idMode: "auto", idPrefix: "TRM-", idLabel: "Term ID", primary: "name",
+        fields: [
+            { key: "academicYear", label: "Academic Year", required: true, type: "select", choices: choice.years, filter: true },
+            { key: "name", label: "Term Name", required: true },
+            { key: "startDate", label: "Start Date", required: true, type: "date" },
+            { key: "endDate", label: "End Date", required: true, type: "date" },
+            { key: "isCurrent", label: "Current Term", required: true, type: "select", options: ["Yes", "No"], default: "No" },
+        ],
+        validate: (row, db, editingId) => [
+            ...endAfterStart("startDate", "endDate", "End date")(row),
+            ...unique(db, "terms", row, editingId, ["academicYear", "name"], "This term already exists for the academic year."),
+            ...(row.isCurrent === "Yes" && db.terms.some(t => t.id !== editingId && t.academicYear === row.academicYear && t.isCurrent === "Yes") ? ["Only one term can be current in an academic year."] : []),
+        ],
     },
     {
         key: "levels", path: "/academics/levels", group: "academics", title: "Levels", singular: "Level", description: "Grade levels used to organise classes, subjects and fees.",
         idMode: "auto", idPrefix: "LVL-", idSize: 2, idLabel: "Level ID", primary: "name",
         fields: [
             { key: "name", label: "Level Name", required: true, placeholder: "e.g. Grade 6" },
-            { key: "code", label: "Level Code", required: true, placeholder: "e.g. G6" },
+            { key: "code", label: "Level Code", generated: true },
             { key: "stage", label: "Stage", type: "select", options: ["Primary", "Intermediate", "Secondary"], filter: true },
             { key: "order", label: "Display Order", type: "number", min: 1 },
             status(),
         ],
         extraColumns: db => [{ key: "classes", header: "Classes", align: "center", value: r => db.classes.filter(c => c.level === r.name).length }],
+        validate: (row, db, editingId) => {
+            if (db.levels.some(l => l.id !== editingId && String(l.name).toLowerCase() === String(row.name).trim().toLowerCase())) return ["A level with this name already exists."];
+            if (!row.code) row.code = codeFromName(String(row.name), db.levels.filter(l => l.id !== editingId).map(l => String(l.code || "")));
+            return [];
+        },
         deleteGuard: (rows, db) => { const names = new Set(rows.map(r => String(r.name))); return db.classes.some(c => names.has(c.level)) ? "Classes use this level. Move or delete those classes first." : null; },
     },
     {
         key: "classes", path: "/academics/classes", group: "academics", title: "Classes", singular: "Class", description: "Classes and sections with their room, capacity, shift and class teacher.",
-        idMode: "manual", idLabel: "Class Code", primary: "name",
+        // class code = level code + section (e.g. G8 + C = G8C), generated on save
+        idMode: "auto", idLabel: "Class Code", primary: "name",
+        idGenerator: (row, taken) => { const level = schoolDb.levels.find(l => l.name === row.level); const stem = `${String(level?.code || codeFromName(String(row.level), [])).toUpperCase()}${String(row.section).toUpperCase()}`; let id = stem, i = 2; while (taken.includes(id)) id = `${stem}${i++}`; return id; },
         fields: [
-            { key: "id", label: "Class Code", required: true, placeholder: "e.g. G8C", aliases: ["code"] },
             { key: "level", label: "Level", required: true, type: "select", choices: choice.levels, filter: true },
             { key: "section", label: "Section", required: true, placeholder: "e.g. C" },
             { key: "name", label: "Class Name", placeholder: "Defaults to Level - Section" },
-            { key: "room", label: "Room" },
+            { key: "room", label: "Room", type: "select", choices: choice.rooms },
+              { key: "shift", label: "Shift", type: "select", choices: choice.shifts, filter: true },
             { key: "capacity", label: "Capacity", type: "number", min: 1, max: 200, default: "35" },
+            { key: "order", label: "Display Order", type: "number", min: 0, default: "0" },
             { key: "classTeacher", label: "Class Teacher", type: "select", choices: choice.teachers },
-            { key: "shift", label: "Shift", type: "select", choices: choice.shifts, default: "Morning" },
             status(),
+            { key: "description", label: "Description", type: "textarea", full: true },
         ],
         extraColumns: db => [{ key: "students", header: "Students", value: r => db.students.filter(s => s.classId === r.id && s.status === "Active").length, render: r => { const n = db.students.filter(s => s.classId === r.id && s.status === "Active").length; return <div className="capacity-cell"><span><b>{n}</b> / {r.capacity}</span><i><em style={{ width: `${Math.min(100, n / Math.max(1, Number(r.capacity)) * 100)}%` }}/></i></div>; } }],
-        validate: row => { if (!row.name) row.name = `${row.level} - ${String(row.section).toUpperCase()}`; row.id = String(row.id).toUpperCase(); if (!row.room) row.room = `Room ${row.id}`; return []; },
-        kpis: (rows, db) => {
-            const seats = rows.reduce((a, c) => a + db.students.filter(s => s.classId === c.id && s.status === "Active").length, 0), capacity = rows.reduce((a, c) => a + Number(c.capacity), 0);
-            return [
-                { label: "Total Classes", value: rows.length, hint: `${new Set(rows.map(c => c.level)).size} levels` },
-                { label: "Enrolled Students", value: seats, hint: "Active students", tone: "secondary" },
-                { label: "Capacity Used", value: `${Math.round(seats / Math.max(1, capacity) * 100)}%`, hint: `${capacity} seats`, tone: "teal" },
-                { label: "No Class Teacher", value: rows.filter(c => !c.classTeacher).length, hint: "Need assignment", tone: "info" },
-            ];
+        validate: (row, db, editingId) => {
+            row.section = String(row.section).trim().toUpperCase();
+            if (!row.name) row.name = `${row.level} - ${row.section}`;
+            return db.classes.some(c => c.id !== editingId && c.level === row.level && String(c.section).toUpperCase() === row.section) ? [`${row.level} already has section ${row.section}.`] : [];
         },
         deleteGuard: (rows, db) => { const ids = new Set(rows.map(r => r.id)); const n = db.students.filter(s => ids.has(s.classId)).length; return n ? `${n} student${n === 1 ? " is" : "s are"} assigned to ${rows.length === 1 ? "this class" : "these classes"}. Reassign them first.` : null; },
     },
@@ -277,16 +335,21 @@ export const ENTITIES: EntityConfig[] = [
         idMode: "auto", idPrefix: "SUB-", idLabel: "Subject ID", primary: "name",
         fields: [
             { key: "name", label: "Subject Name", required: true },
-            { key: "code", label: "Subject Code", required: true },
-            { key: "type", label: "Subject Type", type: "select", options: ["Core", "Elective"], filter: true },
+            { key: "code", label: "Subject Code", generated: true },
+            { key: "category", label: "Category", type: "select", options: ["Core", "Elective"], filter: true },
+            { key: "type", label: "Teaching Type", type: "select", options: ["Theory", "Practical", "Both"], default: "Theory", filter: true },
+            { key: "creditHours", label: "Credit Hours", type: "number", min: 0, default: "0" },
             { key: "periods", label: "Weekly Periods", type: "number", min: 1, max: 10, default: "3" },
             status(),
         ],
         extraColumns: db => [{ key: "teachers", header: "Teachers", align: "center", value: r => db.teachers.filter(t => t.subject === r.name).length }],
-        validate: (row, db, editingId) => unique(db, "subjects", row, editingId, ["name"], "A subject with this name already exists."),
+        validate: (row, db, editingId) => {
+            if (!row.code) row.code = subjectCode(String(row.name), db.subjects.filter(x => x.id !== editingId).map(x => String(x.code || "")));
+            return unique(db, "subjects", row, editingId, ["name"], "A subject with this name already exists.");
+        },
     },
     {
-        key: "subjectClasses", path: "/academics/subject-classes", group: "academics", title: "Subject Classes", singular: "Subject Class", description: "Which teacher teaches each subject in each class, per academic year.",
+        key: "subjectClasses", path: "/class-bases/subject-classes", group: "classBases", title: "Subject Classes", singular: "Subject Class", description: "Which teacher teaches each subject in each class, per academic year.",
         idMode: "auto", idPrefix: "SC-", idLabel: "ID",
         fields: [
             year,
@@ -300,38 +363,59 @@ export const ENTITIES: EntityConfig[] = [
         validate: (row, db, editingId) => unique(db, "subjectClasses", row, editingId, ["academicYear", "classId", "subject"], "This subject is already assigned for that class and year."),
     },
 
+    {
+        key: "rooms", path: "/academics/rooms", group: "academics", title: "Rooms", singular: "Room", description: "Classrooms, laboratories and halls used by classes, the timetable and exams.",
+        idMode: "auto", idPrefix: "RM-", idLabel: "Room ID", primary: "name",
+        fields: [
+            { key: "name", label: "Room Name", required: true, placeholder: "e.g. Room 8C" },
+            { key: "type", label: "Room Type", required: true, type: "select", options: ["Classroom", "Laboratory", "Library", "Hall"], default: "Classroom" },
+            { key: "capacity", label: "Capacity", type: "number", min: 1, max: 2000 },
+            status(),
+            { key: "notes", label: "Notes", type: "textarea", full: true },
+        ],
+        extraColumns: db => [
+            { key: "class", header: "Home Class", value: r => db.classes.filter(c => c.room === r.name).map(c => c.name).join(", ") || "—" },
+            { key: "periods", header: "Weekly Periods", align: "center", value: r => db.timetable.filter(s => s.room === r.name).length },
+        ],
+        validate: (row, db, editingId) => unique(db, "rooms", row, editingId, ["name"], "A room with this name already exists."),
+        deleteGuard: (rows, db) => {
+            const names = new Set(rows.map(r => String(r.name)));
+            const classes = db.classes.filter(c => names.has(c.room)).length, periods = db.timetable.filter(s => names.has(s.room)).length;
+            return classes || periods ? `This room is used by ${classes} class${classes === 1 ? "" : "es"} and ${periods} timetable periods. Move them to another room first.` : null;
+        },
+    },
+
     /* ---------------------------- Teachers & staff -------------------------- */
     {
-        key: "teachers", path: "/teachers", group: "staff", title: "Teachers", singular: "Teacher", description: "Teaching staff, their subjects, departments and weekly workload.",
-        idMode: "auto", idPrefix: "TCH-", idLabel: "Employee ID", person: { nameKey: "name", subKey: "email" }, hasDetails: true,
+        dateFilter: "joinDate", key: "teachers", path: "/teachers", group: "staff", title: "Teachers", singular: "Teacher", description: "Teaching staff, their subjects, departments and weekly workload.",
+        idMode: "auto", idPrefix: "TCH-", idGenerator: ref("Employee", "joinDate"), idLabel: "Employee ID", person: { nameKey: "name", subKey: "email" }, hasDetails: true,
         fields: [
             { key: "name", label: "Full Name", required: true, aliases: ["teacher name", "name"] },
             { key: "gender", label: "Gender", required: true, type: "select", options: genders },
+            { key: "dob", label: "Date of Birth", type: "date" },
+            { key: "addressId", label: "Address", type: "select", choices: choice.addresses, filter: false },
             { key: "subject", label: "Primary Subject", required: true, type: "select", choices: choice.subjects, filter: true, aliases: ["subject"] },
             { key: "department", label: "Department", type: "select", choices: choice.departments, filter: true },
             { key: "qualification", label: "Qualification" },
             { key: "phone", label: "Phone Number", aliases: ["phone", "mobile"] },
             { key: "email", label: "Email Address", type: "email", list: false },
             { key: "joinDate", label: "Joining Date", type: "date", default: () => todayIso() },
+            { key: "salary", label: "Monthly Salary", type: "money", min: 0, default: "0" },
             { key: "maxPeriods", label: "Max Periods / Week", type: "number", min: 1, max: 40, default: "28" },
             status(),
         ],
         extraColumns: db => [{ key: "load", header: "Weekly Periods", value: r => db.timetable.filter(s => s.teacherId === r.id).length, render: r => { const n = db.timetable.filter(s => s.teacherId === r.id).length; return <span className={`badge ${n > Number(r.maxPeriods) ? "badge-soft-danger" : "badge-soft-info"}`}>{n} / {r.maxPeriods}</span>; } }],
-        kpis: (rows, db) => [
-            { label: "Total Teachers", value: rows.length, hint: `${rows.filter(t => t.status === "Active").length} active` },
-            { label: "Subjects Covered", value: new Set(rows.map(t => t.subject)).size, hint: `of ${db.subjects.length} subjects`, tone: "secondary" },
-            { label: "Scheduled Periods", value: db.timetable.length, hint: "Per week", tone: "teal" },
-            { label: "Over Max Load", value: rows.filter(t => db.timetable.filter(s => s.teacherId === t.id).length > Number(t.maxPeriods)).length, hint: "Above weekly limit", tone: "info" },
-        ],
         deleteNote: (rows, db) => { const ids = new Set(rows.map(r => r.id)); const n = db.timetable.filter(s => ids.has(s.teacherId)).length; return n ? `${n} timetable periods will become unassigned.` : ""; },
-        afterDelete: (ids, db) => collectionApi("timetable").replaceAll(db.timetable.filter(s => !ids.has(s.teacherId))),
+        afterDelete: (ids, db) => { if (isRemote("timetable")) void reloadCollection("timetable"); else collectionApi("timetable").replaceAll(db.timetable.filter(s => !ids.has(s.teacherId))); },
     },
     {
-        key: "staff", path: "/staff", group: "staff", title: "Staff", singular: "Staff Member", description: "Administrative and support staff records.",
-        idMode: "auto", idPrefix: "STF-", idLabel: "Employee ID", person: { nameKey: "name", subKey: "designation" },
+        dateFilter: "joinDate", key: "staff", path: "/staff", group: "staff", title: "Staff", singular: "Staff Member", description: "Administrative and support staff records.",
+        idMode: "auto", idPrefix: "STF-", idGenerator: ref("Employee", "joinDate"), idLabel: "Employee ID", person: { nameKey: "name", subKey: "designation" },
         fields: [
             { key: "name", label: "Full Name", required: true },
             { key: "gender", label: "Gender", required: true, type: "select", options: genders },
+            { key: "dob", label: "Date of Birth", type: "date" },
+            { key: "addressId", label: "Address", type: "select", choices: choice.addresses, filter: false },
             { key: "department", label: "Department", required: true, type: "select", choices: choice.departments, filter: true },
             { key: "designation", label: "Designation", required: true },
             { key: "phone", label: "Phone Number" },
@@ -355,7 +439,7 @@ export const ENTITIES: EntityConfig[] = [
     },
     {
         key: "payroll", path: "/payroll", group: "staff", title: "Payroll", singular: "Payroll Entry", description: "Monthly salary payments for teachers and staff.",
-        idMode: "auto", idPrefix: "PAY-", idLabel: "Payroll ID",
+        idMode: "auto", idPrefix: "PAY-", idGenerator: ref("Payroll", "period", true), idLabel: "Payroll ID",
         fields: [
             { key: "employeeId", label: "Employee", required: true, type: "select", choices: choice.employees },
             { key: "period", label: "Pay Period", required: true, type: "month", filter: true, default: () => todayIso().slice(0, 7) },
@@ -363,33 +447,22 @@ export const ENTITIES: EntityConfig[] = [
             { key: "allowances", label: "Allowances", type: "money", min: 0, default: "0" },
             { key: "deductions", label: "Deductions", type: "money", min: 0, default: "0" },
             { key: "method", label: "Payment Method", type: "select", options: methods, default: "Bank Transfer" },
-            status(["Pending", "Paid"], true),
+            status(["Pending", "Paid"]),
         ],
         extraColumns: () => [{ key: "net", header: "Net Salary", value: r => Number(r.basic) + Number(r.allowances || 0) - Number(r.deductions || 0), render: r => <b>{money(Number(r.basic) + Number(r.allowances || 0) - Number(r.deductions || 0))}</b> }],
         validate: (row, db, editingId) => unique(db, "payroll", row, editingId, ["employeeId", "period"], "This employee already has a payroll entry for that month."),
-        kpis: rows => {
-            const net = (r: Row) => Number(r.basic) + Number(r.allowances || 0) - Number(r.deductions || 0);
-            const latest = rows.map(r => String(r.period)).sort().pop() || "";
-            const month = rows.filter(r => r.period === latest);
-            return [
-                { label: "Pay Period", value: latest || "—", hint: `${month.length} employees` },
-                { label: "Total Net Pay", value: money(month.reduce((a, r) => a + net(r), 0)), tone: "secondary" },
-                { label: "Paid", value: money(month.filter(r => r.status === "Paid").reduce((a, r) => a + net(r), 0)), tone: "teal" },
-                { label: "Pending", value: money(month.filter(r => r.status === "Pending").reduce((a, r) => a + net(r), 0)), tone: "info" },
-            ];
-        },
     },
 
     /* ------------------------------- Attendance ------------------------------ */
     {
-        key: "leaves", path: "/attendance/leaves", group: "attendance", title: "Leave Requests", singular: "Leave Request", description: "Leave applications from students and staff.",
+        dateFilter: "startDate", key: "leaves", path: "/attendance/leaves", group: "attendance", title: "Leave Requests", singular: "Leave Request", description: "Leave applications from students and staff.",
         idMode: "auto", idPrefix: "LV-", idLabel: "Request ID",
         fields: [
             { key: "applicantId", label: "Applicant", required: true, type: "select", choices: choice.people },
             { key: "leaveType", label: "Leave Type", required: true, type: "select", options: ["Sick Leave", "Annual Leave", "Family Event", "Maternity Leave", "Other"], filter: true },
             { key: "startDate", label: "Start Date", required: true, type: "date", default: () => todayIso() },
             { key: "endDate", label: "End Date", required: true, type: "date", default: () => todayIso() },
-            status(["Pending", "Approved", "Rejected"], true),
+            status(["Pending", "Approved", "Rejected"]),
             { key: "reason", label: "Reason", type: "textarea", full: true },
         ],
         extraColumns: () => [{ key: "days", header: "Days", align: "center", value: r => Math.max(1, Math.round((new Date(String(r.endDate)).getTime() - new Date(String(r.startDate)).getTime()) / 86400000) + 1) }],
@@ -399,36 +472,26 @@ export const ENTITIES: EntityConfig[] = [
     /* ------------------------------ Examinations ----------------------------- */
     {
         key: "exams", path: "/exams", group: "exams", title: "Exams", singular: "Exam", description: "Examinations for each academic year and term, with marks settings.",
-        idMode: "manual", idLabel: "Exam Code", primary: "name",
+        idMode: "auto", idPrefix: "", idLabel: "Exam ID", primary: "name",
         fields: [
-            { key: "id", label: "Exam Code", required: true, placeholder: "e.g. T2-MID" },
             { key: "name", label: "Exam Name", required: true },
             year,
-            { key: "term", label: "Term", required: true, type: "select", options: TERMS, filter: true },
+            { key: "term", label: "Term", required: true, type: "select", choices: choice.terms, filter: true },
+            { key: "type", label: "Exam Type", required: true, type: "select", options: ["Midterm", "Final", "Quiz", "Monthly", "Mock"], default: "Midterm", filter: true },
             { key: "startDate", label: "Start Date", type: "date" },
             { key: "endDate", label: "End Date", type: "date" },
             { key: "maxMarks", label: "Maximum Marks", type: "number", min: 1, default: "100" },
             { key: "passMarks", label: "Pass Marks", type: "number", min: 0, default: "50" },
-            status(["Draft", "Published"], true),
+            { key: "weight", label: "Weight Percent", type: "number", min: 0, max: 100, default: "100" },
+            status(["Scheduled", "Ongoing", "Completed", "Cancelled"]),
+            { key: "description", label: "Description", type: "textarea", full: true },
         ],
         extraColumns: db => [{ key: "marks", header: "Marks Entered", align: "center", value: r => db.results.filter(x => x.examId === r.id).length }],
         validate: row => [...endAfterStart("startDate", "endDate", "End date")(row), ...(Number(row.passMarks) > Number(row.maxMarks) ? ["Pass marks cannot exceed maximum marks"] : [])],
         deleteGuard: (rows, db) => { const ids = new Set(rows.map(r => r.id)); const n = db.results.filter(r => ids.has(r.examId)).length; return n ? `${n} marks are recorded for this exam. Delete them from Results first.` : null; },
     },
     {
-        key: "examRegistrations", path: "/exams/registrations", group: "exams", title: "Exam Registrations", singular: "Registration", description: "Students registered to sit each examination.",
-        idMode: "auto", idPrefix: "REG-", idSize: 4, idLabel: "Registration ID",
-        fields: [
-            { key: "examId", label: "Exam", required: true, type: "select", choices: choice.exams, filter: true },
-            { key: "studentId", label: "Student", required: true, type: "select", choices: choice.students },
-            { key: "classId", label: "Class", type: "select", choices: choice.classes, filter: true, hint: "Filled from the student when empty" },
-            { key: "date", label: "Registration Date", type: "date", default: () => todayIso() },
-            status(["Approved", "Pending", "Rejected"], true),
-        ],
-        validate: (row, db, editingId) => { if (!row.classId) row.classId = db.students.find(s => s.id === row.studentId)?.classId || ""; return unique(db, "examRegistrations", row, editingId, ["examId", "studentId"], "This student is already registered for that exam."); },
-    },
-    {
-        key: "examSchedules", path: "/exams/schedules", group: "exams", title: "Exam Schedules", singular: "Schedule", description: "Exam papers by class and subject, with date, time, room and invigilator.",
+        dateFilter: "date", key: "examSchedules", path: "/exams/schedules", group: "exams", title: "Exam Schedules", singular: "Schedule", description: "Exam papers by class and subject, with date, time, room and invigilator.",
         idMode: "auto", idPrefix: "ES-", idSize: 4, idLabel: "Schedule ID",
         fields: [
             { key: "examId", label: "Exam", required: true, type: "select", choices: choice.exams, filter: true },
@@ -437,8 +500,11 @@ export const ENTITIES: EntityConfig[] = [
             { key: "date", label: "Exam Date", required: true, type: "date" },
             { key: "startTime", label: "Start Time", required: true, type: "time", default: "08:00" },
             { key: "endTime", label: "End Time", required: true, type: "time", default: "10:00" },
-            { key: "room", label: "Room" },
-            { key: "invigilatorId", label: "Invigilator", type: "select", choices: choice.teachers },
+            { key: "room", label: "Room", type: "select", choices: choice.rooms, filter: false },
+            { key: "invigilatorId", label: "Main Invigilator", type: "select", choices: choice.employees, filter: false },
+            { key: "assistantInvigilatorId", label: "Assistant Invigilator", type: "select", choices: choice.employees, filter: false },
+            status(["Scheduled", "Ongoing", "Completed", "Cancelled"]),
+            { key: "notes", label: "Notes", type: "textarea", full: true },
         ],
         validate: (row, db, editingId) => {
             const errors = endAfterStart("startTime", "endTime", "End time")(row);
@@ -449,29 +515,36 @@ export const ENTITIES: EntityConfig[] = [
             return errors;
         },
     },
+    {
+        dateFilter: "issueDate", key: "certificates", path: "/exams/certificates", group: "exams", title: "Certificates", singular: "Certificate", description: "Issue and track graduation, transcript, completion, transfer and character certificates.",
+        idMode: "auto", idGenerator: ref("Certificate", "issueDate"), idLabel: "Certificate No", primary: "title",
+        fields: [
+            { key: "studentId", label: "Student", required: true, type: "select", choices: choice.students },
+            { key: "type", label: "Certificate Type", required: true, type: "select", options: ["Graduation", "Transcript", "Completion", "Transfer", "Character"], filter: true },
+            { key: "title", label: "Title", required: true },
+            year,
+            { key: "classId", label: "Class", type: "select", choices: choice.classes, filter: true },
+            { key: "issueDate", label: "Issue Date", required: true, type: "date", default: () => todayIso() },
+            { key: "gpa", label: "GPA", type: "number", min: 0 },
+            { key: "division", label: "Division" },
+            status(["Issued", "Revoked", "Draft"]),
+            { key: "remarks", label: "Remarks", type: "textarea", full: true },
+        ],
+    },
 
     /* --------------------------------- Expenses ------------------------------ */
     {
-        key: "expenses", path: "/expenses", group: "expenses", title: "Expenses", singular: "Expense", description: "School operating expenses by charge.",
-        idMode: "auto", idPrefix: "EXP-", idSize: 4, idLabel: "Expense ID", primary: "title",
+        dateFilter: "date", key: "expenses", path: "/expenses", group: "expenses", title: "Expenses", singular: "Expense", description: "School operating expenses by charge.",
+        idMode: "auto", idPrefix: "EXP-", idSize: 4, idGenerator: ref("Expense", "date"), idLabel: "Expense ID", primary: "title",
         fields: [
             { key: "title", label: "Expense Title", required: true },
             { key: "chargeId", label: "Expense Charge", required: true, type: "select", choices: choice.charges, filter: true },
             { key: "amount", label: "Amount", required: true, type: "money", min: 0 },
             { key: "date", label: "Expense Date", required: true, type: "date", default: () => todayIso() },
             { key: "reference", label: "Reference" },
-            status(["Approved", "Pending", "Rejected"], true),
+            status(["Approved", "Pending", "Rejected"]),
             { key: "description", label: "Description", type: "textarea", full: true },
         ],
-        kpis: rows => {
-            const month = todayIso().slice(0, 7);
-            return [
-                { label: "Total Expenses", value: money(rows.filter(r => r.status === "Approved").reduce((a, r) => a + Number(r.amount), 0)), hint: `${rows.length} records` },
-                { label: "This Month", value: money(rows.filter(r => String(r.date).startsWith(month) && r.status === "Approved").reduce((a, r) => a + Number(r.amount), 0)), tone: "secondary" },
-                { label: "Pending Approval", value: rows.filter(r => r.status === "Pending").length, tone: "teal" },
-                { label: "Largest Expense", value: money(Math.max(0, ...rows.map(r => Number(r.amount)))), tone: "info" },
-            ];
-        },
     },
     {
         key: "expenseCharges", path: "/expenses/charges", group: "expenses", title: "Expense Charges", singular: "Expense Charge", description: "Expense categories and their default amounts.",
@@ -487,8 +560,8 @@ export const ENTITIES: EntityConfig[] = [
         deleteGuard: (rows, db) => { const ids = new Set(rows.map(r => r.id)); return db.expenses.some(e => ids.has(String(e.chargeId))) ? "Expenses use this charge. Reassign them first." : null; },
     },
     {
-        key: "expensePayments", path: "/expenses/payments", group: "expenses", title: "Expense Payments", singular: "Expense Payment", description: "Payments made against approved expenses.",
-        idMode: "auto", idPrefix: "EPY-", idSize: 4, idLabel: "Payment ID",
+        dateFilter: "date", key: "expensePayments", path: "/expenses/payments", group: "expenses", title: "Expense Payments", singular: "Expense Payment", description: "Payments made against approved expenses.",
+        idMode: "auto", idPrefix: "EPY-", idSize: 4, idGenerator: ref("Payment", "date"), idLabel: "Payment ID",
         fields: [
             { key: "expenseId", label: "Expense", required: true, type: "select", choices: choice.expenses },
             { key: "payee", label: "Payee", required: true },
@@ -496,33 +569,32 @@ export const ENTITIES: EntityConfig[] = [
             { key: "date", label: "Payment Date", required: true, type: "date", default: () => todayIso() },
             { key: "method", label: "Payment Method", type: "select", options: methods, filter: true },
             { key: "reference", label: "Reference" },
-            status(["Paid", "Pending"], true),
+            status(["Paid", "Pending"]),
         ],
     },
 
     /* --------------------------------- Finance ------------------------------- */
     {
-        key: "feePayments", path: "/finance/fees", group: "finance", title: "Fee Collection", singular: "Payment", description: "Fee receipts collected from students.",
-        idMode: "auto", idPrefix: "RCPT-", idSize: 4, idLabel: "Receipt No",
+        dateFilter: "date", key: "feePayments", path: "/finance/fees", group: "finance", title: "Student Payments", singular: "Payment", description: "Payments received from students against their charges.",
+        idMode: "auto", idPrefix: "RCPT-", idSize: 4, idGenerator: ref("Receipt", "date"), idLabel: "Receipt No",
         fields: [
-            { key: "studentId", label: "Student", required: true, type: "select", choices: choice.students },
-            { key: "feeType", label: "Fee Type", required: true, type: "select", choices: choice.feeTypes, filter: true },
-            { key: "amount", label: "Amount", required: true, type: "money", min: 0 },
+            { key: "studentId", label: "Student", required: true, type: "select", choices: choice.students, formChoices: choice.payers, lockOnEdit: PAYMENT_LOCK },
+            { key: "feeType", label: "Fee Type", required: true, type: "select", choices: choice.feeTypes, filter: true, lockOnEdit: PAYMENT_LOCK },
+            { key: "amount", label: "Amount", required: true, type: "money", min: 0, lockOnEdit: PAYMENT_LOCK },
             { key: "date", label: "Payment Date", required: true, type: "date", default: () => todayIso() },
             { key: "method", label: "Payment Method", required: true, type: "select", options: methods, default: "Cash", filter: true },
             { key: "reference", label: "Reference Number" },
             status(["Paid", "Cancelled"]),
         ],
         extraColumns: db => [{ key: "class", header: "Class", value: r => { const s = db.students.find(x => x.id === r.studentId); return db.classes.find(c => c.id === s?.classId)?.name || "—"; } }],
-        kpis: (rows, db) => {
-            const active = db.students.filter(s => s.status === "Active").map(studentMetrics);
-            const expected = active.reduce((a, m) => a + m.expected, 0), paid = rows.filter(r => r.status === "Paid").reduce((a, r) => a + Number(r.amount), 0);
-            return [
-                { label: "Expected (Term 1)", value: money(expected), hint: `${BILLED_MONTHS} months tuition + exam fee` },
-                { label: "Collected", value: money(paid), hint: `${rows.filter(r => r.status === "Paid").length} receipts`, tone: "teal" },
-                { label: "Outstanding", value: money(active.reduce((a, m) => a + m.balance, 0)), hint: `${active.filter(m => m.balance > 0).length} students`, tone: "secondary" },
-                { label: "Collection Rate", value: `${(paid / Math.max(1, expected) * 100).toFixed(1)}%`, tone: "info" },
-            ];
+        // a payment settles charges: it can never be more than the student still owes for that fee
+        validate: (row, db, editingId) => {
+            if (String(row.status) === "Cancelled") return [];
+            const charged = db.studentCharges.filter(c => c.studentId === row.studentId && c.feeName === row.feeType && c.status !== "Cancelled").reduce((a, c) => a + Number(c.amount) - Number(c.discount || 0) + Number(c.tax || 0), 0);
+            const paid = db.feePayments.filter(p => p.id !== editingId && p.studentId === row.studentId && p.feeType === row.feeType && p.status !== "Cancelled").reduce((a, p) => a + Number(p.amount), 0);
+            const due = Math.round((charged - paid) * 100) / 100;
+            if (Number(row.amount) <= due + 0.001) return [];
+            return [due <= 0 ? `Nothing is owed for ${row.feeType}. Charge the student first in Student Charges.` : `Only $${due.toFixed(2)} is owed for ${row.feeType}. Record the payment for that amount or less.`];
         },
     },
     {
@@ -538,137 +610,6 @@ export const ENTITIES: EntityConfig[] = [
             status(),
         ],
         validate: (row, db, editingId) => unique(db, "feeStructure", row, editingId, ["name", "level", "academicYear"], "This fee already exists for that level and year."),
-    },
-
-    /* --------------------------------- Library ------------------------------- */
-    {
-        key: "books", path: "/library/books", group: "library", title: "Library Books", singular: "Book", description: "The school library catalogue and copies.",
-        idMode: "auto", idPrefix: "BK-", idLabel: "Book ID", primary: "title",
-        fields: [
-            { key: "title", label: "Book Title", required: true },
-            { key: "author", label: "Author", required: true },
-            { key: "isbn", label: "ISBN" },
-            { key: "category", label: "Category", type: "select", options: ["Science", "Mathematics", "Languages", "History", "Technology", "Islamic Studies", "Fiction", "Other"], filter: true },
-            { key: "publisher", label: "Publisher", list: false },
-            { key: "copies", label: "Total Copies", type: "number", min: 0, default: "1" },
-            { key: "shelf", label: "Shelf Number" },
-            status(["Available", "Unavailable"]),
-        ],
-        extraColumns: db => [{ key: "out", header: "Issued", align: "center", value: r => db.bookIssues.filter(i => i.bookId === r.id && i.status !== "Returned").length }],
-    },
-    {
-        key: "bookIssues", path: "/library/issues", group: "library", title: "Book Issues & Returns", singular: "Book Issue", description: "Borrowed books, due dates and returns.",
-        idMode: "auto", idPrefix: "ISS-", idLabel: "Issue ID",
-        fields: [
-            { key: "bookId", label: "Book", required: true, type: "select", choices: choice.books },
-            { key: "memberId", label: "Member", required: true, type: "select", choices: choice.members },
-            { key: "issueDate", label: "Issue Date", required: true, type: "date", default: () => todayIso() },
-            { key: "dueDate", label: "Due Date", required: true, type: "date" },
-            { key: "returnDate", label: "Return Date", type: "date" },
-            status(["Issued", "Returned", "Overdue"], true),
-        ],
-        validate: (row, db, editingId) => {
-            const errors = endAfterStart("issueDate", "dueDate", "Due date")(row);
-            const book = db.books.find(b => b.id === row.bookId);
-            const out = db.bookIssues.filter(i => i.id !== editingId && i.bookId === row.bookId && i.status !== "Returned").length;
-            if (book && row.status !== "Returned" && out >= Number(book.copies)) errors.push(`All ${book.copies} copies of "${book.title}" are issued.`);
-            return errors;
-        },
-    },
-    {
-        key: "libraryMembers", path: "/library/members", group: "library", title: "Library Members", singular: "Member", description: "Students and staff registered with the library.",
-        idMode: "auto", idPrefix: "LM-", idLabel: "Membership No",
-        fields: [
-            { key: "personId", label: "Student / Staff", required: true, type: "select", choices: choice.people },
-            { key: "memberType", label: "Member Type", required: true, type: "select", options: ["Student", "Staff"], filter: true },
-            { key: "startDate", label: "Start Date", type: "date", default: () => todayIso() },
-            { key: "expiryDate", label: "Expiry Date", type: "date" },
-            status(),
-        ],
-        validate: (row, db, editingId) => unique(db, "libraryMembers", row, editingId, ["personId"], "This person is already a library member."),
-    },
-
-    /* -------------------------------- Transport ------------------------------ */
-    {
-        key: "vehicles", path: "/transport/vehicles", group: "transport", title: "Vehicles", singular: "Vehicle", description: "School buses and vans with their drivers.",
-        idMode: "auto", idPrefix: "BUS-", idLabel: "Vehicle ID", primary: "name",
-        fields: [
-            { key: "name", label: "Vehicle Name", required: true },
-            { key: "registration", label: "Registration Number", required: true },
-            { key: "model", label: "Model" },
-            { key: "capacity", label: "Capacity", type: "number", min: 1 },
-            { key: "driverId", label: "Driver", type: "select", choices: choice.drivers },
-            { key: "insuranceExpiry", label: "Insurance Expiry", type: "date" },
-            status(["Active", "Maintenance", "Inactive"], true),
-        ],
-    },
-    {
-        key: "routes", path: "/transport/routes", group: "transport", title: "Routes", singular: "Route", description: "Pick-up routes, vehicles and monthly fees.",
-        idMode: "auto", idPrefix: "RT-", idLabel: "Route ID", primary: "name",
-        fields: [
-            { key: "name", label: "Route Name", required: true },
-            { key: "vehicleId", label: "Vehicle", type: "select", choices: choice.vehicles },
-            { key: "startPoint", label: "Starting Point", type: "select", options: DISTRICTS },
-            { key: "endPoint", label: "Ending Point", default: "School Campus" },
-            { key: "stops", label: "Number of Stops", type: "number", min: 1 },
-            { key: "monthlyFee", label: "Monthly Fee", type: "money", min: 0 },
-            status(),
-        ],
-    },
-    {
-        key: "drivers", path: "/transport/drivers", group: "transport", title: "Drivers", singular: "Driver", description: "Driver profiles and licences.",
-        idMode: "auto", idPrefix: "DRV-", idLabel: "Driver ID", primary: "name",
-        fields: [
-            { key: "name", label: "Driver Name", required: true },
-            { key: "phone", label: "Phone Number", required: true },
-            { key: "licenseNo", label: "License Number", required: true },
-            { key: "licenseExpiry", label: "License Expiry", type: "date" },
-            { key: "address", label: "Address" },
-            status(),
-        ],
-    },
-
-    /* ------------------------------ Communication ---------------------------- */
-    {
-        key: "announcements", path: "/communication/announcements", group: "communication", title: "Announcements", singular: "Announcement", description: "Notices for students, parents and staff.",
-        idMode: "auto", idPrefix: "ANN-", idLabel: "ID", primary: "title",
-        fields: [
-            { key: "title", label: "Title", required: true },
-            { key: "audience", label: "Audience", required: true, type: "select", options: ["All", "Students", "Parents", "Staff"], filter: true },
-            { key: "publishDate", label: "Publish Date", required: true, type: "date", default: () => todayIso() },
-            { key: "expiryDate", label: "Expiry Date", type: "date" },
-            { key: "priority", label: "Priority", type: "select", options: ["High", "Normal", "Low"], default: "Normal" },
-            status(["Published", "Draft", "Expired"], true),
-            { key: "message", label: "Message", type: "textarea", full: true },
-        ],
-        validate: endAfterStart("publishDate", "expiryDate", "Expiry date"),
-    },
-    {
-        key: "events", path: "/communication/events", group: "communication", title: "Events", singular: "Event", description: "School activities, meetings and important dates.",
-        idMode: "auto", idPrefix: "EVT-", idLabel: "ID", primary: "title",
-        fields: [
-            { key: "title", label: "Event Title", required: true },
-            { key: "date", label: "Event Date", required: true, type: "date" },
-            { key: "startTime", label: "Start Time", type: "time" },
-            { key: "endTime", label: "End Time", type: "time" },
-            { key: "venue", label: "Venue" },
-            { key: "audience", label: "Audience", type: "select", options: ["All", "Students", "Parents", "Staff"] },
-            status(["Upcoming", "Completed", "Cancelled"], true),
-            { key: "description", label: "Description", type: "textarea", full: true },
-        ],
-        validate: endAfterStart("startTime", "endTime", "End time"),
-    },
-    {
-        key: "messages", path: "/communication/messages", group: "communication", title: "Messages", singular: "Message", description: "SMS and email messages to groups and classes.",
-        idMode: "auto", idPrefix: "MSG-", idLabel: "ID", primary: "subject",
-        fields: [
-            { key: "recipients", label: "Recipients", required: true, type: "select", choices: db => [...["All", "Parents", "Students", "Staff"].map(v => ({ value: v, label: v })), ...db.classes.map(c => ({ value: `Class ${c.name}`, label: `Parents of ${c.name}` }))], filter: true },
-            { key: "subject", label: "Subject", required: true },
-            { key: "channel", label: "Delivery Channel", required: true, type: "select", options: ["SMS", "Email"], default: "SMS" },
-            { key: "scheduleDate", label: "Send Date", type: "date", default: () => todayIso() },
-            status(["Sent", "Scheduled", "Draft"], true),
-            { key: "message", label: "Message", required: true, type: "textarea", full: true },
-        ],
     },
 ];
 
