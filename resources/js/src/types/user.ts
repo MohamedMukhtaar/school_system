@@ -5,6 +5,7 @@ import { IPermission, IRole } from "./role";
 export interface IUser extends ITimestamped {
     id: number;
     name: string;
+    username?: string | null;
     email: string;
     user_type?: string;
     email_verified_at: string | null;

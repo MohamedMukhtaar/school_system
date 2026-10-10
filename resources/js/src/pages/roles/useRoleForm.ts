@@ -27,7 +27,12 @@ export function useRoleForm() {
             if (id) await roleApi.assignPermissions(id, selected);
             return id as number | undefined;
         },
-        onSuccess: () => { toast.success(editing ? "Role updated" : "Role created"); client.invalidateQueries({ queryKey: ["roles"] }); close(); },
+        onSuccess: () => {
+            toast.success(editing ? "Role updated" : "Role created");
+            client.invalidateQueries({ queryKey: ["roles"] });
+            client.invalidateQueries({ queryKey: ["auth"] });
+            close();
+        },
         onError: (error: any) => toast.error(error?.message || "Could not save role"),
     });
     const toggle = (permission: string) => setSelected(current => current.includes(permission) ? current.filter(item => item !== permission) : [...current, permission]);

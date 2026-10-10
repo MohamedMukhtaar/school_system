@@ -15,6 +15,8 @@ import SlotEditorModal from "./SlotEditorModal";
 import TimetableImportModal from "./TimetableImportModal";
 import { SettingsTabs } from "../settings/settingsKit";
 import { usePermission } from "../../hooks/usePermission";
+import { useSelector } from "react-redux";
+import type { IRootState } from "../../store";
 
 const TABS: { id: Mode; label: string }[] = [
     { id: "class", label: "Class Timetable" }, { id: "teacher", label: "Teacher Timetable" },
@@ -35,7 +37,10 @@ function TimetablePage({ pathname }: { pathname: string }) {
     const [terms] = useCollection("terms");
     const subjects = useSubjects();
     const api = collectionApi("timetable");
+    const user = useSelector((state: IRootState) => state.auth.user);
+    const linkedTeacher = teachers.find(person => String(person.userId || "") === String(user?.id || ""));
     const { hasPermission } = usePermission();
+    const isTeacherUser = hasPermission("view teacher portal") && !!linkedTeacher;
     const canCreate = hasPermission("create timetable");
     const canEdit = hasPermission("edit timetable");
     const canDelete = hasPermission("delete timetable");
@@ -43,10 +48,10 @@ function TimetablePage({ pathname }: { pathname: string }) {
     const currentTerm = terms.find(term => term.academicYear === academicYear && term.isCurrent === "Yes");
     const currentTermId = String(currentTerm?.id || "");
     const activeClasses = classes.filter(c => c.status === "Active" && (!academicYear || c.academicYear === academicYear));
-    const activeTeachers = teachers.filter(t => t.status === "Active");
+    const activeTeachers = teachers.filter(t => t.status === "Active" && (!isTeacherUser || t.id === linkedTeacher?.id));
     const [mode, setMode] = useState<Mode>(pathname.includes("teacher") ? "teacher" : "class");
     const [classId, setClassId] = useState(activeClasses[0]?.id || "");
-    const [teacherId, setTeacherId] = useState(activeTeachers[0]?.id || "");
+    const [teacherId, setTeacherId] = useState(linkedTeacher?.id || activeTeachers[0]?.id || "");
     const [day, setDay] = useState(DAYS[0]);
     const [form, setForm] = useState<Slot | null>(null);
     const [isNew, setIsNew] = useState(true);
@@ -126,7 +131,7 @@ function TimetablePage({ pathname }: { pathname: string }) {
             {canCreate && <button className="btn btn-primary" onClick={() => openSlot()}><Icon name="plus" size={16}/> Add Period</button>}
             {mode === "class" && <button className="btn btn-secondary" onClick={() => exportView("print")}><Icon name="printer" size={16}/> Print Class Schedule</button>}
         </PageHead>
-        <SettingsTabs tabs={TABS} active={mode} onChange={setMode}/>
+        <SettingsTabs tabs={isTeacherUser ? TABS.filter(tab => tab.id === "teacher") : TABS} active={isTeacherUser ? "teacher" : mode} onChange={setMode}/>
 
         {mode === "workload" ? <>
             <DataTable rows={workload} columns={workloadColumns} title="Teacher Workload" selectable={false} initialSort={{ key: "periods", dir: "desc" }}/>
@@ -137,7 +142,7 @@ function TimetablePage({ pathname }: { pathname: string }) {
                         {mode === "class" && <label>Class<select value={classId} onChange={e => setClassId(e.target.value)}>
                             {activeClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </select></label>}
-                        {mode === "teacher" && <label>Teacher<select value={teacherId} onChange={e => setTeacherId(e.target.value)}>
+                        {mode === "teacher" && !isTeacherUser && <label>Teacher<select value={teacherId} onChange={e => setTeacherId(e.target.value)}>
                             {activeTeachers.map(t => <option key={t.id} value={t.id}>{t.name} · {t.subject}</option>)}
                         </select></label>}
                         {mode === "master" && <label>Day<select value={day} onChange={e => setDay(e.target.value)}>

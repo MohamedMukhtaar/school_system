@@ -3,8 +3,8 @@ import { GROUPS } from "./entityConfigs/groups";
 
 /** One sidebar link per module: it opens the module's first page; the other pages are tabs on the page
     (lib/entityConfigs/groups.ts). The link stays highlighted on every page of the module. */
-const module = (title: string, icon: string, group: string): MenuItem => ({
-    title, icon, path: GROUPS[group][0].path, paths: GROUPS[group].map(tab => tab.path),
+const module = (title: string, icon: string, group: string, permissions: string[]): MenuItem => ({
+    title, icon, path: GROUPS[group][0].path, paths: GROUPS[group].map(tab => tab.path), permissions,
 });
 
 /*
@@ -18,27 +18,27 @@ export const sidebarMenu: MenuItem[] = [
 
     /* ------------------------------------------------------------ School */
     { title: "school", isSection: true },
-    module("Academics", "school", "academics"),
-    module("Students", "users", "students"),
-    module("Teachers & Staff", "roles", "staff"),
-    module("Enrollments", "book", "enrollments"),
+    module("Academics", "school", "academics", ["view academic years", "view terms", "view levels", "view classes", "view subjects", "view rooms", "view shifts", "view periods"]),
+    module("Students", "users", "students", ["view students", "view responsibles", "view addresses"]),
+    module("Teachers & Staff", "roles", "staff", ["view staff"]),
+    module("Enrollments", "book", "enrollments", ["view student enrollments", "view transfers", "view teacher classes", "view class form masters", "view class leaders"]),
 
     /* ------------------------------------------------------------ Teaching */
     { title: "teaching", isSection: true },
-    module("Timetable", "clock", "timetable"),
-    module("Attendance", "check", "attendance"),
-    module("Examinations", "award", "exams"),
-    module("Notices", "logs", "notices"),
+    module("Timetable", "clock", "timetable", ["view timetable"]),
+    module("Attendance", "check", "attendance", ["view student attendance", "view staff attendance", "view staff leaves"]),
+    module("Examinations", "award", "exams", ["view exams", "view exam schedules", "view exam seating", "view exam attendance", "view results", "view report cards", "view certificates"]),
+    module("Notices", "logs", "notices", ["view notices"]),
 
     /* ------------------------------------------------------------ Finance */
     { title: "finance", isSection: true },
-    module("Student Fees", "money", "finance"),
-    module("Expenses", "wallet", "expenses"),
-    { title: "Payroll", icon: "money", path: "/payroll" },
+    module("Student Fees", "money", "finance", ["view charges", "view receipts"]),
+    module("Expenses", "wallet", "expenses", ["view expenses", "view expense categories", "view expense payments"]),
+    { title: "Payroll", icon: "money", path: "/payroll", permissions: ["view payroll"] },
 
     /* ------------------------------------------------------------ Reports */
     { title: "reports", isSection: true },
-    { title: "Reports", icon: "chart", path: "/reports" },
+    { title: "Reports", icon: "chart", path: "/reports", permissions: ["view reports"] },
 
     /* ------------------------------------------------------------ System Configuration */
     { title: "system_configuration", isSection: true, permissions: ["view users", "manage settings", "view organizations", "view pricing"] },
@@ -50,6 +50,18 @@ export const sidebarMenu: MenuItem[] = [
     { title: "system_monitoring", isSection: true, permissions: ["view logs", "view trash items"] },
     { title: "Activity Logs", icon: "logs", path: "/logs", permissions: ["view logs"] },
     { title: "Trash", icon: "trash", path: "/trash", permissions: ["view trash items"] },
+];
+
+/** Focused navigation for users whose role is Teacher; every link uses an existing workflow. */
+export const teacherSidebarMenu: MenuItem[] = [
+    { title: "teacher_portal", isSection: true, permissions: ["view teacher portal"] },
+    { title: "Teacher Dashboard", icon: "dashboard", path: "/dashboard", permissions: ["view dashboard"] },
+    { title: "My Classes", icon: "school", path: "/teacher/classes", permissions: ["view teacher classes"] },
+    { title: "My Timetable", icon: "clock", path: "/academics/teacher-timetable", permissions: ["view timetable"] },
+    { title: "Take Attendance", icon: "check", path: "/attendance/students", permissions: ["view student attendance"] },
+    { title: "Examinations", isSection: true, permissions: ["view results"] },
+    { title: "Marks Entry", icon: "edit", path: "/exams/results", permissions: ["view results"] },
+    { title: "Leave Requests", icon: "calendar", path: "/attendance/leaves", permissions: ["view staff leaves"] },
 ];
 
 /** Every path reachable from the sidebar (links and submenu entries). */

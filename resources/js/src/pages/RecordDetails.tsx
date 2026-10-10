@@ -8,14 +8,14 @@ const dl = (items: [string, ReactNode][]) => <dl>{items.map(([k, v]) => <div key
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 
 /** Profile page for students and teachers (template "details" layout). */
-export default function RecordDetails({ entity, row, onBack, onEdit }: { entity: string; row: Rec; onBack: () => void; onEdit: () => void }) {
+export default function RecordDetails({ entity, row, onBack, onEdit }: { entity: string; row: Rec; onBack: () => void; onEdit?: () => void }) {
     const [tab, setTab] = useState("Overview");
     const { db } = useDb();
     const { classes, students, results, exams, grades, timetable, parents, enrollments, feePayments } = db;
 
     if (entity === "notices") {
         return <div className="record-details">
-            <div className="details-heading page-header"><div className="page-title"><h4>Notice Details</h4><h6>Official school communication</h6></div><div className="details-actions"><button className="btn btn-light" onClick={onBack}><Icon name="arrowLeft" size={15}/> Back to Notices</button><button className="btn btn-primary" onClick={onEdit}><Icon name="edit" size={15}/> Edit</button></div></div>
+            <div className="details-heading page-header"><div className="page-title"><h4>Notice Details</h4><h6>Official school communication</h6></div><div className="details-actions"><button className="btn btn-light" onClick={onBack}><Icon name="arrowLeft" size={15}/> Back to Notices</button>{onEdit && <button className="btn btn-primary" onClick={onEdit}><Icon name="edit" size={15}/> Edit</button>}</div></div>
             <section className="panel detail-card">
                 <h3><Icon name="logs" size={18}/> {String(row.title || "Notice")}</h3>
                 <div>{dl([["Notice ID", row.id], ["Date", formatDate(String(row.date || ""))], ["Ku / Audience", row.audience], ["Office / Signatory", row.signatory], ["Status", <StatusBadge value={String(row.status || "Draft")}/>]])}</div>
@@ -29,7 +29,7 @@ export default function RecordDetails({ entity, row, onBack, onEdit }: { entity:
         const slots = timetable.filter(s => s.teacherId === t.id);
         const classIds = [...new Set(slots.map(s => s.classId))];
         return <div className="record-details">
-            <div className="details-heading page-header"><div className="page-title"><h4>Teacher Details</h4><h6>Profile, workload and teaching schedule</h6></div><div className="details-actions"><button className="btn btn-light" onClick={onBack}><Icon name="arrowLeft" size={15}/> Back to Teachers</button><button className="btn btn-primary" onClick={onEdit}><Icon name="edit" size={15}/> Edit</button></div></div>
+            <div className="details-heading page-header"><div className="page-title"><h4>Teacher Details</h4><h6>Profile, workload and teaching schedule</h6></div><div className="details-actions"><button className="btn btn-light" onClick={onBack}><Icon name="arrowLeft" size={15}/> Back to Teachers</button>{onEdit && <button className="btn btn-primary" onClick={onEdit}><Icon name="edit" size={15}/> Edit</button>}</div></div>
             <section className="details-profile panel"><div className="userimgname"><Avatar name={t.name} photo={t.photo} size="xl"/><div><h2>{t.name}</h2><p>{t.id} · {t.subject}</p></div></div><div><StatusBadge value={t.status}/><small>Weekly load</small><b>{slots.length} / {t.maxPeriods} periods</b></div></section>
             <div className="details-tabs">{["Overview", "Timetable", "Classes"].map(item => <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>{item}</button>)}</div>
             {tab === "Overview" && <div className="details-grid">
@@ -57,7 +57,7 @@ export default function RecordDetails({ entity, row, onBack, onEdit }: { entity:
     const receipts = feePayments.filter(p => p.studentId === s.id);
 
     return <div className="record-details">
-        <div className="details-heading page-header"><div className="page-title"><h4>Student Details</h4><h6>Complete student profile, academic, attendance and fee information</h6></div><div className="details-actions"><button className="btn btn-light" onClick={onBack}><Icon name="arrowLeft" size={15}/> Back to Students</button><button className="btn btn-primary" onClick={onEdit}><Icon name="edit" size={15}/> Edit</button></div></div>
+        <div className="details-heading page-header"><div className="page-title"><h4>Student Details</h4><h6>Complete student profile, academic, attendance and fee information</h6></div><div className="details-actions"><button className="btn btn-light" onClick={onBack}><Icon name="arrowLeft" size={15}/> Back to Students</button>{onEdit && <button className="btn btn-primary" onClick={onEdit}><Icon name="edit" size={15}/> Edit</button>}</div></div>
         <section className="details-profile panel"><div className="userimgname"><Avatar name={s.name} photo={s.photo} size="xl"/><div><h2>{s.name}</h2><p>{s.id} · {cls?.name || s.classId}</p></div></div><div><StatusBadge value={s.status}/><small>Attendance rate</small><b>{metrics.rate.toFixed(1)}%</b></div></section>
         <div className="details-tabs">{["Overview", "Academic", "Attendance", "Fees"].map(item => <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>{item}</button>)}</div>
         {tab === "Overview" && <div className="details-grid">

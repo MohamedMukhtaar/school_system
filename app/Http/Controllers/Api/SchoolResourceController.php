@@ -75,6 +75,11 @@ class SchoolResourceController extends BaseController
     {
         $creating = ! $row->exists;
         $data = $this->input($input, $row);
+        if ($this->slug === 'staff-leaves' && $request->user()->can('view teacher portal')) {
+            $staff = $request->user()->staff;
+            abort_unless($staff && $staff->status === 'active', 403, 'This teacher account is not linked to an active teacher record.');
+            $data['staff_id'] = $staff->id;
+        }
         // Operational records always belong to the branch's current academic context.
         // Academic setup/planning screens remain free to manage future and historical years.
         $currentContextResources = ['student-enrollments', 'teacher-classes', 'class-form-masters', 'class-leaders', 'exams', 'timetable', 'student-attendance'];
@@ -140,6 +145,19 @@ class SchoolResourceController extends BaseController
                 ->exists();
             abort_unless($enrolled, 422, 'The selected student is not actively enrolled in this class and academic year.');
         }
+        if ($this->slug === 'results' && $request->user()->can('view teacher portal')) {
+            $staff = $request->user()->staff;
+            abort_unless($staff && $staff->status === 'active', 403, 'This teacher account is not linked to an active teacher record.');
+            $exam = \App\Models\Exam::withoutBranchScope()->find($data['exam_id'] ?? $row->exam_id);
+            $assigned = $exam && \App\Models\TeacherClass::query()
+                ->where('staff_id', $staff->id)
+                ->where('class_id', $data['class_id'] ?? $row->class_id ?? 0)
+                ->where('subject_id', $data['subject_id'] ?? $row->subject_id ?? 0)
+                ->where('academic_year_id', $exam->academic_year_id)
+                ->where('status', 'active')->exists();
+            abort_unless($assigned, 403, 'You can enter marks only for your assigned class and subject.');
+            abort_if(in_array($exam->status, ['completed', 'cancelled'], true), 422, 'Marks cannot be changed after an exam is completed or cancelled.');
+        }
         if ($creating) {
             foreach (['created_by', 'entered_by', 'recorded_by', 'received_by', 'issued_by', 'assigned_by'] as $userColumn) {
                 if (in_array($userColumn, $row->getFillable(), true) && empty($data[$userColumn])) {
@@ -176,7 +194,7 @@ class SchoolResourceController extends BaseController
         $this->boot($request);
         $this->allow($request, 'view');
 
-        $query = $this->model::query();
+        $query = $this->scopeForTeacher($this->model::query(), $request);
         // simple equality filters: ?class_id=3&status=active
         foreach ($request->query() as $key => $value) {
             if (is_scalar($value) && $value !== '' && in_array($key, $this->sortableFields, true)) {
@@ -227,7 +245,7 @@ class SchoolResourceController extends BaseController
     /** The list query of index() (branch scope, ?column=value filters, search, sort, relations). */
     protected function listQuery(Request $request)
     {
-        $query = $this->model::query();
+        $query = $this->scopeForTeacher($this->model::query(), $request);
         foreach ($request->query() as $key => $value) {
             if (is_scalar($value) && $value !== '' && in_array($key, $this->sortableFields, true)) {
                 $query->where($query->getModel()->getTable() . '.' . $key, $value);
@@ -240,11 +258,59 @@ class SchoolResourceController extends BaseController
         return $query;
     }
 
+    /** Restrict a Teacher Portal user to rows connected to their real assignments. */
+    protected function scopeForTeacher($query, Request $request)
+    {
+        if (! $request->user()?->can('view teacher portal')) return $query;
+        $staff = $request->user()->staff;
+        if (! $staff || $staff->status !== 'active') return $query->whereRaw('1 = 0');
+        return match ($this->slug) {
+            'staff' => $query->where('id', $staff->id),
+            'teacher-classes' => $query->where('staff_id', $staff->id),
+            'timetable', 'student-attendance', 'staff-leaves' => $query->where('staff_id', $staff->id),
+            'classes' => $query->whereExists(function ($sub) use ($staff) {
+                $sub->selectRaw('1')->from('teacher_classes as tc')->whereColumn('tc.class_id', 'classes.id')
+                    ->where('tc.staff_id', $staff->id)->where('tc.status', 'active');
+            }),
+            'subjects' => $query->whereExists(function ($sub) use ($staff) {
+                $sub->selectRaw('1')->from('teacher_classes as tc')->whereColumn('tc.subject_id', 'subjects.id')
+                    ->where('tc.staff_id', $staff->id)->where('tc.status', 'active');
+            }),
+            'student-enrollments' => $query->whereExists(function ($sub) use ($staff) {
+                $sub->selectRaw('1')->from('teacher_classes as tc')
+                    ->whereColumn('tc.class_id', 'student_enrollments.class_id')
+                    ->whereColumn('tc.academic_year_id', 'student_enrollments.academic_year_id')
+                    ->where('tc.staff_id', $staff->id)->where('tc.status', 'active');
+            }),
+            'exam-schedules' => $query->whereExists(function ($sub) use ($staff) {
+                $sub->selectRaw('1')->from('teacher_classes as tc')->join('exams as e', 'e.academic_year_id', '=', 'tc.academic_year_id')
+                    ->whereColumn('tc.class_id', 'exam_schedules.class_id')->whereColumn('tc.subject_id', 'exam_schedules.subject_id')
+                    ->whereColumn('e.id', 'exam_schedules.exam_id')->where('tc.staff_id', $staff->id)->where('tc.status', 'active');
+            }),
+            'notices' => $query->where('status', 'published'),
+            'results' => $query->whereExists(function ($sub) use ($staff) {
+                $sub->selectRaw('1')->from('teacher_classes as tc')
+                    ->whereColumn('tc.class_id', 'results.class_id')
+                    ->whereColumn('tc.subject_id', 'results.subject_id')
+                    ->whereColumn('tc.academic_year_id', 'results.academic_year_id')
+                    ->where('tc.staff_id', $staff->id)->where('tc.status', 'active');
+            }),
+            'students' => $query->whereExists(function ($sub) use ($staff) {
+                $sub->selectRaw('1')->from('student_enrollments as se')
+                    ->join('teacher_classes as tc', function ($join) use ($staff) {
+                        $join->on('tc.class_id', '=', 'se.class_id')->on('tc.academic_year_id', '=', 'se.academic_year_id')
+                            ->where('tc.staff_id', '=', $staff->id)->where('tc.status', '=', 'active');
+                    })->whereColumn('se.student_id', 'students.id')->where('se.status', 'active');
+            }),
+            default => $query,
+        };
+    }
+
     public function showRow(Request $request, string $resource, $id)
     {
         $this->boot($request);
         $this->allow($request, 'view');
-        $row = $this->model::with($this->relationships)->find($id);
+        $row = $this->scopeForTeacher($this->model::query(), $request)->with($this->relationships)->find($id);
         return $row ? $this->successResponse($row) : $this->notFoundResponse();
     }
 
@@ -263,7 +329,7 @@ class SchoolResourceController extends BaseController
     {
         $this->boot($request);
         $this->allow($request, 'edit');
-        $row = $this->model::find($id);
+        $row = $this->scopeForTeacher($this->model::query(), $request)->find($id);
         if (! $row) {
             return $this->notFoundResponse();
         }

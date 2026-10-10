@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import Icon from "../../components/Icon";
 import { roleApi } from "../../services/role";
 import { IRole } from "../../types";
-import { ACTIONS, Module, isAdmin, pretty, sentence, setKey } from "./roleUtils";
+import { ACTIONS, Module, pretty, sentence, setKey } from "./roleUtils";
 
 type Props = {
     role: IRole;
@@ -17,15 +17,12 @@ type Props = {
 /** Full-page module × action permission grid for one role. */
 export default function PermissionMatrix({ role, modules, matrixNames, loading, onClose }: Props) {
     const client = useQueryClient();
-    const [checked, setChecked] = useState<Set<string>>(() => new Set(isAdmin(role)
-        ? matrixNames
-        : (role.permissions || []).map(permission => permission.name).filter(item => matrixNames.includes(item))));
+    const [checked, setChecked] = useState<Set<string>>(() => new Set(
+        (role.permissions || []).map(permission => permission.name).filter(item => matrixNames.includes(item))));
     const [checkedBase] = useState(() => setKey(checked));
     const [matrixSearch, setMatrixSearch] = useState("");
 
-    const locked = isAdmin(role);
     const setMany = (names: string[], on: boolean) => {
-        if (locked) return void toast.info("Admin always has every permission");
         setChecked(current => { const next = new Set(current); names.forEach(item => on ? next.add(item) : next.delete(item)); return next; });
     };
     const visibleModules = modules.filter(module => pretty(module.name).toLowerCase().includes(matrixSearch.trim().toLowerCase()));
@@ -38,6 +35,7 @@ export default function PermissionMatrix({ role, modules, matrixNames, loading, 
             await roleApi.assignPermissions(role.id, [...untouched, ...checked]);
             toast.success(`Permissions saved for ${pretty(role.name)}`);
             client.invalidateQueries({ queryKey: ["roles"] });
+            client.invalidateQueries({ queryKey: ["auth"] });
             onClose();
         } catch (error: any) { toast.error(error?.message || "Could not save permissions"); }
     };
@@ -47,7 +45,7 @@ export default function PermissionMatrix({ role, modules, matrixNames, loading, 
             <div><h2>Permission</h2><p>Manage permissions for <b>{pretty(role.name)}</b></p></div>
             <div className="set-head-tools">
                 <button className="btn btn-outline-dark" onClick={onClose}><Icon name="arrowLeft" size={15}/> Back to Roles</button>
-                <button className="btn btn-primary" onClick={saveMatrix} disabled={locked || setKey(checked) === checkedBase}>Save Permissions</button>
+                <button className="btn btn-primary" onClick={saveMatrix} disabled={setKey(checked) === checkedBase}>Save Permissions</button>
             </div>
         </div>
         <section className="panel set-matrix">
@@ -57,11 +55,10 @@ export default function PermissionMatrix({ role, modules, matrixNames, loading, 
                         <Icon name="search" size={16}/>
                         <input value={matrixSearch} onChange={e => setMatrixSearch(e.target.value)} placeholder="Search permissions" aria-label="Search permissions"/>
                     </div>
-                    <label className="set-check"><input type="checkbox" checked={allVisibleChecked} disabled={locked} onChange={() => setMany(visibleNames, !allVisibleChecked)}/> Check all</label>
+                    <label className="set-check"><input type="checkbox" checked={allVisibleChecked} onChange={() => setMany(visibleNames, !allVisibleChecked)}/> Check all</label>
                 </div>
                 <span>Role: <b>{pretty(role.name)}</b></span>
             </div>
-            {locked && <div className="set-note"><Icon name="shield" size={16}/> The Admin role always has every permission and cannot be changed.</div>}
             <div className="table-wrap"><table>
                 <thead><tr><th>Menu</th><th>Allow All</th>{ACTIONS.map(action => <th key={action}>{sentence(action)}</th>)}</tr></thead>
                 <tbody>
@@ -70,12 +67,12 @@ export default function PermissionMatrix({ role, modules, matrixNames, loading, 
                         const all = names.every(item => checked.has(item));
                         return <tr key={module.name}>
                             <td>{pretty(module.name)}</td>
-                            <td><input type="checkbox" aria-label={`Allow all ${module.name}`} checked={all} disabled={locked} onChange={() => setMany(names, !all)}/></td>
+                            <td><input type="checkbox" aria-label={`Allow all ${module.name}`} checked={all} onChange={() => setMany(names, !all)}/></td>
                             {ACTIONS.map(action => {
                                 const permission = module.cells[action];
                                 return <td key={action}>
                                     {permission
-                                        ? <input type="checkbox" aria-label={permission} checked={checked.has(permission)} disabled={locked} onChange={() => setMany([permission], !checked.has(permission))}/>
+                                        ? <input type="checkbox" aria-label={permission} checked={checked.has(permission)} onChange={() => setMany([permission], !checked.has(permission))}/>
                                         : <span className="set-dash">—</span>}
                                 </td>;
                             })}

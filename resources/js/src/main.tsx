@@ -22,6 +22,7 @@ import "./styles/dreampos-theme.css";
 import "./styles/reference-interactions.css";
 import "./styles/dark-system.css";
 import "./styles/dark-fixes.css";
+import "./styles/teacher-portal.css";
 import "./styles/password-modal.css";
 import "./styles/settings-reference.css";
 import "./styles/clean-readable.css";

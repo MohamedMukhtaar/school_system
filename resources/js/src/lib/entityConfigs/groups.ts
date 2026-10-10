@@ -37,6 +37,24 @@ export const GROUPS: Record<string, { label: string; path: string }[]> = {
     notices: [tab("Notices", PATHS.notices)],
 };
 
+/** Permission controlling each table tab. Sidebar modules and their tabs use the same permission source. */
+export const TAB_VIEW_PERMISSIONS: Record<string, string> = {
+    [PATHS.students]: "view students", [PATHS.parents]: "view responsibles", [PATHS.addresses]: "view addresses",
+    [PATHS.academicYears]: "view academic years", [PATHS.terms]: "view terms", [PATHS.levels]: "view levels",
+    [PATHS.classes]: "view classes", [PATHS.subjects]: "view subjects", [PATHS.rooms]: "view rooms",
+    [PATHS.shifts]: "view shifts", [PATHS.periods]: "view periods",
+    [PATHS.studentEnrollments]: "view student enrollments", [PATHS.classChanges]: "view transfers",
+    [PATHS.teacherClasses]: "view teacher classes", [PATHS.formMasters]: "view class form masters", [PATHS.classLeaders]: "view class leaders",
+    [PATHS.classTimetable]: "view timetable", [PATHS.teacherTimetable]: "view timetable",
+    [PATHS.teachers]: "view staff", [PATHS.staff]: "view staff",
+    [PATHS.studentAttendance]: "view student attendance", [PATHS.staffAttendance]: "view staff attendance", [PATHS.leaveRequests]: "view staff leaves",
+    [PATHS.exams]: "view exams", [PATHS.examSchedules]: "view exam schedules", [PATHS.examSeating]: "view exam seating",
+    [PATHS.examAttendance]: "view exam attendance", [PATHS.examResults]: "view results", [PATHS.reportCards]: "view report cards", [PATHS.certificates]: "view certificates",
+    [PATHS.studentCharges]: "view charges", [PATHS.studentPayments]: "view receipts",
+    [PATHS.expenses]: "view expenses", [PATHS.expenseCategories]: "view expense categories", [PATHS.expensePayments]: "view expense payments",
+    [PATHS.payroll]: "view payroll", [PATHS.notices]: "view notices",
+};
+
 /** Old addresses of renamed pages → their new address (bookmarks keep working). */
 export const MOVED_PATHS: Record<string, string> = {
     "/class-bases": PATHS.studentEnrollments,

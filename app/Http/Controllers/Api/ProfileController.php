@@ -35,7 +35,8 @@ class ProfileController extends Controller
         $user = $request->user();
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
+            'email' => 'prohibited',
+            'username' => 'prohibited',
             'phone' => 'nullable|string|max:20',
             'address' => 'nullable|string|max:500',
         ]);

@@ -77,8 +77,11 @@ export default function MarksEntry({ exam, cls, roster, subject, results, grades
                                 <td>{i + 1}</td><td><b className="record-id">{s.id}</b></td>
                                 <td><b className="text-title">{s.name}</b></td>
                                 <td>
-                                    <input className="marks-input" inputMode="decimal" value={raw} aria-label={`Marks for ${s.name}`}
-                                        onChange={e => setDraft({ ...draft, [s.id]: e.target.value.trim() })}
+                                    <input className="marks-input" type="number" inputMode="decimal" min={0} max={max} step="0.01" value={raw} aria-label={`Marks for ${s.name}`}
+                                        onChange={e => {
+                                            const value = e.target.value;
+                                            if (value === "" || /^\d*(\.\d{0,2})?$/.test(value)) setDraft({ ...draft, [s.id]: value });
+                                        }}
                                         onKeyDown={e => { if (e.key === "Enter") nextRow(e.currentTarget); }}/>
                                     {bad && <small className="mark-error">0 – {exam?.maxMarks}</small>}
                                 </td>

@@ -109,7 +109,6 @@ export const authService = {
 
     updateProfile: async (data: {
         name: string;
-        email: string;
         phone?: string;
         address?: string;
     }) => {

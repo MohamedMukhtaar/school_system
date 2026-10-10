@@ -46,10 +46,7 @@ class RoleController extends BaseController
         try {
             // Get current permissions
             $currentPermissions = $role->permissions->pluck('name')->toArray();
-            // Keep the built-in Admin role as the recovery/superuser role.
-            $newPermissions = strtolower($role->name) === 'admin'
-                ? Permission::pluck('name')->all()
-                : $validated['permissions'];
+            $newPermissions = $validated['permissions'];
 
             // Sync permissions (this will add new ones and remove ones not in the list)
             $role->syncPermissions($newPermissions);

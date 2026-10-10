@@ -1,4 +1,10 @@
 .brand-logo-small { display: none; width: 34px; height: 34px; }
+.brand .organization-logo { max-height: 52px; object-fit: contain; filter: none; }
+.brand .logo-dark { display: none; }
+html[data-theme="dark"] .brand .logo-light:has(+ .logo-dark) { display: none; }
+html[data-theme="dark"] .brand .logo-dark { display: block; }
+.sidebar-nav { padding-top: 0; }
+.sidebar-nav > .menu-section:first-child { padding-top: 0; }
 .collapse-button { right: 14px; top: 14px; width: 36px; height: 36px; border: 1px solid #dfe3e7; border-radius: 6px; background: #fff; color: #52606d; display: grid; place-items: center; padding: 0; }
 .collapse-button:hover { border-color: #fe9f43; color: #fe9f43; background: #fff8f1; }
 .sidebar-collapsed .sidebar { width: 78px; }
@@ -7,7 +13,7 @@
 .sidebar-collapsed .brand-logo-small { display: block; width: 34px; }
 .sidebar-collapsed .collapse-button { left: 88px; right: auto; background: #fff; }
 .sidebar-collapsed .main-panel { margin-left: 78px; }
-.sidebar-collapsed .sidebar-nav { padding: 18px 12px; overflow: visible; }
+.sidebar-collapsed .sidebar-nav { padding: 0 12px 18px; overflow: visible; }
 .sidebar-collapsed .menu-section { height: 12px; padding: 0; margin: 10px 0; font-size: 0; border-top: 1px solid #e9ecef; }
 .sidebar-collapsed .menu-link,
 .sidebar-collapsed .menu-parent { width: 46px; height: 42px; justify-content: center; padding: 0; }
@@ -26,7 +32,7 @@
     .sidebar-collapsed .brand { width: 100%; padding: 0 24px; justify-content: flex-start; }
     .sidebar-collapsed .brand-logo { display: block; }
     .sidebar-collapsed .brand-logo-small { display: none; }
-    .sidebar-collapsed .sidebar-nav { padding: 24px; overflow: auto; }
+    .sidebar-collapsed .sidebar-nav { padding: 0 24px 24px; overflow: auto; }
     .sidebar-collapsed .menu-section { height: auto; padding: 12px 0 8px; margin: 0; border: 0; font-size: 12px; }
     .sidebar-collapsed .menu-link,
     .sidebar-collapsed .menu-parent { width: 100%; height: auto; min-height: 38px; justify-content: flex-start; padding: 0 12px; }

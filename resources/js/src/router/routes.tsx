@@ -22,6 +22,8 @@ const Results = lazy(() => import("../pages/Results"));
 const Reports = lazy(() => import("../pages/Reports"));
 const PricingEngine = lazy(() => import("../pages/PricingEngine"));
 const StudentCharges = lazy(() => import("../pages/StudentCharges"));
+const TeacherClasses = lazy(() => import("../pages/teacher/TeacherClasses"));
+const Profile = lazy(() => import("../pages/Profile"));
 
 const page = (element: React.ReactNode) => <Suspense fallback={<div className="page-loading">Loading…</div>}>{element}</Suspense>;
 
@@ -71,6 +73,7 @@ const schoolFeatureRoutes: RouteConfig[] = [
     { path: "/finance/structure", element: <Navigate to="/pricing-engine?tab=fees" replace />, layout: "default" },
     { path: "/reports", element: page(<Reports />), layout: "default" },
     { path: "/reports/:slug", element: page(<Reports />), layout: "default" },
+    { path: "/teacher/classes", element: page(<TeacherClasses />), layout: "default" },
 ];
 
 export const protectedRoutes: RouteConfig[] = [
@@ -80,6 +83,7 @@ export const protectedRoutes: RouteConfig[] = [
         layout: "default",
         permissions: ["view dashboard"],
     },
+    { path: "/profile", element: page(<Profile />), layout: "default" },
     {
         path: "/dashboard",
         element: page(<Home />),

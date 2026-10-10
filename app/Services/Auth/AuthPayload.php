@@ -19,6 +19,7 @@ class AuthPayload
         return [
             'id' => $user->id,
             'name' => $user->name,
+            'username' => $user->username,
             'email' => $user->email,
             'status' => $user->status,
         ];

@@ -10,10 +10,15 @@ import OverallInfo from "./OverallInfo";
 import { NeedsAttention, RecentAdmissions, TopStudents } from "./StudentLists";
 import RecentPayments from "./RecentPayments";
 import ClassPerformance from "./ClassPerformance";
+import TeacherDashboard from "../teacher/TeacherDashboard";
+import { usePermission } from "../../hooks/usePermission";
 
 export default function Home() {
     const user = useSelector((state: IRootState) => state.auth.user);
+    const { hasPermission } = usePermission();
+    const isTeacher = hasPermission("view teacher portal");
     const { data, className, studentName } = useDashboardData();
+    if (isTeacher) return <TeacherDashboard/>;
 
     return <div className="dashboard">
         <div className="welcome-row">

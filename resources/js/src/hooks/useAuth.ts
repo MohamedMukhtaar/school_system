@@ -36,6 +36,7 @@ export const authKeys = {
 const transformApiUserToAppUser = (apiUser: any): IUser => ({
     id: apiUser.id,
     name: apiUser.name,
+    username: apiUser.username,
     email: apiUser.email,
     profile_image: apiUser.profile_image,
     phone: apiUser.phone,

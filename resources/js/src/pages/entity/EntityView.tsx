@@ -17,6 +17,9 @@ import { useEntityDelete } from "./useEntityDelete";
 import EntityFormModal from "./EntityFormModal";
 import EntityImportModal from "./EntityImportModal";
 import EntityBulkStatus from "./EntityBulkStatus";
+import { usePermission } from "../../hooks/usePermission";
+import { TAB_VIEW_PERMISSIONS } from "../../lib/entityConfigs/groups";
+import Unauthorized from "../Unauthorized";
 
 /** Record page of one module: table, filters, add / edit form, import, delete and (optional) details. */
 export default function EntityView({ config }: { config: EntityConfig }) {
@@ -26,6 +29,13 @@ export default function EntityView({ config }: { config: EntityConfig }) {
     const statusField = config.fields.find(f => f.key === "status" && f.options);
     const [importOpen, setImportOpen] = useState(false);
     const [viewing, setViewing] = useState<string | null>(null);
+    const { hasPermission } = usePermission();
+    const viewPermission = TAB_VIEW_PERMISSIONS[config.path];
+    const resource = viewPermission?.replace(/^view /, "") || "";
+    const canView = !viewPermission || hasPermission(viewPermission);
+    const canCreate = !resource || hasPermission(`create ${resource}`);
+    const canEdit = !resource || hasPermission(`edit ${resource}`);
+    const canDelete = !resource || hasPermission(`delete ${resource}`);
 
     const { choices, label } = useEntityChoices(config, db, version);
     const columns = useEntityColumns(config, db, version, choices, label, statusField);
@@ -45,16 +55,18 @@ export default function EntityView({ config }: { config: EntityConfig }) {
     const viewingRow = viewing ? rows.find(r => r.id === viewing) : null;
     const formModal = <EntityFormModal config={config} db={db} choices={choices} form={form}/>;
 
+    if (!canView) return <Unauthorized/>;
+
     if (config.hasDetails && viewingRow) return <>
-        <RecordDetails entity={config.key} row={viewingRow} onBack={() => setViewing(null)} onEdit={() => form.openEdit(viewingRow)}/>
+        <RecordDetails entity={config.key} row={viewingRow} onBack={() => setViewing(null)} onEdit={canEdit ? () => form.openEdit(viewingRow) : undefined}/>
         {formModal}
     </>;
 
     return <>
         <PageHead title={config.title} description={config.description} onExport={exportAll} onRefresh={() => setFilters({})}>
-            {config.headerActions?.()}
-            <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><Icon name="upload" size={16}/> Import</button>
-            <button className="btn btn-primary" onClick={form.openCreate}><Icon name="plus" size={16}/> Add {config.singular}</button>
+            {canCreate && config.headerActions?.()}
+            {canCreate && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><Icon name="upload" size={16}/> Import</button>}
+            {canCreate && <button className="btn btn-primary" onClick={form.openCreate}><Icon name="plus" size={16}/> Add {config.singular}</button>}
         </PageHead>
         <ModuleTabs group={config.group}/>
         <DataTable
@@ -66,15 +78,15 @@ export default function EntityView({ config }: { config: EntityConfig }) {
             filters={<FilterBar filters={filterDefs} values={filters} onChange={setFilters} dateLabel={dateField?.label}/>}
             actions={row => <>
                 {config.hasDetails && <button title="View" onClick={() => setViewing(row.id)}><Icon name="eye" size={14}/></button>}
-                <button title="Edit" onClick={() => form.openEdit(row)}><Icon name="edit" size={14}/></button>
-                <button className="danger" title="Delete" onClick={() => del.setDeleting([row])}><Icon name="delete" size={14}/></button>
+                {canEdit && <button title="Edit" onClick={() => form.openEdit(row)}><Icon name="edit" size={14}/></button>}
+                {canDelete && <button className="danger" title="Delete" onClick={() => del.setDeleting([row])}><Icon name="delete" size={14}/></button>}
             </>}
             bulkActions={(selected, clear) => <>
-                {statusField && <EntityBulkStatus statusField={statusField} api={api} selected={selected} clear={clear}/>}
+                {canEdit && statusField && <EntityBulkStatus statusField={statusField} api={api} selected={selected} clear={clear}/>}
             </>}
         />
         {formModal}
-        <EntityImportModal
+        {canCreate && <EntityImportModal
             open={importOpen}
             onClose={() => setImportOpen(false)}
             config={config}
@@ -85,13 +97,13 @@ export default function EntityView({ config }: { config: EntityConfig }) {
             label={label}
             formFields={form.formFields}
             buildRow={form.buildRow}
-            newId={form.newId}/>
-        <DeleteDialog
+            newId={form.newId}/>}
+        {canDelete && <DeleteDialog
             open={!!del.deleting}
             onClose={() => del.setDeleting(null)}
             title={`Delete ${config.singular}`}
             blocked={del.guard}
             message={`Are you sure you want to delete this record? ${del.note}`}
-            onDelete={del.confirmDelete}/>
+            onDelete={del.confirmDelete}/>}
     </>;
 }
