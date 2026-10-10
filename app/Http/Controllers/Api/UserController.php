@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\User;
+use App\Models\Staff;
 use Illuminate\Http\Request;
 use Spatie\Permission\Models\Role;
 use Illuminate\Support\Facades\Hash;
@@ -26,6 +27,7 @@ class UserController extends BaseController
             'user_type' => 'in:user,admin',
             'phone' => 'nullable|string|max:20',
             'address' => 'nullable|string|max:500',
+            'profile_image' => 'nullable|string|max:255',
             "role_id" => "required|exists:roles,id"
         ],
         'update' => [
@@ -35,6 +37,7 @@ class UserController extends BaseController
             'user_type' => 'sometimes|in:user,admin',
             'phone' => 'nullable|string|max:20',
             'address' => 'nullable|string|max:500',
+            'profile_image' => 'nullable|string|max:255',
             'status' => 'sometimes|in:active,inactive',
             'role_id' => 'sometimes|required|exists:roles,id'
         ]
@@ -64,6 +67,7 @@ class UserController extends BaseController
                 $user->assignRole($role->name);
             }
         }
+        Staff::whereNull('user_id')->whereRaw('LOWER(email) = ?', [strtolower($user->email)])->update(['user_id' => $user->id]);
 
         // Load relationships for response
         if (!empty($this->relationships)) {
@@ -108,6 +112,7 @@ class UserController extends BaseController
                 $user->syncRoles([$role->name]);
             }
         }
+        Staff::whereNull('user_id')->whereRaw('LOWER(email) = ?', [strtolower($user->email)])->update(['user_id' => $user->id]);
 
         // Load relationships for response
         if (!empty($this->relationships)) {

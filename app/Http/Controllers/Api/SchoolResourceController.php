@@ -23,12 +23,14 @@ class SchoolResourceController extends BaseController
     protected array $resource = [];
     protected string $slug = '';
 
-    /** Store person photos/logos as files; database varchar columns keep only the public URL. */
+    /** Store person photos as files; database columns keep a host-independent public path. */
     public function uploadPhoto(Request $request)
     {
         $request->validate(['photo' => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:2048']]);
         $path = $request->file('photo')->store('school/photos', 'public');
-        return $this->successResponse(['url' => Storage::disk('public')->url($path)], 'Image uploaded');
+        // Never persist APP_URL here. A value such as http://localhost/storage/...
+        // breaks as soon as the UI is opened through another host or port.
+        return $this->successResponse(['url' => '/storage/' . ltrim($path, '/')], 'Image uploaded');
     }
 
     protected function boot(Request $request, ?string $slug = null): void
@@ -73,6 +75,71 @@ class SchoolResourceController extends BaseController
     {
         $creating = ! $row->exists;
         $data = $this->input($input, $row);
+        // Operational records always belong to the branch's current academic context.
+        // Academic setup/planning screens remain free to manage future and historical years.
+        $currentContextResources = ['student-enrollments', 'teacher-classes', 'class-form-masters', 'class-leaders', 'exams', 'timetable', 'student-attendance'];
+        if (in_array($this->slug, $currentContextResources, true)) {
+            if ($creating) {
+                $branchId = $data['branch_id'] ?? app(CurrentBranch::class)->id();
+                $academicYear = \App\Models\AcademicYear::withoutBranchScope()
+                    ->where('branch_id', $branchId)->where('is_current', true)->first();
+                abort_unless($academicYear, 422, 'Configure a current academic year in Academics before adding this record.');
+                if (in_array('academic_year_id', $row->getFillable(), true)) {
+                    $data['academic_year_id'] = $academicYear->id;
+                }
+                if (in_array('term_id', $row->getFillable(), true)) {
+                    $term = \App\Models\Term::withoutBranchScope()
+                        ->where('academic_year_id', $academicYear->id)->where('is_current', true)->first();
+                    abort_unless($term, 422, 'Configure a current term for the current academic year before adding this record.');
+                    $data['term_id'] = $term->id;
+                }
+            } else {
+                // Academic context is immutable after creation; other fields remain editable.
+                unset($data['academic_year_id'], $data['term_id']);
+            }
+        }
+        if ($this->slug === 'timetable') {
+            $branchId = $data['branch_id'] ?? $row->branch_id ?? app(CurrentBranch::class)->id();
+            $period = \App\Models\Period::query()
+                ->where('branch_id', $branchId)
+                ->where('period_no', $data['period_no'] ?? $row->period_no)
+                ->where('status', 'active')
+                ->first();
+            abort_unless($period, 422, 'Select an active period configured in Academics → Periods.');
+            $data['start_time'] = $period->start_time;
+            $data['end_time'] = $period->end_time;
+            $assigned = \App\Models\TeacherClass::query()
+                ->where('staff_id', $data['staff_id'] ?? $row->staff_id ?? 0)
+                ->where('class_id', $data['class_id'] ?? $row->class_id ?? 0)
+                ->where('subject_id', $data['subject_id'] ?? $row->subject_id ?? 0)
+                ->where('academic_year_id', $data['academic_year_id'] ?? $row->academic_year_id ?? 0)
+                ->where('status', 'active')
+                ->exists();
+            abort_unless($assigned, 422, 'Assign this teacher to the selected class and subject in Teacher Classes first.');
+        }
+        if ($this->slug === 'student-attendance' && ($staff = $request->user()->staff) && ! $request->user()->hasRole('admin')) {
+            $assigned = \App\Models\Timetable::query()
+                ->where('staff_id', $staff->id)
+                ->where('class_id', $data['class_id'] ?? 0)
+                ->where('subject_id', $data['subject_id'] ?? 0)
+                ->where('academic_year_id', $data['academic_year_id'] ?? $row->academic_year_id ?? 0)
+                ->where('term_id', $data['term_id'] ?? $row->term_id ?? 0)
+                ->where('period_no', $data['period_no'] ?? 0)
+                ->where('day_of_week', strtolower(\Carbon\Carbon::parse($data['attendance_date'] ?? now())->format('l')))
+                ->where('status', 'active')
+                ->exists();
+            abort_unless($assigned, 403, 'You can record attendance only for your assigned class, subject and period.');
+            $data['staff_id'] = $staff->id;
+        }
+        if ($this->slug === 'class-leaders') {
+            $enrolled = \App\Models\StudentEnrollment::query()
+                ->where('student_id', $data['student_id'] ?? 0)
+                ->where('class_id', $data['class_id'] ?? 0)
+                ->where('academic_year_id', $data['academic_year_id'] ?? $row->academic_year_id ?? 0)
+                ->where('status', 'active')
+                ->exists();
+            abort_unless($enrolled, 422, 'The selected student is not actively enrolled in this class and academic year.');
+        }
         if ($creating) {
             foreach (['created_by', 'entered_by', 'recorded_by', 'received_by', 'issued_by', 'assigned_by'] as $userColumn) {
                 if (in_array($userColumn, $row->getFillable(), true) && empty($data[$userColumn])) {
@@ -92,6 +159,13 @@ class SchoolResourceController extends BaseController
         $this->checkSameBranch($row->getTable(), $data);
         $old = $creating ? null : $row->getOriginal();
         $row->fill($data)->save();
+        if ($this->slug === 'periods') {
+            // Timetable keeps the times required by schema.sql, synchronized from its period master.
+            \App\Models\Timetable::withoutBranchScope()
+                ->where('branch_id', $row->branch_id)
+                ->where('period_no', $row->period_no)
+                ->update(['start_time' => $row->start_time, 'end_time' => $row->end_time]);
+        }
         SchoolRecordHooks::after($this->slug, $row, $input);
         $row->refresh();   // generated columns and trigger results
         $this->logActivity(class_basename($row) . ($creating ? ' was created' : ' was updated'), $row, array_filter(['old' => $old, 'attributes' => $row->getAttributes()]), $creating ? 'created' : 'updated');
@@ -120,8 +194,10 @@ class SchoolResourceController extends BaseController
     }
 
     /**
-     * Several lists in ONE request (the screens' start-up load): {"requests":[{"resource":"students","query":"status=active"}, …]}.
-     * Answers {"data":{"students":[…], …}}; a list the user may not view comes back as null instead of failing the whole batch.
+     * Several lists in ONE request (the screens' start-up load):
+     * {"requests":[{"key":"teachers","resource":"staff","query":"staff_type=teacher"}, …]}.
+     * Answers {"data":{"teachers":[…], …}} — keyed by "key" (default: the resource name), so one table can be asked
+     * for twice with different filters. A list the user may not view comes back as null instead of failing the batch.
      */
     public function batch(Request $request)
     {
@@ -131,17 +207,18 @@ class SchoolResourceController extends BaseController
         $out = [];
         foreach ($request->input('requests') as $item) {
             $slug = (string) $item['resource'];
+            $key = (string) ($item['key'] ?? $slug);
             parse_str((string) ($item['query'] ?? ''), $params);
             $sub = Request::create('/', 'GET', array_merge($params, ['all' => 1]));
             $sub->setUserResolver(fn () => $request->user());
             $worker = new static();
             try {
-                if (! config("school.resources.{$slug}")) { $out[$slug] = null; continue; }
+                if (! config("school.resources.{$slug}")) { $out[$key] = null; continue; }
                 $worker->boot($sub, $slug);
                 $worker->allow($sub, 'view');
-                $out[$slug] = $worker->listQuery($sub)->limit(50000)->get();
+                $out[$key] = $worker->listQuery($sub)->limit(50000)->get();
             } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
-                $out[$slug] = null;   // no permission
+                $out[$key] = null;   // no permission
             }
         }
         return response()->json(['success' => true, 'data' => $out]);

@@ -354,8 +354,10 @@ html[data-theme="dark"] .timetable-board .break-row td{background:#1a2230!import
 html[data-theme="dark"] .timetable-board .break-row .period-card{background:transparent!important}
 html[data-theme="dark"] .chip,html[data-theme="dark"] .validation-key span{background:#1d2735;border-color:#344152;color:#cbd5e1}
 
-/* ------------------------------ One-line filter bar ------------------------------ */
-.filter-bar,.filter-card{display:flex;align-items:center;flex-wrap:nowrap;gap:10px;padding:12px 16px;overflow-x:auto;scrollbar-width:thin}
+/* ------------------------------ Filter bars ------------------------------ */
+/* Filters must wrap. The old no-wrap/overflow combination rendered a horizontal
+   scrollbar directly beneath selects and made short/empty selects look broken. */
+.filter-bar,.filter-card{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;padding:12px 16px;overflow:visible}
 .filter-bar-label{display:inline-flex;align-items:center;gap:6px;flex:none;padding-right:6px;color:var(--dp-title);font-weight:700;font-size:14px}
 .filter-bar select,.filter-bar input[type=date]{flex:none;height:36px;min-width:150px;max-width:210px;padding:0 30px 0 12px;border:1px solid var(--dp-border);border-radius:5px;background:#fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e") no-repeat right 8px center/18px;appearance:none;color:var(--dp-body);font-size:14px;cursor:pointer}
 .filter-bar input[type=date]{min-width:140px;padding:0 10px;background-image:none;appearance:auto}
@@ -370,10 +372,10 @@ html[data-theme="dark"] .chip,html[data-theme="dark"] .validation-key span{backg
 .filter-bar-reset:disabled{opacity:.5;cursor:default}
 .page-header+.filter-bar,.module-tabs+.filter-bar{margin-bottom:20px}
 .operations-page .filter-bar{margin-bottom:0}
-/* older filter cards (attendance, results) use the same single line */
-.filter-card label{flex-direction:row;align-items:center;gap:8px;min-width:0;flex:none;white-space:nowrap;font-weight:600}
-.filter-card select,.filter-card input{height:36px;min-width:150px}
-.filter-card .segmented{align-self:center;flex:none}
+/* Filter cards use normal labelled fields; labels stay above their controls. */
+.filter-card label{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:180px;max-width:100%;flex:0 1 260px;white-space:normal;font-weight:600}
+.filter-card select,.filter-card input{display:block;width:100%;height:38px;min-width:0;max-width:100%;line-height:normal}
+.filter-card .segmented{align-self:flex-end;flex:none}
 .filter-card .segmented button{height:36px}
 .filter-card .filter-meta{flex:none;white-space:nowrap}
 .filter-card>.btn{flex:none;min-height:36px}

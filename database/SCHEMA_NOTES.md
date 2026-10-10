@@ -103,3 +103,29 @@ Settings → Payment Configurations now come from the database (`accounts.curren
 - The app opens after ONE request for the lists and people; the large tables (attendance, results, timetable, charges,
   payments, payroll) arrive in a second request in the background.
 - With `php artisan serve`, add `PHP_CLI_SERVER_WORKERS=4` to `.env` so requests are answered in parallel.
+
+## Examinations and menus (migration 2026_10_16_000001)
+- Examinations menu = one page per table: Exams (`exams` + `exam_settings`), Exam Schedules (`exam_schedules` +
+  `exam_invigilators`, main and assistant), Exam Attendance (`exam_attendance`), Exam Results (`results`),
+  Report Cards (`report_cards`, built with `POST /api/v1/school/report-cards/generate`) and Certificates (`certificates`).
+- `results.term_id` is filled from the exam; report cards keep their remarks and draft / published status when rebuilt.
+- Every sidebar menu and submenu has the same name as the page and table it opens; old addresses redirect.
+- `POST /school/batch` accepts a `key` per request, so one table can be loaded twice with different filters (teachers / staff).
+
+## Class changes, promotion, exam planning and marks sheets (migrations 2026_10_17, 2026_10_18)
+- **Departments removed** (not in schema.sql): the departments table and staff.department.
+- **Class Changes** (Enrollments → Class Changes, table `transfers`):
+  `POST /school/students/{id}/change-class` moves one student inside the same year (transfer_type class);
+  `POST /school/promotions` moves a whole class to a class of the next grade in the next academic year (transfer_type academic):
+  the old enrollment becomes `promoted`, a new one is created, and the new class (e.g. Grade 7 - A) is made when it does not exist.
+  `POST /school/transfers/{id}/undo` puts the student back. A student's class is the enrollment of the **current** academic year,
+  so a promotion shows when the new year is made current.
+- The screens' current academic year follows the year marked current (no longer fixed to 2026/27). Classes belong to one year.
+- **Exam Schedules → Generate Schedule** (`POST /school/exams/{id}/generate-schedule`): every class gets each of its subjects once
+  on the chosen week days and sessions, a grade sits the same paper together, no class has two papers at once, and every paper
+  gets a free invigilator who does not teach that subject to the class.
+- **Exam Seating** (new table `exam_seating`, `POST /school/exams/{id}/seating`): every student gets a room and seat (classes mixed
+  or class by class, up to the room capacity). Prints: one sheet per class (part 1 papers, part 2 each student's room and seat),
+  room door lists and student exam cards.
+- **Exam Results → Marks Sheets**: one Excel sheet per class and subject with the students listed; the teacher fills the Marks
+  column and the sheet is uploaded back (checked: right exam/subject/class, marks between 0 and the maximum).

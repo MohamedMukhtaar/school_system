@@ -17,9 +17,10 @@ export const authService = {
      * @returns Promise with user data
      */
     login: async (credentials: LoginCredentials): Promise<LoginResponse> => {
+        const { accountType, ...payload } = credentials;
         return await fetcherPost<LoginResponse>(
-            "/auth/admin/login",
-            credentials
+            accountType === "admin" ? "/auth/admin/login" : "/auth/login",
+            payload
         );
     },
 

@@ -34,11 +34,10 @@ return [
         'students' => ['model' => Models\Student::class, 'permission' => 'students', 'search' => ['admission_no', 'first_name', 'last_name', 'phone'], 'with' => ['currentEnrollment'], 'reference' => ['admission_no', 'Student']],
         'student-enrollments' => ['model' => Models\StudentEnrollment::class, 'permission' => 'students', 'upsert_by' => ['student_id', 'academic_year_id']],
         'class-leaders' => ['model' => Models\ClassLeader::class, 'permission' => 'students', 'with' => ['student:id,first_name,last_name', 'schoolClass:id,name']],
-        'transfers' => ['model' => Models\StudentTransfer::class, 'permission' => 'students', 'with' => ['student:id,first_name,last_name,admission_no']],
+        'transfers' => ['model' => Models\StudentTransfer::class, 'permission' => 'students', 'with' => ['student:id,first_name,last_name,admission_no', 'approvedByUser:id,name']],
         'certificates' => ['model' => Models\Certificate::class, 'permission' => 'students', 'search' => ['certificate_no', 'title'], 'with' => ['student:id,first_name,last_name'], 'reference' => ['certificate_no', 'Certificate']],
 
         // staff / HR
-        'departments' => ['model' => Models\Department::class, 'permission' => 'staff', 'search' => ['name']],
         'job-titles' => ['model' => Models\JobTitle::class, 'permission' => 'staff', 'search' => ['title', 'department']],
         'staff' => ['model' => Models\Staff::class, 'permission' => 'staff', 'search' => ['staff_no', 'first_name', 'last_name', 'phone'], 'reference' => ['staff_no', 'Employee']],
         'staff-schedules' => ['model' => Models\StaffSchedule::class, 'permission' => 'staff', 'with' => ['staff:id,first_name,last_name']],
@@ -57,6 +56,7 @@ return [
         'subjects' => ['model' => Models\Subject::class, 'permission' => 'academics', 'search' => ['code', 'name'], 'reference' => ['code', 'Subject']],
         'class-subjects' => ['model' => Models\ClassSubject::class, 'permission' => 'academics', 'with' => ['schoolClass:id,name', 'subject:id,name']],
         'shifts' => ['model' => Models\Shift::class, 'permission' => 'academics', 'search' => ['name']],
+        'periods' => ['model' => Models\Period::class, 'permission' => 'academics', 'search' => ['name']],
         'rooms' => ['model' => Models\Room::class, 'permission' => 'academics', 'search' => ['name']],
         'syllabus' => ['model' => Models\Syllabus::class, 'permission' => 'academics', 'search' => ['title'], 'with' => ['subject:id,name', 'schoolClass:id,name']],
         'staff-syllabus' => ['model' => Models\StaffSyllabus::class, 'permission' => 'academics'],
@@ -68,11 +68,11 @@ return [
         'grading-scales' => ['model' => Models\GradingScale::class, 'permission' => 'exams', 'search' => ['name', 'grade']],
         'exams' => ['model' => Models\Exam::class, 'permission' => 'exams', 'search' => ['name'], 'with' => ['examSettings:id,exam_id,max_mark,pass_mark,weight_percent,grading_scale_id', 'term:id,name']],
         'exam-settings' => ['model' => Models\ExamSetting::class, 'permission' => 'exams'],
-        'exam-schedules' => ['model' => Models\ExamSchedule::class, 'permission' => 'exams', 'with' => ['examInvigilators:id,exam_schedule_id,staff_id,role']],
-        'exam-invigilators' => ['model' => Models\ExamInvigilator::class, 'permission' => 'exams'],
+        'exam-schedules' => ['model' => Models\ExamSchedule::class, 'permission' => 'exams'],
+        'exam-seating' => ['model' => Models\ExamSeat::class, 'permission' => 'exams', 'upsert_by' => ['exam_id', 'student_id']],
         'exam-attendance' => ['model' => Models\ExamAttendance::class, 'permission' => 'exams', 'upsert_by' => ['exam_schedule_id', 'student_id']],
         'results' => ['model' => Models\Result::class, 'permission' => 'exams', 'upsert_by' => ['exam_id', 'student_id', 'subject_id']],
-        'report-cards' => ['model' => Models\ReportCard::class, 'permission' => 'exams', 'with' => ['student:id,first_name,last_name,admission_no']],
+        'report-cards' => ['model' => Models\ReportCard::class, 'permission' => 'exams', 'upsert_by' => ['student_id', 'academic_year_id', 'term_id']],
 
         // attendance
         'student-attendance' => ['model' => Models\StudentAttendance::class, 'permission' => 'attendance', 'upsert_by' => ['student_id', 'attendance_date', 'period_no']],
@@ -103,6 +103,7 @@ return [
         // system
         'branch-settings' => ['model' => Models\BranchSetting::class, 'permission' => $settings, 'search' => ['key']],
         'message-logs' => ['model' => Models\MessageLog::class, 'permission' => ['view' => 'view logs', 'create' => 'view logs', 'edit' => 'view logs', 'delete' => 'view logs'], 'search' => ['recipient', 'subject']],
+        'notices' => ['model' => Models\Notice::class, 'permission' => 'notices', 'search' => ['title', 'audience', 'body']],
     ],
 
     /* Default Naming & References rules (same as the Settings screen). {Y} year, {M} month, digits = sequence length. */

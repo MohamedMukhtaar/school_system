@@ -8,7 +8,6 @@ use App\Models\Address;
 use App\Models\Branch;
 use App\Models\Charge;
 use App\Models\ClassFormMaster;
-use App\Models\Department;
 use App\Models\Exam;
 use App\Models\ExamSetting;
 use App\Models\Expense;
@@ -74,18 +73,15 @@ class DemoSeeder extends Seeder
         $year = AcademicYear::where('is_current', true)->firstOrFail();
         $today = Carbon::today();
 
-        // subjects, shifts, rooms, departments
+        // subjects, shifts and rooms
         $subjectNames = ['Mathematics', 'English', 'Somali', 'Arabic', 'Islamic Studies', 'Science', 'Social Studies', 'ICT'];
         $subjects = collect($subjectNames)->mapWithKeys(fn ($name, $i) => [$name => Subject::firstOrCreate(['branch_id' => $branch->id, 'code' => strtoupper(substr($name, 0, 3)) . (101 + $i)], [
             'name' => $name, 'category' => in_array($name, ['ICT', 'Social Studies']) ? 'elective' : 'core', 'weekly_periods' => [5, 5, 3, 3, 4, 4, 3, 3][$i],
         ])]);
         $morning = Shift::firstOrCreate(['branch_id' => $branch->id, 'name' => 'Morning'], ['start_time' => '07:30', 'end_time' => '12:20']);
         Shift::firstOrCreate(['branch_id' => $branch->id, 'name' => 'Afternoon'], ['start_time' => '13:00', 'end_time' => '17:30']);
-        foreach ([['Sciences', 'academic'], ['Languages', 'academic'], ['Humanities', 'academic'], ['Technology', 'academic'], ['Administration', 'administrative'], ['Support Services', 'administrative']] as [$name, $type]) {
-            Department::firstOrCreate(['branch_id' => $branch->id, 'name' => $name], ['type' => $type]);
-        }
         foreach ([['Science Lab', 'lab'], ['ICT Lab', 'lab'], ['Library', 'library'], ['Main Hall', 'hall']] as [$name, $type]) {
-            Room::firstOrCreate(['branch_id' => $branch->id, 'name' => $name], ['type' => $type, 'capacity' => 40, 'building' => 'Block B']);
+            Room::firstOrCreate(['branch_id' => $branch->id, 'name' => $name], ['type' => $type, 'capacity' => 40]);
         }
 
         // teachers and staff
@@ -97,14 +93,14 @@ class DemoSeeder extends Seeder
         ];
         $teachers = collect($teacherRows)->map(fn ($t, $i) => Staff::create([
             'branch_id' => $branch->id, 'staff_no' => ReferenceNumber::next(Staff::class, 'staff_no', 'Employee'), 'staff_type' => 'teacher',
-            'first_name' => $t[0], 'last_name' => $t[1], 'gender' => $t[2], 'main_subject' => $t[3], 'department' => $t[4], 'designation' => 'Teacher',
+            'first_name' => $t[0], 'last_name' => $t[1], 'gender' => $t[2], 'main_subject' => $t[3], 'designation' => 'Teacher',
             'qualification' => 'B.Ed ' . $t[3], 'phone' => '61' . (2000000 + $i * 7919), 'joining_date' => $today->copy()->subYears(1 + $i % 6)->toDateString(), 'salary' => 600, 'max_periods' => 28,
         ]));
         $staffRows = [['Abdiqani', 'Warsame', 'male', 'Principal', 'admin', 1400], ['Nasra', 'Ali', 'female', 'Accountant', 'accountant', 750], ['Mahad', 'Yusuf', 'male', 'Registrar', 'admin', 650],
             ['Abdi', 'Gure', 'male', 'Security Guard', 'guard', 350], ['Faisa', 'Nur', 'female', 'Cleaner', 'cleaner', 300], ['Omar', 'Dahir', 'male', 'Driver', 'driver', 400]];
         $staff = collect($staffRows)->map(fn ($s, $i) => Staff::create([
             'branch_id' => $branch->id, 'staff_no' => ReferenceNumber::next(Staff::class, 'staff_no', 'Employee'), 'staff_type' => $s[4], 'first_name' => $s[0], 'last_name' => $s[1], 'gender' => $s[2],
-            'designation' => $s[3], 'department' => $i < 3 ? 'Administration' : 'Support Services', 'phone' => '61' . (3000000 + $i * 6007), 'joining_date' => $today->copy()->subYears(2)->toDateString(), 'salary' => $s[5],
+            'designation' => $s[3], 'phone' => '61' . (3000000 + $i * 6007), 'joining_date' => $today->copy()->subYears(2)->toDateString(), 'salary' => $s[5],
         ]));
 
         // classes (one or two sections per level), with a room and a class teacher
@@ -112,7 +108,7 @@ class DemoSeeder extends Seeder
         foreach ([6 => ['A', 'B'], 7 => ['A', 'B'], 8 => ['A'], 9 => ['A'], 10 => ['A'], 11 => ['A'], 12 => ['A']] as $grade => $sections) {
             $level = Level::where('name', "Grade {$grade}")->firstOrFail();
             foreach ($sections as $section) {
-                $room = Room::firstOrCreate(['branch_id' => $branch->id, 'name' => "Room {$grade}{$section}"], ['type' => 'classroom', 'capacity' => 35, 'building' => 'Block A']);
+                $room = Room::firstOrCreate(['branch_id' => $branch->id, 'name' => "Room {$grade}{$section}"], ['type' => 'classroom', 'capacity' => 35]);
                 $class = SchoolClass::create(['branch_id' => $branch->id, 'level_id' => $level->id, 'academic_year_id' => $year->id, 'name' => "Grade {$grade} - {$section}", 'code' => "G{$grade}{$section}",
                     'section' => $section, 'room_id' => $room->id, 'shift_id' => $morning->id, 'capacity' => 35, 'order_no' => $grade]);
                 ClassFormMaster::create(['class_id' => $class->id, 'staff_id' => $teachers[$classes->count() % $teachers->count()]->id, 'academic_year_id' => $year->id, 'role' => 'form_master', 'assigned_date' => $year->start_date]);

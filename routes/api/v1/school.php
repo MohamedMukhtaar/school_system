@@ -2,8 +2,11 @@
 
 use App\Http\Controllers\Api\ActivityController;
 use App\Http\Controllers\Api\BranchSettingController;
+use App\Http\Controllers\Api\ExamPlanController;
 use App\Http\Controllers\Api\GraduationController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\PromotionController;
+use App\Http\Controllers\Api\ReportCardController;
 use App\Http\Controllers\Api\SchoolResourceController;
 use App\Http\Controllers\Api\StudentAccountController;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +36,18 @@ Route::middleware(['auth:sanctum', 'branch'])->group(function () {
     Route::get('/graduations', [GraduationController::class, 'list']);
     Route::post('/graduations', [GraduationController::class, 'store']);
     Route::delete('/graduations/{id}', [GraduationController::class, 'destroy']);
+
+    // Exam planning: timetable of papers and seating
+    Route::post('/exams/{id}/generate-schedule', [ExamPlanController::class, 'generateSchedule']);
+    Route::post('/exams/{id}/seating', [ExamPlanController::class, 'seating']);
+
+    // Report cards (built from the term's exam marks)
+    Route::post('/report-cards/generate', [ReportCardController::class, 'generate']);
+
+    // Class changes and promotions (table transfers)
+    Route::post('/students/{id}/change-class', [PromotionController::class, 'changeClass']);
+    Route::post('/promotions', [PromotionController::class, 'promote']);
+    Route::post('/transfers/{id}/undo', [PromotionController::class, 'undo']);
 
     // Student fees
     Route::get('/students/{id}/statement', [StudentAccountController::class, 'statement']);

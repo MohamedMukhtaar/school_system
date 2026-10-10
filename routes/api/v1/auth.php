@@ -1,6 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\LockScreenController;
+use App\Http\Controllers\Api\PasswordController;
+use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\RegistrationController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -15,14 +19,14 @@ use Illuminate\Support\Facades\Route;
 */
 
 // Public routes (no authentication required)
-Route::post('/register', [AuthController::class, 'register']);
+Route::post('/register', [RegistrationController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/admin/login', [AuthController::class, 'adminLogin']);
 Route::post('/google/login', [AuthController::class, 'googleLogin']);
-Route::post('/verify', [AuthController::class, 'verify']);
-Route::post('/resend-verification', [AuthController::class, 'resendVerification']);
-Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
-Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+Route::post('/verify', [RegistrationController::class, 'verify']);
+Route::post('/resend-verification', [RegistrationController::class, 'resendVerification']);
+Route::post('/forgot-password', [PasswordController::class, 'forgotPassword']);
+Route::post('/reset-password', [PasswordController::class, 'resetPassword']);
 Route::post('/check-token', [AuthController::class, 'checkToken']);
 
 // Protected routes (authentication required)
@@ -36,13 +40,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
     // Lock/Unlock routes
-    Route::post('/lock', [AuthController::class, 'lock']);
-    Route::post('/unlock', [AuthController::class, 'unlock']);
-    Route::get('/check-lock', [AuthController::class, 'checkLock']);
+    Route::post('/lock', [LockScreenController::class, 'lock']);
+    Route::post('/unlock', [LockScreenController::class, 'unlock']);
+    Route::get('/check-lock', [LockScreenController::class, 'checkLock']);
 
     // Profile routes
-    Route::put('/profile', [AuthController::class, 'updateProfile']);
-    Route::put('/preferences', [AuthController::class, 'updatePreferences']);
-    Route::post('/profile-picture', [AuthController::class, 'updateProfilePicture']);
-    Route::post('/change-password', [AuthController::class, 'changePassword']);
+    Route::put('/profile', [ProfileController::class, 'updateProfile']);
+    Route::put('/preferences', [ProfileController::class, 'updatePreferences']);
+    Route::post('/profile-picture', [ProfileController::class, 'updateProfilePicture']);
+    Route::post('/change-password', [PasswordController::class, 'changePassword']);
 });

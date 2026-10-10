@@ -305,7 +305,7 @@ CREATE TABLE classes (
   name              VARCHAR(100) NOT NULL,
   code              VARCHAR(50),
   section           VARCHAR(20),
-  room_id           INT,
+  room_id           INT NOT NULL,
   shift_id          INT,
   order_no          INT DEFAULT 0,
   capacity          INT DEFAULT 0,                -- 0 = xad la'aan
@@ -322,7 +322,7 @@ CREATE TABLE classes (
   -- level-ka iyo sannadku waa inay isku branch yihiin class-ka
   FOREIGN KEY (level_id, branch_id)         REFERENCES levels(id, branch_id)         ON DELETE RESTRICT,
   FOREIGN KEY (academic_year_id, branch_id) REFERENCES academic_years(id, branch_id) ON DELETE RESTRICT,
-  FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE SET NULL,
+  FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE RESTRICT,
   FOREIGN KEY (shift_id) REFERENCES shifts(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -557,7 +557,6 @@ CREATE TABLE exam_schedules (
   exam_id           INT NOT NULL,
   class_id          INT NOT NULL,
   subject_id        INT NOT NULL,
-  room_id           INT,
   exam_date         DATE NOT NULL,
   start_time        TIME NOT NULL,
   end_time          TIME NOT NULL,
@@ -569,19 +568,24 @@ CREATE TABLE exam_schedules (
   CHECK (end_time > start_time),
   FOREIGN KEY (exam_id)    REFERENCES exams(id)    ON DELETE CASCADE,
   FOREIGN KEY (class_id)   REFERENCES classes(id)  ON DELETE RESTRICT,
-  FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE RESTRICT,
-  FOREIGN KEY (room_id)    REFERENCES rooms(id)    ON DELETE SET NULL
+  FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE exam_invigilators (
+CREATE TABLE exam_seating (
   id                INT AUTO_INCREMENT PRIMARY KEY,
-  exam_schedule_id  INT NOT NULL,
-  staff_id          INT NOT NULL,
-  role              ENUM('main','assistant') DEFAULT 'main',
+  exam_id           INT NOT NULL,
+  student_id        INT NOT NULL,
+  class_id          INT,
+  room_id           INT NOT NULL,
+  seat_no           SMALLINT NOT NULL,
   created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE (exam_schedule_id, staff_id),
-  FOREIGN KEY (exam_schedule_id) REFERENCES exam_schedules(id) ON DELETE CASCADE,
-  FOREIGN KEY (staff_id)         REFERENCES staff(id)          ON DELETE CASCADE
+  updated_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE (exam_id, student_id),
+  UNIQUE (exam_id, room_id, seat_no),
+  FOREIGN KEY (exam_id)    REFERENCES exams(id)    ON DELETE CASCADE,
+  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+  FOREIGN KEY (class_id)   REFERENCES classes(id)  ON DELETE SET NULL,
+  FOREIGN KEY (room_id)    REFERENCES rooms(id)    ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE exam_attendance (
@@ -600,6 +604,21 @@ CREATE TABLE exam_attendance (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------- 12. TIMETABLE ----------
+
+CREATE TABLE periods (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  branch_id INT NOT NULL,
+  name VARCHAR(50) NOT NULL,
+  period_no INT NOT NULL,
+  start_time TIME NOT NULL,
+  end_time TIME NOT NULL,
+  type ENUM('lesson','break') DEFAULT 'lesson',
+  status ENUM('active','inactive') DEFAULT 'active',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE (branch_id, period_no), UNIQUE (branch_id, name), CHECK (end_time > start_time),
+  FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE timetable (
   id                INT AUTO_INCREMENT PRIMARY KEY,
@@ -635,6 +654,7 @@ CREATE TABLE timetable (
   FOREIGN KEY (subject_id)                 REFERENCES subjects(id)                    ON DELETE RESTRICT,
   FOREIGN KEY (staff_id)                   REFERENCES staff(id)                       ON DELETE RESTRICT,
   FOREIGN KEY (room_id)                    REFERENCES rooms(id)                       ON DELETE SET NULL,
+  FOREIGN KEY (branch_id, period_no)       REFERENCES periods(branch_id, period_no)   ON DELETE RESTRICT,
   FOREIGN KEY (class_id, academic_year_id) REFERENCES classes(id, academic_year_id)   ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1145,7 +1165,6 @@ CREATE INDEX idx_gs_branch_name            ON grading_scales(branch_id, name, mi
 -- Exams
 CREATE INDEX idx_exams_status              ON exams(status);
 CREATE INDEX idx_esch_date                 ON exam_schedules(exam_date);
-CREATE INDEX idx_esch_room_date            ON exam_schedules(room_id, exam_date);
 CREATE INDEX idx_esch_class_date           ON exam_schedules(class_id, exam_date);
 
 -- Attendance
@@ -1223,6 +1242,25 @@ CREATE TABLE tax_rules (
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE (branch_id, name), CHECK (rate BETWEEN 0 AND 100),
   FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE notices (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  branch_id   INT NOT NULL,
+  title       VARCHAR(255) NOT NULL,
+  audience    VARCHAR(100),
+  notice_date DATE NOT NULL,
+  body        LONGTEXT NOT NULL,
+  conclusion  TEXT,
+  signatory   VARCHAR(150),
+  status      ENUM('draft','published','archived') DEFAULT 'draft',
+  created_by  INT,
+  updated_by  INT,
+  created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (branch_id)  REFERENCES branches(id) ON DELETE RESTRICT,
+  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- PART 4: BUSINESS LOGIC (procedures + triggers)
@@ -1498,17 +1536,10 @@ END$$
 -- ---------- 4.10 exam_schedules: room / class clash ----------
 -- (PostgreSQL EXCLUDE USING gist -> halkan trigger)
 CREATE PROCEDURE check_exam_clash(
-  IN p_id INT, IN p_class_id INT, IN p_room_id INT, IN p_date DATE,
+  IN p_id INT, IN p_class_id INT, IN p_date DATE,
   IN p_start TIME, IN p_end TIME, IN p_status VARCHAR(20))
 BEGIN
   IF p_status <> 'cancelled' THEN
-    IF p_room_id IS NOT NULL AND EXISTS (
-      SELECT 1 FROM exam_schedules
-      WHERE room_id = p_room_id AND exam_date = p_date AND status <> 'cancelled'
-        AND id <> IFNULL(p_id, 0) AND start_time < p_end AND end_time > p_start
-    ) THEN
-      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Qolkan imtixaan kale ayaa waqtigan ku jira (room clash)';
-    END IF;
     IF EXISTS (
       SELECT 1 FROM exam_schedules
       WHERE class_id = p_class_id AND exam_date = p_date AND status <> 'cancelled'
@@ -1521,11 +1552,11 @@ END$$
 
 CREATE TRIGGER trg_exam_schedules_bi BEFORE INSERT ON exam_schedules FOR EACH ROW
 BEGIN
-  CALL check_exam_clash(NULL, NEW.class_id, NEW.room_id, NEW.exam_date, NEW.start_time, NEW.end_time, NEW.status);
+  CALL check_exam_clash(NULL, NEW.class_id, NEW.exam_date, NEW.start_time, NEW.end_time, NEW.status);
 END$$
 CREATE TRIGGER trg_exam_schedules_bu BEFORE UPDATE ON exam_schedules FOR EACH ROW
 BEGIN
-  CALL check_exam_clash(NEW.id, NEW.class_id, NEW.room_id, NEW.exam_date, NEW.start_time, NEW.end_time, NEW.status);
+  CALL check_exam_clash(NEW.id, NEW.class_id, NEW.exam_date, NEW.start_time, NEW.end_time, NEW.status);
 END$$
 
 -- ---------- 4.11 helper columns (MariaDB) ----------

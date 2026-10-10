@@ -1,39 +1,55 @@
 import { MenuItem } from "../types/sidebar";
+import { GROUPS } from "./entityConfigs/groups";
 
+/** One sidebar link per module: it opens the module's first page; the other pages are tabs on the page
+    (lib/entityConfigs/groups.ts). The link stays highlighted on every page of the module. */
+const module = (title: string, icon: string, group: string): MenuItem => ({
+    title, icon, path: GROUPS[group][0].path, paths: GROUPS[group].map(tab => tab.path),
+});
+
+/*
+ * Sidebar, in the order the school is set up and used:
+ * classes and people first, then daily teaching work, then money, reports and system tools.
+ * Each module is one link; its pages (one per table) are the tabs at the top of the page.
+ */
 export const sidebarMenu: MenuItem[] = [
-    /* ------------------------------------------------------------ Main */
     { title: "main", isSection: true },
     { title: "dashboard", icon: "dashboard", path: "/dashboard", permissions: ["view dashboard"] },
-    { title: "academics", icon: "school", path: "/academics" },
-    { title: "class_bases", icon: "book", path: "/class-bases" },
-    { title: "timetable", icon: "clock", path: "/academics/class-timetable" },
-    { title: "students", icon: "users", path: "/students" },
-    { title: "teachers_staff", icon: "roles", path: "/teachers" },
-    { title: "examinations", icon: "award", path: "/exams" },
 
-    /* ------------------------------------------------------------ Attendance */
-    { title: "attendance", isSection: true },
-    { title: "attendance_records", icon: "check", path: "/attendance/students" },
+    /* ------------------------------------------------------------ School */
+    { title: "school", isSection: true },
+    module("Academics", "school", "academics"),
+    module("Students", "users", "students"),
+    module("Teachers & Staff", "roles", "staff"),
+    module("Enrollments", "book", "enrollments"),
+
+    /* ------------------------------------------------------------ Teaching */
+    { title: "teaching", isSection: true },
+    module("Timetable", "clock", "timetable"),
+    module("Attendance", "check", "attendance"),
+    module("Examinations", "award", "exams"),
+    module("Notices", "logs", "notices"),
 
     /* ------------------------------------------------------------ Finance */
     { title: "finance", isSection: true },
-    { title: "student_finance", icon: "money", path: "/finance/charges" },
-    { title: "pricing_engine", icon: "money", path: "/pricing-engine", permissions: ["view pricing"] },
-    { title: "expenses", icon: "wallet", path: "/expenses" },
+    module("Student Fees", "money", "finance"),
+    module("Expenses", "wallet", "expenses"),
+    { title: "Payroll", icon: "money", path: "/payroll" },
 
     /* ------------------------------------------------------------ Reports */
     { title: "reports", isSection: true },
-    { title: "reports_page", icon: "chart", path: "/reports" },
+    { title: "Reports", icon: "chart", path: "/reports" },
 
     /* ------------------------------------------------------------ System Configuration */
     { title: "system_configuration", isSection: true, permissions: ["view users", "manage settings", "view organizations", "view pricing"] },
-    { title: "users", icon: "users", path: "/users", permissions: ["view users"] },
-    { title: "settings", icon: "settings", path: "/settings", permissions: ["manage settings"] },
+    { title: "Users", icon: "users", path: "/users", permissions: ["view users"] },
+    { title: "Settings", icon: "settings", path: "/settings", permissions: ["manage settings"] },
+    { title: "Pricing Engine", icon: "money", path: "/pricing-engine", permissions: ["view pricing"] },
 
     /* ------------------------------------------------------------ System Monitoring */
     { title: "system_monitoring", isSection: true, permissions: ["view logs", "view trash items"] },
-    { title: "logs", icon: "logs", path: "/logs", permissions: ["view logs"] },
-    { title: "trash_items", icon: "trash", path: "/trash", permissions: ["view trash items"] },
+    { title: "Activity Logs", icon: "logs", path: "/logs", permissions: ["view logs"] },
+    { title: "Trash", icon: "trash", path: "/trash", permissions: ["view trash items"] },
 ];
 
 /** Every path reachable from the sidebar (links and submenu entries). */

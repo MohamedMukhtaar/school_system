@@ -25,6 +25,7 @@ import "./styles/dark-fixes.css";
 import "./styles/password-modal.css";
 import "./styles/settings-reference.css";
 import "./styles/clean-readable.css";
+import "./styles/school-workflows.css";
 
 import { RouterProvider } from "react-router-dom";
 import router from "./router/index";

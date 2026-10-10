@@ -136,8 +136,17 @@ class Student extends Model
     }
 
     /** Enrollment for the current academic year of the student's branch. */
+    /**
+     * The student's class now: the enrollment of the current academic year (or the latest one before it).
+     * A promotion into next year does not move the student until that year is made current.
+     */
     public function currentEnrollment(): HasOne
     {
-        return $this->hasOne(StudentEnrollment::class)->ofMany(['academic_year_id' => 'max']);
+        return $this->hasOne(StudentEnrollment::class)->ofMany(['academic_year_id' => 'max'], function ($query) {
+            $start = AcademicYear::query()->where('is_current', true)->value('start_date');
+            if ($start) {
+                $query->whereIn('student_enrollments.academic_year_id', AcademicYear::query()->where('start_date', '<=', $start)->select('id'));
+            }
+        });
     }
 }

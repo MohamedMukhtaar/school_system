@@ -13,6 +13,7 @@ export interface LoginCredentials {
     email: string;
     password: string;
     rememberMe?: boolean;
+    accountType: "admin" | "employee";
 }
 
 export interface LoginResponse {

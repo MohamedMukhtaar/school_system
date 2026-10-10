@@ -3,9 +3,7 @@
 namespace App\Services;
 
 use App\Models\AcademicYear;
-use App\Models\ClassFormMaster;
 use App\Models\Exam;
-use App\Models\ExamInvigilator;
 use App\Models\ExamSetting;
 use App\Models\FeeType;
 use App\Models\JobTitle;
@@ -13,6 +11,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\Term;
+use App\Models\User;
 use App\Support\CurrentBranch;
 use Illuminate\Database\Eloquent\Model;
 
@@ -20,8 +19,8 @@ use Illuminate\Database\Eloquent\Model;
  * Extra work around saving a record so the screens can send simple values:
  *  - names instead of ids (fee_name → fee type, term_name → term, designation → job title)
  *  - the academic year taken from the class / exam / current year
- *  - related rows kept in step (student's class → enrollment, class teacher → form master,
- *    exam marks → exam settings, invigilator → exam_invigilators)
+ *  - related rows kept in step (student's class → enrollment,
+ *    exam marks → exam settings)
  */
 class SchoolRecordHooks
 {
@@ -29,6 +28,10 @@ class SchoolRecordHooks
     public static function before(string $resource, Model $row, array $data, array $input): array
     {
         $fillable = $row->getFillable();
+
+        if ($resource === 'staff' && empty($data['user_id']) && ! empty($data['email'])) {
+            $data['user_id'] = User::where('email', $data['email'])->value('id');
+        }
 
         if (! empty($input['fee_name']) && in_array('fee_type_id', $fillable, true)) {
             $data['fee_type_id'] = FeeType::firstOrCreate(
@@ -54,6 +57,10 @@ class SchoolRecordHooks
             )->id;
         }
 
+        // results: the term comes from the exam (report cards are built per term)
+        if ($resource === 'results' && ! empty($data['exam_id']) && empty($data['term_id'])) {
+            $data['term_id'] = Exam::withoutBranchScope()->whereKey($data['exam_id'])->value('term_id');
+        }
         // results: the class is the student's class in the exam's year
         if ($resource === 'results' && empty($data['class_id']) && empty($row->class_id) && ! empty($data['student_id'])) {
             $data['class_id'] = StudentEnrollment::where('student_id', $data['student_id'])->where('academic_year_id', $data['academic_year_id'])->value('class_id');
@@ -92,15 +99,6 @@ class SchoolRecordHooks
                 }
                 break;
 
-            case 'classes':
-                if (array_key_exists('class_teacher_id', $input)) {
-                    ClassFormMaster::where('class_id', $row->id)->where('role', 'form_master')->delete();
-                    if ($input['class_teacher_id']) {
-                        ClassFormMaster::create(['class_id' => $row->id, 'staff_id' => $input['class_teacher_id'], 'academic_year_id' => $row->academic_year_id, 'role' => 'form_master', 'assigned_date' => now()->toDateString()]);
-                    }
-                }
-                break;
-
             case 'exams':
                 if (array_key_exists('max_marks', $input) || array_key_exists('pass_marks', $input) || array_key_exists('weight_percent', $input)) {
                     $setting = ExamSetting::firstOrNew(['exam_id' => $row->id]);
@@ -109,18 +107,12 @@ class SchoolRecordHooks
                     $setting->weight_percent = $input['weight_percent'] ?? $setting->weight_percent ?? 100;
                     $setting->save();
                 }
-                break;
-
-            case 'exam-schedules':
-                foreach (['invigilator_id' => 'main', 'assistant_invigilator_id' => 'assistant'] as $field => $role) {
-                    if (array_key_exists($field, $input)) {
-                        ExamInvigilator::where('exam_schedule_id', $row->id)->where('role', $role)->delete();
-                        if ($input[$field]) {
-                            ExamInvigilator::create(['exam_schedule_id' => $row->id, 'staff_id' => $input[$field], 'role' => $role]);
-                        }
-                    }
+                // a new term on the exam moves its marks to that term
+                if ($row->wasChanged('term_id')) {
+                    \App\Models\Result::where('exam_id', $row->id)->update(['term_id' => $row->term_id]);
                 }
                 break;
+
         }
     }
 

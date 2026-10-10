@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToBranch;
+use App\Models\Concerns\TracksEditor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** Table `report_cards` (database/schema.sql). Generated with the schema; add business methods below. */
 class ReportCard extends Model
 {
-    use BelongsToBranch;
+    use BelongsToBranch, TracksEditor;
 
     protected $table = 'report_cards';
 
@@ -66,5 +67,17 @@ class ReportCard extends Model
     public function term(): BelongsTo
     {
         return $this->belongsTo(Term::class, 'term_id');
+    }
+
+    protected static function booted(): void
+    {
+        // the date a card is published is kept; back to draft clears it
+        static::saving(function (ReportCard $card) {
+            if ($card->status === 'published' && ! $card->published_at) {
+                $card->published_at = now();
+            } elseif ($card->status !== 'published') {
+                $card->published_at = null;
+            }
+        });
     }
 }

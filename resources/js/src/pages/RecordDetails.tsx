@@ -13,17 +13,28 @@ export default function RecordDetails({ entity, row, onBack, onEdit }: { entity:
     const { db } = useDb();
     const { classes, students, results, exams, grades, timetable, parents, enrollments, feePayments } = db;
 
+    if (entity === "notices") {
+        return <div className="record-details">
+            <div className="details-heading page-header"><div className="page-title"><h4>Notice Details</h4><h6>Official school communication</h6></div><div className="details-actions"><button className="btn btn-light" onClick={onBack}><Icon name="arrowLeft" size={15}/> Back to Notices</button><button className="btn btn-primary" onClick={onEdit}><Icon name="edit" size={15}/> Edit</button></div></div>
+            <section className="panel detail-card">
+                <h3><Icon name="logs" size={18}/> {String(row.title || "Notice")}</h3>
+                <div>{dl([["Notice ID", row.id], ["Date", formatDate(String(row.date || ""))], ["Ku / Audience", row.audience], ["Office / Signatory", row.signatory], ["Status", <StatusBadge value={String(row.status || "Draft")}/>]])}</div>
+            </section>
+            <section className="panel detail-card"><h3>Message</h3><p style={{ whiteSpace: "pre-wrap", lineHeight: 1.8 }}>{String(row.body || "")}</p>{row.conclusion && <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.8, marginTop: 20 }}>{String(row.conclusion)}</p>}</section>
+        </div>;
+    }
+
     if (entity === "teachers") {
         const t = row as unknown as Teacher;
         const slots = timetable.filter(s => s.teacherId === t.id);
         const classIds = [...new Set(slots.map(s => s.classId))];
         return <div className="record-details">
             <div className="details-heading page-header"><div className="page-title"><h4>Teacher Details</h4><h6>Profile, workload and teaching schedule</h6></div><div className="details-actions"><button className="btn btn-light" onClick={onBack}><Icon name="arrowLeft" size={15}/> Back to Teachers</button><button className="btn btn-primary" onClick={onEdit}><Icon name="edit" size={15}/> Edit</button></div></div>
-            <section className="details-profile panel"><div className="userimgname"><Avatar name={t.name} photo={t.photo} size="xl"/><div><h2>{t.name}</h2><p>{t.id} · {t.subject} · {t.department}</p></div></div><div><StatusBadge value={t.status}/><small>Weekly load</small><b>{slots.length} / {t.maxPeriods} periods</b></div></section>
+            <section className="details-profile panel"><div className="userimgname"><Avatar name={t.name} photo={t.photo} size="xl"/><div><h2>{t.name}</h2><p>{t.id} · {t.subject}</p></div></div><div><StatusBadge value={t.status}/><small>Weekly load</small><b>{slots.length} / {t.maxPeriods} periods</b></div></section>
             <div className="details-tabs">{["Overview", "Timetable", "Classes"].map(item => <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>{item}</button>)}</div>
             {tab === "Overview" && <div className="details-grid">
                 <section className="panel detail-card"><h3><Icon name="users" size={18}/> Personal Information</h3><div>{dl([["Employee ID", t.id], ["Full name", t.name], ["Gender", t.gender]])}{dl([["Qualification", t.qualification], ["Joining date", formatDate(t.joinDate)], ["Status", t.status]])}</div></section>
-                <section className="panel detail-card"><h3><Icon name="book" size={18}/> Contact & Teaching</h3><div>{dl([["Phone", t.phone], ["Email", t.email]])}{dl([["Primary subject", t.subject], ["Department", t.department], ["Class teacher of", classes.filter(c => c.classTeacher === t.id).map(c => c.name).join(", ")]])}</div></section>
+                <section className="panel detail-card"><h3><Icon name="book" size={18}/> Contact & Teaching</h3><div>{dl([["Phone", t.phone], ["Email", t.email]])}{dl([["Primary subject", t.subject], ["Assigned classes", classIds.map(id => classes.find(c => c.id === id)?.name || id).join(", ")]])}</div></section>
             </div>}
             {tab === "Timetable" && <section className="panel mini-timetable table-wrap"><table><thead><tr><th>Period</th>{DAYS.map(d => <th key={d}>{d}</th>)}</tr></thead><tbody>{PERIODS.map((p, i) => <tr key={p.label}><th>{p.label}<small>{p.time}</small></th>{DAYS.map(d => { const s = slots.find(x => x.day === d && x.period === i); return <td key={d}>{p.isBreak ? <em>Break</em> : s ? <><b>{classes.find(c => c.id === s.classId)?.name}</b><small>{s.subject} · {s.room}</small></> : <span className="free">Free</span>}</td>; })}</tr>)}</tbody></table></section>}
             {tab === "Classes" && <section className="panel detail-card"><h3>Classes Taught</h3><div className="chip-list">{classIds.length ? classIds.map(id => <span key={id} className="chip">{classes.find(c => c.id === id)?.name} · {slots.filter(s => s.classId === id).length} periods</span>) : <p>No periods scheduled yet.</p>}</div></section>}

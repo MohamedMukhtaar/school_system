@@ -1,0 +1,82 @@
+import { useEffect, useMemo, useState } from "react";
+import Icon from "../../components/Icon";
+import PageHead from "../../components/PageHead";
+import ModuleTabs from "../../components/ModuleTabs";
+import { settle } from "../../lib/remote";
+import { collectionApi, formatDate, useDb } from "../../lib/schoolData";
+import { StudentMarks } from "./helpers";
+import ExamAttendanceSheet from "./ExamAttendanceSheet";
+
+/** Exam Attendance (table exam_attendance): who sat each scheduled exam paper. Separate from the daily attendance. */
+export default function ExamAttendance() {
+    const { db } = useDb();
+    const { exams, examSchedules, students, classes, examAttendance } = db;
+    // start on an exam that has papers scheduled
+    const firstScheduled = exams.find(e => examSchedules.some(s => s.examId === e.id))?.id || exams[0]?.id || "";
+    const [examId, setExamId] = useState(firstScheduled);
+    useEffect(() => { if (!examId && firstScheduled) setExamId(firstScheduled); }, [examId, firstScheduled]);
+    const schedules = useMemo(() => examSchedules.filter(s => s.examId === examId), [examSchedules, examId]);
+    const [scheduleId, setScheduleId] = useState("");
+    useEffect(() => {
+        if (!schedules.some(s => s.id === scheduleId)) setScheduleId(schedules[0]?.id || "");
+    }, [schedules, scheduleId]);
+    const schedule = schedules.find(s => s.id === scheduleId);
+    const className = (id: unknown) => classes.find(c => c.id === id)?.name || "";
+
+    const roster = useMemo(
+        () => students.filter(s => s.classId === schedule?.classId && s.status === "Active").sort((a, b) => a.name.localeCompare(b.name)),
+        [students, schedule?.classId],
+    );
+    const saved = (studentId: string) => examAttendance.find(a => a.scheduleId === scheduleId && a.studentId === studentId);
+
+    const [marks, setMarks] = useState<StudentMarks>({});
+    useEffect(() => {
+        setMarks(Object.fromEntries(roster.map(student => {
+            const row = saved(student.id);
+            return [student.id, { status: (row?.status || "Present") as StudentMarks[string]["status"], remark: String(row?.remark || "") }];
+        })));
+    }, [scheduleId, roster.length, examAttendance]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const [saving, setSaving] = useState(false);
+    const save = async () => {
+        setSaving(true);
+        await settle(collectionApi("examAttendance").upsertMany(roster.map(student => ({
+            id: String(saved(student.id)?.id || ""), scheduleId, studentId: student.id,
+            status: marks[student.id]?.status || "Present", remark: marks[student.id]?.remark || "",
+        }))), "Exam attendance saved");
+        setSaving(false);
+    };
+
+    return <div className="operations-page">
+        <PageHead title="Exam Attendance" description="Who sat each scheduled exam paper (kept apart from the daily student attendance)."/>
+        <ModuleTabs group="exams"/>
+        <section className="panel filter-card">
+            <label>Exam
+                <select value={examId} onChange={e => setExamId(e.target.value)}>
+                    {exams.map(exam => <option key={exam.id} value={exam.id}>{exam.name}</option>)}
+                </select>
+            </label>
+            <label>Exam Schedule
+                <select value={scheduleId} onChange={e => setScheduleId(e.target.value)}>
+                    <option value="">Select a paper</option>
+                    {schedules.map(item => <option key={item.id} value={item.id}>{item.subject} · {className(item.classId)} · {formatDate(String(item.date))}</option>)}
+                </select>
+            </label>
+        </section>
+        <section className="panel template-datatable">
+            <div className="panel-heading">
+                <div>
+                    <h2>{schedule ? `${schedule.subject} · ${className(schedule.classId)}` : "Choose an exam paper"}</h2>
+                    <p>Present, absent, late or excused for this paper only.</p>
+                </div>
+            </div>
+            <ExamAttendanceSheet roster={roster} marks={marks} onChange={setMarks}/>
+            <div className="attendance-submit">
+                <span className="muted">{examAttendance.filter(a => a.scheduleId === scheduleId).length} recorded</span>
+                <button className="btn btn-primary" onClick={() => void save()} disabled={saving || !scheduleId || !roster.length}>
+                    <Icon name="check" size={15}/> Save Exam Attendance
+                </button>
+            </div>
+        </section>
+    </div>;
+}

@@ -170,7 +170,9 @@ button.period-card{width:100%;text-align:left;cursor:pointer;font:inherit}
 /* Filter card (template report filter row) */
 .filter-card{display:flex;align-items:flex-end;flex-wrap:wrap;gap:14px;padding:16px 20px}
 .filter-card label{display:flex;flex-direction:column;gap:6px;min-width:190px;font-size:12px;color:#44505d;font-weight:500}
-.filter-card select{height:38px;padding:0 10px;border:1px solid #dfe3e7;border-radius:6px;background:#fff;color:#1b2850;font:13px Inter}
+.filter-card select{width:100%;height:38px;min-width:0;max-width:100%;padding:0 34px 0 12px;border:1px solid #dfe3e7;border-radius:6px;background:#fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e") no-repeat right 9px center/18px;appearance:none;color:#1b2850;font:13px Inter;line-height:normal}
+.filter-card input{width:100%;min-width:0;max-width:100%}
+.filter-card select:disabled{cursor:not-allowed;background-color:#f4f6f8;color:#8b95a3}
 .filter-card select:focus{outline:0;border-color:#fe9f43;box-shadow:0 0 0 2px rgba(254,159,67,.12)}
 .filter-meta{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:11px;color:#8a94a3}
 .filter-meta b{color:#1b2850}

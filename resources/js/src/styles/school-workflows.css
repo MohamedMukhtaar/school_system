@@ -1,0 +1,27 @@
+/* Year-end and exam workflows: promote class roster, exam generator, seating, marks sheets. */
+.promote-roster{margin-top:16px;border:1px solid var(--dp-border);border-radius:8px;overflow:hidden}
+.promote-roster-head{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--dp-light);border-bottom:1px solid var(--dp-border)}
+.promote-roster-head b{color:var(--dp-title)}
+.promote-roster-head span{color:var(--dp-muted);font-size:13px;flex:1}
+.promote-roster-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;padding:12px;max-height:280px;overflow:auto}
+.promote-roster-list label{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;border:1px solid transparent;cursor:pointer}
+.promote-roster-list label.is-on{border-color:var(--dp-border);background:var(--dp-card)}
+.promote-roster-list label span{flex:1;color:var(--dp-title)}
+.promote-roster-list label small{color:var(--dp-muted);font-size:11px}
+.btn-sm{padding:5px 10px;font-size:12px}
+.gen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.gen-sessions{display:grid;gap:8px;margin-top:6px}
+.gen-sessions .gen-session{display:flex;gap:8px;align-items:center}
+.gen-sessions .gen-session input{max-width:130px}
+.gen-check-list{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px;border:1px solid var(--dp-border);border-radius:8px;max-height:160px;overflow:auto}
+.gen-check-list label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--dp-title)}
+.gen-summary{margin-top:12px;padding:10px 14px;border-radius:8px;background:var(--dp-light);color:var(--dp-body);font-size:13px}
+.gen-summary b{color:var(--dp-title)}
+.gen-warning{color:#b54708}
+.seat-room-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.seat-room-card{border:1px solid var(--dp-border);border-radius:8px;padding:12px;background:var(--dp-card)}
+.seat-room-card h3{margin:0 0 6px;font-size:15px}
+.seat-room-card p{margin:2px 0;font-size:13px}
+.seat-bar{height:6px;border-radius:4px;background:var(--dp-border);overflow:hidden;margin-top:8px}
+.seat-bar i{display:block;height:100%;background:var(--dp-primary)}
+.section-tabs{display:flex;gap:8px;margin:0 0 16px}

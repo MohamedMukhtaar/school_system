@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBranch;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,7 +10,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** Table `transfers` (database/schema.sql). Generated with the schema; add business methods below. */
 class StudentTransfer extends Model
 {
+    use BelongsToBranch;
+
     protected $table = 'transfers';
+
+    /** Branch is taken from the student (the table has no branch_id). */
+    protected static string $branchVia = 'student';
 
     protected $fillable = [
         'transfer_type',

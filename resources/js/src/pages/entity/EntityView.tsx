@@ -1,0 +1,97 @@
+import { useRef, useState } from "react";
+import Icon from "../../components/Icon";
+import DeleteDialog from "../../components/DeleteDialog";
+import PageHead from "../../components/PageHead";
+import ModuleTabs from "../../components/ModuleTabs";
+import FilterBar from "../../components/FilterBar";
+import DataTable, { sheetFromColumns } from "../../components/DataTable";
+import { ExportFormat, exportSheet } from "../../lib/spreadsheet";
+import { CollectionApi, collectionApi, Rec, useDb } from "../../lib/schoolData";
+import type { EntityConfig } from "../../lib/entities";
+import RecordDetails from "../RecordDetails";
+import { useEntityChoices } from "./useEntityChoices";
+import { useEntityColumns } from "./columns";
+import { useEntityFilters } from "./useEntityFilters";
+import { useEntityForm } from "./useEntityForm";
+import { useEntityDelete } from "./useEntityDelete";
+import EntityFormModal from "./EntityFormModal";
+import EntityImportModal from "./EntityImportModal";
+import EntityBulkStatus from "./EntityBulkStatus";
+
+/** Record page of one module: table, filters, add / edit form, import, delete and (optional) details. */
+export default function EntityView({ config }: { config: EntityConfig }) {
+    const { db, version } = useDb();
+    const rows = db[config.key] as unknown as Rec[];
+    const api = collectionApi(config.key) as unknown as CollectionApi<Rec>;
+    const statusField = config.fields.find(f => f.key === "status" && f.options);
+    const [importOpen, setImportOpen] = useState(false);
+    const [viewing, setViewing] = useState<string | null>(null);
+
+    const { choices, label } = useEntityChoices(config, db, version);
+    const columns = useEntityColumns(config, db, version, choices, label, statusField);
+    const { filters, setFilters, filterDefs, dateField, visible } = useEntityFilters(config, rows, choices);
+    const form = useEntityForm({ config, db, rows, api, choices });
+    const del = useEntityDelete({ config, db, api, viewing, setViewing });
+
+    // exports follow the table: filters, search text, sort order and any ticked rows
+    const shown = useRef<Rec[]>(visible);
+    const exportAll = (format: ExportFormat) => exportSheet(
+        format,
+        config.title,
+        sheetFromColumns(columns, shown.current),
+        `${shown.current.length} of ${rows.length} records`,
+    );
+
+    const viewingRow = viewing ? rows.find(r => r.id === viewing) : null;
+    const formModal = <EntityFormModal config={config} db={db} choices={choices} form={form}/>;
+
+    if (config.hasDetails && viewingRow) return <>
+        <RecordDetails entity={config.key} row={viewingRow} onBack={() => setViewing(null)} onEdit={() => form.openEdit(viewingRow)}/>
+        {formModal}
+    </>;
+
+    return <>
+        <PageHead title={config.title} description={config.description} onExport={exportAll} onRefresh={() => setFilters({})}>
+            {config.headerActions?.()}
+            <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><Icon name="upload" size={16}/> Import</button>
+            <button className="btn btn-primary" onClick={form.openCreate}><Icon name="plus" size={16}/> Add {config.singular}</button>
+        </PageHead>
+        <ModuleTabs group={config.group}/>
+        <DataTable
+            rows={visible}
+            columns={columns}
+            title={config.title}
+            searchPlaceholder="Search"
+            viewRef={shown}
+            filters={<FilterBar filters={filterDefs} values={filters} onChange={setFilters} dateLabel={dateField?.label}/>}
+            actions={row => <>
+                {config.hasDetails && <button title="View" onClick={() => setViewing(row.id)}><Icon name="eye" size={14}/></button>}
+                <button title="Edit" onClick={() => form.openEdit(row)}><Icon name="edit" size={14}/></button>
+                <button className="danger" title="Delete" onClick={() => del.setDeleting([row])}><Icon name="delete" size={14}/></button>
+            </>}
+            bulkActions={(selected, clear) => <>
+                {statusField && <EntityBulkStatus statusField={statusField} api={api} selected={selected} clear={clear}/>}
+            </>}
+        />
+        {formModal}
+        <EntityImportModal
+            open={importOpen}
+            onClose={() => setImportOpen(false)}
+            config={config}
+            db={db}
+            rows={rows}
+            api={api}
+            choices={choices}
+            label={label}
+            formFields={form.formFields}
+            buildRow={form.buildRow}
+            newId={form.newId}/>
+        <DeleteDialog
+            open={!!del.deleting}
+            onClose={() => del.setDeleting(null)}
+            title={`Delete ${config.singular}`}
+            blocked={del.guard}
+            message={`Are you sure you want to delete this record? ${del.note}`}
+            onDelete={del.confirmDelete}/>
+    </>;
+}
