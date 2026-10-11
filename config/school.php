@@ -41,7 +41,7 @@ return [
         'job-titles' => ['model' => Models\JobTitle::class, 'permission' => 'staff', 'search' => ['title', 'department']],
         'staff' => ['model' => Models\Staff::class, 'permission' => 'staff', 'search' => ['staff_no', 'first_name', 'last_name', 'phone'], 'reference' => ['staff_no', 'Employee']],
         'staff-schedules' => ['model' => Models\StaffSchedule::class, 'permission' => 'staff', 'with' => ['staff:id,first_name,last_name']],
-        'staff-leaves' => ['model' => Models\StaffLeave::class, 'permission' => 'attendance'],
+        'staff-leaves' => ['model' => Models\StaffLeave::class, 'permission' => 'attendance', 'with' => ['approvedByUser:id,name']],
         'teacher-classes' => ['model' => Models\TeacherClass::class, 'permission' => 'academics', 'upsert_by' => ['staff_id', 'class_id', 'subject_id', 'academic_year_id']],
         'class-form-masters' => ['model' => Models\ClassFormMaster::class, 'permission' => 'staff', 'with' => ['staff:id,first_name,last_name', 'schoolClass:id,name']],
 

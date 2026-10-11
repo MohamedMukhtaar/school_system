@@ -53,7 +53,7 @@ export default function RecordDetails({ entity, row, onBack, onEdit }: { entity:
         return [{ exam, average, total: mine.reduce((a, r) => a + r.marks, 0), subjects: mine.length, position: classmates.map(c => avgOf(c.id)).filter(a => a > average).length + 1, grade: gradeFor(average, grades) }];
     });
     const guardians = parents.filter(p => p.studentId === s.id);
-    const history = enrollments.filter(e => e.studentId === s.id);
+    const history = enrollments.filter(e => e.studentId === s.id).sort((a, b) => String(b.academicYear).localeCompare(String(a.academicYear)));
     const receipts = feePayments.filter(p => p.studentId === s.id);
 
     return <div className="record-details">

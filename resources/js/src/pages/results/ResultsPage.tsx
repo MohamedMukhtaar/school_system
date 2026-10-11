@@ -20,6 +20,7 @@ import { usePermission } from "../../hooks/usePermission";
 export default function ResultsPage() {
     const [exams] = useCollection("exams");
     const [allClasses] = useCollection("classes");
+    const [shifts] = useCollection("shifts");
     const [students] = useCollection("students");
     const [results] = useCollection("results");
     const [grades] = useCollection("grades");
@@ -31,7 +32,11 @@ export default function ResultsPage() {
     const isTeacherUser = hasPermission("view teacher portal") && !!linkedTeacher;
     const assignments = teacherClasses.filter(item => item.academicYear === ACADEMIC_YEAR && item.status !== "Inactive" && item.teacherId === linkedTeacher?.id);
     const assignedClassIds = new Set(assignments.map(item => String(item.classId)));
-    const classes = isTeacherUser ? allClasses.filter(item => assignedClassIds.has(item.id)) : allClasses;
+    const [shiftId, setShiftId] = useState(() => shifts.find(shift => shift.status === "Active")?.id || "");
+    const selectedShift = shifts.find(shift => shift.id === shiftId);
+    useEffect(() => { if (!shifts.some(shift => shift.id === shiftId)) setShiftId(shifts.find(shift => shift.status === "Active")?.id || ""); }, [shifts.length]); // eslint-disable-line react-hooks/exhaustive-deps
+    const shiftClasses = allClasses.filter(item => !selectedShift || item.shift === selectedShift.name);
+    const classes = isTeacherUser ? shiftClasses.filter(item => assignedClassIds.has(item.id)) : shiftClasses;
     const allSubjects = useSubjects();
     const [tab, setTab] = useState<Tab>(isTeacherUser ? "entry" : "sheet");
     const [examId, setExamId] = useState(exams[0]?.id || "");
@@ -75,6 +80,7 @@ export default function ResultsPage() {
 
         <section className="panel filter-card no-print">
             <label>Exam<select value={exam?.id || ""} onChange={e => setExamId(e.target.value)}><option value="">Select exam</option>{exams.map(e => <option key={e.id} value={e.id}>{e.name} ({e.status})</option>)}</select></label>
+            <label>Shift<select value={shiftId} onChange={e => { setShiftId(e.target.value); setClassId(""); setStudentId(""); }}><option value="" disabled>Select shift</option>{shifts.filter(shift => shift.status === "Active").map(shift => <option key={shift.id} value={shift.id}>{shift.name}</option>)}</select></label>
             <label>Class<select value={classId} onChange={e => { setClassId(e.target.value); setStudentId(""); }}><option value="">Select assigned class</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
             {tab === "entry" && <label>Subject<select value={subject} onChange={e => setSubject(e.target.value)}>{SUBJECTS.map(s => <option key={s}>{s}</option>)}</select></label>}
             {tab === "slip" && <label>Student<select value={slipStudent?.id || ""} onChange={e => setStudentId(e.target.value)}>{sheet.map(r => <option key={r.id} value={r.id}>{r.student.name} · {ordinal(r.position)}</option>)}</select></label>}

@@ -17,4 +17,5 @@ export interface IUser extends ITimestamped {
     status?: string;
     roles?: IRole[] | null;
     permissions?: IPermission[];
+    staff?: { id: number; staff_no?: string; first_name?: string; last_name?: string; email?: string; staff_type?: string } | null;
 }

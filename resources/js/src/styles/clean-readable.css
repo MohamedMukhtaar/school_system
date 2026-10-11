@@ -141,37 +141,37 @@ html[data-theme="dark"] .rp-btn{background:#1d2735;color:#e2e8f0;border-color:#6
 .rp-table th.num{text-align:right}
 .rp-table td .status-pill,.rp-table td .badge{font-size:12px}
 
-/* ---------- Reports: system orange instead of navy ---------- */
-.rc-tabs button:hover{border-color:#fe9f43;color:#e8710a}
-.rc-tabs button.active{background:#fe9f43;border-color:#fe9f43;color:#fff}
-.rc-card{box-shadow:0 2px 8px rgba(232,113,10,.18);background:#fff8f1}
-.rc-card-head{background:linear-gradient(90deg,#e8710a,#fe9f43)}
-.rc-card-body{border:1px solid #fbd9b4;border-top:0;border-radius:0 0 10px 10px}
+/* ---------- Reports: calm, high-contrast slate and blue palette ---------- */
+.rc-tabs button:hover{border-color:#2563eb;color:#1d4ed8;background:#f8fafc}
+.rc-tabs button.active{background:#2563eb;border-color:#2563eb;color:#fff}
+.rc-card{box-shadow:0 1px 3px rgba(15,23,42,.09);background:#fff}
+.rc-card-head{background:#334155}
+.rc-card-body{border:1px solid #dfe5ec;border-top:0;border-radius:0 0 10px 10px;background:#fff}
 .rc-fields input[type=date]{height:42px;border:1px solid #cfd6dd;border-radius:6px;padding:0 12px;background:#fff;color:#111827;font-size:15px}
-.rc-fields select:focus,.rc-fields input:focus{outline:0;border-color:#fe9f43;box-shadow:0 0 0 3px #fff1e3}
+.rc-fields select:focus,.rc-fields input:focus{outline:0;border-color:#2563eb;box-shadow:0 0 0 3px #dbeafe}
 .rc-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .rc-actions:has(> :only-child){grid-template-columns:minmax(0,180px)}
-.rc-show{width:100%;background:#fe9f43}
-.rc-show:hover{background:#e8710a}
-.rc-all{width:100%;height:42px;border:1px solid #fe9f43;border-radius:6px;background:#fff;color:#e8710a;font-size:15px;font-weight:700;cursor:pointer}
-.rc-all:hover{background:#fff1e3}
+.rc-show{width:100%;background:#2563eb}
+.rc-show:hover{background:#1d4ed8}
+.rc-all{width:100%;height:42px;border:1px solid #94a3b8;border-radius:6px;background:#fff;color:#334155;font-size:15px;font-weight:700;cursor:pointer}
+.rc-all:hover{background:#f1f5f9;border-color:#64748b}
 .rc-show:disabled,.rc-all:disabled{opacity:.5;cursor:not-allowed}
 .rc-error{margin:0 0 10px;color:#b42318;font-size:13px;font-weight:600}
-.rp-head{background:linear-gradient(90deg,#e8710a,#fe9f43)}
-.rp-btn{border-color:#fe9f43;color:#c45d05}
-.rp-btn:hover{background:#fff1e3}
-.rp-btn.primary{background:#fe9f43;border-color:#fe9f43;color:#fff}
-.rp-btn.primary:hover{background:#e8710a}
-.rp-brand>span{background:#fe9f43}
+.rp-head{background:#334155}
+.rp-btn{border-color:#94a3b8;color:#334155}
+.rp-btn:hover{background:#f1f5f9}
+.rp-btn.primary{background:#2563eb;border-color:#2563eb;color:#fff}
+.rp-btn.primary:hover{background:#1d4ed8}
+.rp-brand>span{background:#2563eb}
 html[data-theme="dark"] .rc-card{background:#222c3a}
 html[data-theme="dark"] .rc-card-body{border-color:#344152}
 html[data-theme="dark"] .rc-fields input[type=date]{background:#151d29;border-color:#344152;color:#e2e8f0}
 html[data-theme="dark"] .rc-all{background:transparent}
-/* deeper orange so white text stays easy to read */
-.rc-card-head,.rp-head{background:linear-gradient(90deg,#c2570a,#ea7a17)}
-.rc-tabs button.active{background:#e8710a;border-color:#e8710a}
-.rc-show,.rp-btn.primary{background:#e8710a;border-color:#e8710a}
-.rc-show:hover,.rp-btn.primary:hover{background:#c2570a}
+/* consistent accessible emphasis for report actions */
+.rc-card-head,.rp-head{background:#334155}
+.rc-tabs button.active{background:#2563eb;border-color:#2563eb}
+.rc-show,.rp-btn.primary{background:#2563eb;border-color:#2563eb}
+.rc-show:hover,.rp-btn.primary:hover{background:#1d4ed8}
 
 /* ---------- Student Charges ---------- */
 .charge-targets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--dp-border);border-radius:6px;overflow:hidden}

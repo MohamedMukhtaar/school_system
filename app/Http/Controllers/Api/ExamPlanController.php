@@ -38,14 +38,23 @@ class ExamPlanController extends BaseController
         $this->guard($request, 'create exam schedules');
         $data = $request->validate([
             'class_ids' => 'required|array|min:1', 'class_ids.*' => 'integer',
+            'shift_id' => 'required|integer|exists:shifts,id',
             'sessions' => 'required|array|min:1|max:4', 'sessions.*.start' => 'required|date_format:H:i', 'sessions.*.end' => 'required|date_format:H:i',
             'days' => 'required|array|min:1', 'days.*' => 'string',
             'start_date' => 'nullable|date', 'same_time_per_grade' => 'boolean', 'shuffle' => 'boolean',
         ]);
         foreach ($data['sessions'] as $s) abort_unless($s['end'] > $s['start'], 422, "Session {$s['start']}–{$s['end']}: the end must be after the start.");
+        $orderedSessions = collect($data['sessions'])->sortBy('start')->values();
+        foreach ($orderedSessions as $index => $session) {
+            $previous = $orderedSessions[$index - 1] ?? null;
+            abort_if($previous && $session['start'] < $previous['end'], 422,
+                "Session {$session['start']}–{$session['end']} overlaps {$previous['start']}–{$previous['end']}.");
+        }
+        $data['sessions'] = $orderedSessions->all();
         $exam = Exam::findOrFail($id);
-        $classes = SchoolClass::whereIn('id', $data['class_ids'])->get();
+        $classes = SchoolClass::whereIn('id', $data['class_ids'])->where('shift_id', $data['shift_id'])->get();
         abort_if($classes->isEmpty(), 422, 'Choose the classes that sit this exam.');
+        abort_unless($classes->count() === count(array_unique($data['class_ids'])), 422, 'Every selected class must belong to the selected shift.');
         foreach ($classes as $c) abort_unless($c->academic_year_id == $exam->academic_year_id, 422, "{$c->name} is not in this exam's academic year.");
 
         $old = ExamSchedule::where('exam_id', $exam->id)->whereIn('class_id', $classes->pluck('id'));
@@ -108,15 +117,15 @@ class ExamPlanController extends BaseController
     }
 
     /**
-     * POST /school/exams/{id}/seating  { room_ids[], class_ids?, mode: mixed | by_class }
-     * Every active student of the classes gets a room and a seat; "mixed" seats classes side by side so neighbours are from different classes.
+     * POST /school/exams/{id}/seating  { room_ids[], class_ids? }
+     * Every active student gets a room and seat. Classes are always interleaved so neighbours come from different classes where possible.
      */
     public function seating(Request $request, $id)
     {
         $this->guard($request, 'create exam seating');
         $data = $request->validate([
             'room_ids' => 'required|array|min:1', 'room_ids.*' => 'integer',
-            'class_ids' => 'nullable|array', 'class_ids.*' => 'integer', 'mode' => 'nullable|in:mixed,by_class',
+            'class_ids' => 'nullable|array', 'class_ids.*' => 'integer',
         ]);
         $exam = Exam::findOrFail($id);
         $classIds = $data['class_ids'] ?? ExamSchedule::where('exam_id', $exam->id)->distinct()->pluck('class_id')->all();
@@ -130,13 +139,12 @@ class ExamPlanController extends BaseController
             ->sortBy(fn ($e) => $e->student->first_name . ' ' . $e->student->last_name)
             ->groupBy('class_id')->map(fn ($list) => $list->values());
         $students = collect();
-        if (($data['mode'] ?? 'mixed') === 'mixed') {
-            // take one student of each class in turn
-            for ($i = 0; $i < $byClass->max(fn ($l) => $l->count()); $i++) {
-                foreach ($byClass as $list) if (isset($list[$i])) $students->push($list[$i]);
+        // Always take one student from each class in turn. There is intentionally
+        // no class-by-class mode because exam halls must contain mixed classes.
+        for ($i = 0; $i < $byClass->max(fn ($list) => $list->count()); $i++) {
+            foreach ($byClass as $list) {
+                if (isset($list[$i])) $students->push($list[$i]);
             }
-        } else {
-            $students = $byClass->flatten(1);
         }
         $capacity = $rooms->sum('capacity');
         abort_if($students->count() > $capacity, 422, "{$students->count()} students but the rooms chosen seat {$capacity}. Add rooms.");

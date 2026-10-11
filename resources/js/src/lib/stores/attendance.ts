@@ -40,7 +40,7 @@ export const leaves = new RemoteStore<RemoteRow>({
     deps: () => [students, teachers, staff],
     toUi: r => ({
         id: String(r.id), applicantId: r.student_id ? ui(students, r.student_id) : employeeUi(r.staff_id), leaveType: LEAVE_TYPES[r.leave_type] || "Other",
-        startDate: day(r.start_date), endDate: day(r.end_date), reason: text(r.reason), status: cap(r.status), ...who(r),
+        startDate: day(r.start_date), endDate: day(r.end_date), reason: text(r.reason), status: cap(r.status), approvedBy: text(r.approved_by_user?.name), approvedAt: day(r.approved_at), ...who(r),
     }),
     toApi: u => {
         const studentId = dbId(students, u.applicantId);

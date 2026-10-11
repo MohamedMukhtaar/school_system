@@ -34,6 +34,7 @@ export function useUserForm() {
         save.mutate();
     };
     const update = (field: keyof UserForm, value: string) => setForm(current => ({ ...current, [field]: value }));
+    const updateFields = (values: Partial<UserForm>) => setForm(current => ({ ...current, ...values }));
     const uploadImage = async (event: ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         event.target.value = "";
@@ -45,7 +46,7 @@ export function useUserForm() {
         }
     };
 
-    return { editing, modalOpen, form, formDirty, save, closeModal, openCreate, openEdit, submit, update, uploadImage };
+    return { editing, modalOpen, form, formDirty, save, closeModal, openCreate, openEdit, submit, update, updateFields, uploadImage };
 }
 
 export type UserFormState = ReturnType<typeof useUserForm>;

@@ -84,7 +84,7 @@ class PromotionController extends BaseController
             abort_unless($to->academic_year_id == $year->id, 422, "{$to->name} is not a class of {$year->name}.");
             $this->checkRoom($to, count($students));
             $date = $data['date'] ?? now()->toDateString();
-            $roll = (int) StudentEnrollment::where('class_id', $to->id)->count();
+            $roll = (int) StudentEnrollment::where('class_id', $to->id)->selectRaw('MAX(CAST(roll_no AS UNSIGNED)) AS max_roll')->value('max_roll');
             foreach ($students as $studentId) {
                 StudentEnrollment::withoutBranchScope()->where('student_id', $studentId)->where('academic_year_id', $from->academic_year_id)->update(['status' => 'promoted', 'updated_by' => $request->user()->id]);
                 StudentEnrollment::create([
@@ -155,7 +155,8 @@ class PromotionController extends BaseController
 
     private function nextRoll(SchoolClass $class): string
     {
-        return (string) (StudentEnrollment::where('class_id', $class->id)->count() + 1);
+        $highest = (int) StudentEnrollment::where('class_id', $class->id)->selectRaw('MAX(CAST(roll_no AS UNSIGNED)) AS max_roll')->value('max_roll');
+        return (string) ($highest + 1);
     }
 
     private function present(StudentTransfer $t): StudentTransfer

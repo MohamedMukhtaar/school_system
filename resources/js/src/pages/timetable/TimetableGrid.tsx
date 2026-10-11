@@ -63,12 +63,20 @@ function WeekTable({ mode, shown, classId, teacherId, className, teacher, openSl
                 {DAYS.map(d => {
                     const s = shown.find(x => x.day === d && x.period === i);
                     return <td key={d}>
-                        {s
+                        {s && mode === "teacher"
+                            ? <div className={`period-card ${s.type === "lesson" ? "" : "non-teaching"}`}>
+                                <b>{s.subject}</b>
+                                <span>{className(s.classId)}</span>
+                                <small>{s.room}</small>
+                            </div>
+                            : s
                             ? <button className={`period-card ${s.type === "lesson" ? "" : "non-teaching"}`} onClick={() => openSlot(s)}>
                                 <b>{s.subject}</b>
                                 <span>{mode === "class" ? teacher(s.teacherId)?.name || "Unassigned" : className(s.classId)}</span>
                                 <small>{s.room}</small>
                             </button>
+                            : mode === "teacher"
+                            ? <div className="empty-period timetable-free">Free</div>
                             : <button
                                 className="empty-period"
                                 onClick={() => openSlot(undefined, mode === "class" ? { classId, day: d, period: i } : { teacherId, day: d, period: i })}
@@ -81,7 +89,8 @@ function WeekTable({ mode, shown, classId, teacherId, className, teacher, openSl
 
 /** The scrolling timetable area: master table on the daily view, otherwise the weekly grid. */
 export default function TimetableGrid(props: Props) {
+    const selected = props.mode === "class" ? !!props.classId : props.mode === "teacher" ? !!props.teacherId : !!props.day;
     return <div className="timetable-scroll">
-        {props.mode === "master" ? <MasterTable {...props}/> : <WeekTable {...props}/>}
+        {selected && (props.mode === "master" ? <MasterTable {...props}/> : <WeekTable {...props}/>) }
     </div>;
 }

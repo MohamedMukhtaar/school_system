@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Log;
 
 /**
  * One controller for every table of database/schema.sql listed in config/school.php.
@@ -50,6 +51,13 @@ class SchoolResourceController extends BaseController
 
     protected function allow(Request $request, string $action): void
     {
+        // The Teacher Portal needs these as private lookup data even when their administrative
+        // pages are not granted. scopeForTeacher() limits people, classes and teaching records
+        // to the signed-in teacher, so this does not expose the full administration modules.
+        $teacherLookups = ['staff', 'academic-years', 'terms', 'classes', 'subjects', 'students', 'student-enrollments', 'teacher-classes', 'timetable', 'grading-scales', 'exams', 'results'];
+        if ($action === 'view' && $request->user()?->can('view teacher portal') && in_array($this->slug, $teacherLookups, true)) {
+            return;
+        }
         // Every database resource has its own CRUD permissions.
         $resourceName = str_replace('-', ' ', $this->slug);
         $name = "{$action} {$resourceName}";
@@ -75,10 +83,33 @@ class SchoolResourceController extends BaseController
     {
         $creating = ! $row->exists;
         $data = $this->input($input, $row);
-        if ($this->slug === 'staff-leaves' && $request->user()->can('view teacher portal')) {
-            $staff = $request->user()->staff;
-            abort_unless($staff && $staff->status === 'active', 403, 'This teacher account is not linked to an active teacher record.');
-            $data['staff_id'] = $staff->id;
+        if ($this->slug === 'staff-leaves') {
+            $canApprove = $request->user()->can('edit staff leaves');
+            if (! $canApprove) {
+                $staff = $request->user()->staff;
+                abort_unless($staff && $staff->status === 'active', 403, 'This account is not linked to an active teacher or staff record.');
+                $data['staff_id'] = $staff->id;
+                $data['student_id'] = null;
+                $data['status'] = 'pending';
+                $data['approved_by'] = null;
+                $data['approved_at'] = null;
+            } elseif (in_array($data['status'] ?? $row->status ?? 'pending', ['approved', 'rejected'], true)) {
+                $data['approved_by'] = $request->user()->id;
+                $data['approved_at'] = now();
+            } else {
+                $data['status'] = 'pending';
+                $data['approved_by'] = null;
+                $data['approved_at'] = null;
+            }
+        }
+        if ($this->slug === 'staff') {
+            $firstName = trim((string) ($data['first_name'] ?? $row->first_name));
+            $lastName = trim((string) ($data['last_name'] ?? $row->last_name));
+            $phone = trim((string) ($data['phone'] ?? $row->phone));
+            $email = trim((string) ($data['email'] ?? $row->email));
+            abort_unless($firstName || $lastName, 422, 'Teacher or staff full name is required.');
+            abort_unless($phone, 422, 'Teacher or staff phone number is required.');
+            abort_unless($email && filter_var($email, FILTER_VALIDATE_EMAIL), 422, 'A valid teacher or staff email address is required.');
         }
         // Operational records always belong to the branch's current academic context.
         // Academic setup/planning screens remain free to manage future and historical years.
@@ -113,14 +144,31 @@ class SchoolResourceController extends BaseController
             abort_unless($period, 422, 'Select an active period configured in Academics → Periods.');
             $data['start_time'] = $period->start_time;
             $data['end_time'] = $period->end_time;
-            $assigned = \App\Models\TeacherClass::query()
+            $assignment = \App\Models\TeacherClass::query()
                 ->where('staff_id', $data['staff_id'] ?? $row->staff_id ?? 0)
                 ->where('class_id', $data['class_id'] ?? $row->class_id ?? 0)
                 ->where('subject_id', $data['subject_id'] ?? $row->subject_id ?? 0)
                 ->where('academic_year_id', $data['academic_year_id'] ?? $row->academic_year_id ?? 0)
                 ->where('status', 'active')
-                ->exists();
-            abort_unless($assigned, 422, 'Assign this teacher to the selected class and subject in Teacher Classes first.');
+                ->first();
+            abort_unless($assignment, 422, 'Assign this teacher to the selected class and subject in Teacher Classes first.');
+
+            // teacher_classes.weekly_periods is the allowed weekly allocation for
+            // this exact teacher + class + subject. It is not merely descriptive.
+            // Increase it on Teacher Classes before adding more timetable slots.
+            if (($data['status'] ?? $row->status ?? 'active') === 'active') {
+                $usedPeriods = \App\Models\Timetable::query()
+                    ->where('staff_id', $assignment->staff_id)
+                    ->where('class_id', $assignment->class_id)
+                    ->where('subject_id', $assignment->subject_id)
+                    ->where('academic_year_id', $assignment->academic_year_id)
+                    ->where('term_id', $data['term_id'] ?? $row->term_id ?? 0)
+                    ->where('status', 'active')
+                    ->when($row->exists, fn ($query) => $query->where('id', '!=', $row->id))
+                    ->count();
+                abort_if($usedPeriods >= $assignment->weekly_periods, 422,
+                    "Weekly allocation reached ({$assignment->weekly_periods} periods). Increase Weekly Periods in Teacher Classes first.");
+            }
         }
         if ($this->slug === 'student-attendance' && ($staff = $request->user()->staff) && ! $request->user()->hasRole('admin')) {
             $assigned = \App\Models\Timetable::query()
@@ -223,6 +271,7 @@ class SchoolResourceController extends BaseController
         @ini_set('memory_limit', '1024M');
         @set_time_limit(300);
         $out = [];
+        $errors = [];
         foreach ($request->input('requests') as $item) {
             $slug = (string) $item['resource'];
             $key = (string) ($item['key'] ?? $slug);
@@ -237,9 +286,18 @@ class SchoolResourceController extends BaseController
                 $out[$key] = $worker->listQuery($sub)->limit(50000)->get();
             } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
                 $out[$key] = null;   // no permission
+            } catch (\Throwable $e) {
+                $out[$key] = [];
+                $errors[$key] = 'This resource could not be loaded.';
+                Log::error('School batch resource failed', [
+                    'resource' => $slug,
+                    'key' => $key,
+                    'user_id' => $request->user()?->id,
+                    'exception' => $e,
+                ]);
             }
         }
-        return response()->json(['success' => true, 'data' => $out]);
+        return response()->json(['success' => true, 'data' => $out, 'errors' => $errors]);
     }
 
     /** The list query of index() (branch scope, ?column=value filters, search, sort, relations). */
@@ -261,8 +319,18 @@ class SchoolResourceController extends BaseController
     /** Restrict a Teacher Portal user to rows connected to their real assignments. */
     protected function scopeForTeacher($query, Request $request)
     {
-        if (! $request->user()?->can('view teacher portal')) return $query;
-        $staff = $request->user()->staff;
+        $user = $request->user();
+        if (! $user?->can('view teacher portal')) return $query;
+
+        // Teacher Portal is an extra workspace, not an instruction to turn an
+        // administrator into a teacher. An admin may deliberately be granted
+        // the portal permission for testing and must still see normal school
+        // records. Likewise, granting a teacher Staff CRUD is an explicit
+        // decision to let that user administer the complete staff register.
+        if ($user->hasRole('admin')) return $query;
+        if ($this->slug === 'staff' && $user->canAny(['create staff', 'edit staff', 'delete staff'])) return $query;
+
+        $staff = $user->staff;
         if (! $staff || $staff->status !== 'active') return $query->whereRaw('1 = 0');
         return match ($this->slug) {
             'staff' => $query->where('id', $staff->id),

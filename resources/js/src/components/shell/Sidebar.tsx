@@ -29,7 +29,7 @@ export default function Sidebar({ mobileOpen, closeMobile }: Props) {
         "Academics": ["view levels", "view rooms", "view shifts", "view periods", "create academic years", "edit academic years", "delete academic years", "create terms", "edit terms", "delete terms", "create classes", "edit classes", "delete classes", "create subjects", "edit subjects", "delete subjects"],
         "Students": ["view responsibles", "view addresses", "create students", "edit students", "delete students"],
         "Teachers & Staff": ["create staff", "edit staff", "delete staff"],
-        "Enrollments": ["view student enrollments", "view transfers", "view class form masters", "view class leaders", "create teacher classes", "edit teacher classes", "delete teacher classes"],
+        "Enrollments": ["view transfers", "view class form masters", "view class leaders", "create student enrollments", "edit student enrollments", "delete student enrollments"],
         "Timetable": ["create timetable", "edit timetable", "delete timetable"],
         "Attendance": ["view staff attendance", "delete student attendance", "edit staff attendance", "delete staff attendance"],
         "Examinations": ["view exam schedules", "view exam seating", "view exam attendance", "view report cards", "view certificates", "create exams", "edit exams", "delete exams", "delete results"],

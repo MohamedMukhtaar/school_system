@@ -50,9 +50,10 @@ function TimetablePage({ pathname }: { pathname: string }) {
     const activeClasses = classes.filter(c => c.status === "Active" && (!academicYear || c.academicYear === academicYear));
     const activeTeachers = teachers.filter(t => t.status === "Active" && (!isTeacherUser || t.id === linkedTeacher?.id));
     const [mode, setMode] = useState<Mode>(pathname.includes("teacher") ? "teacher" : "class");
-    const [classId, setClassId] = useState(activeClasses[0]?.id || "");
-    const [teacherId, setTeacherId] = useState(linkedTeacher?.id || activeTeachers[0]?.id || "");
-    const [day, setDay] = useState(DAYS[0]);
+    const [classId, setClassId] = useState("");
+    const [teacherId, setTeacherId] = useState(linkedTeacher?.id || "");
+    const [day, setDay] = useState("");
+    const [search, setSearch] = useState("");
     const [form, setForm] = useState<Slot | null>(null);
     const [isNew, setIsNew] = useState(true);
     const [formBase, setFormBase] = useState("");
@@ -64,8 +65,20 @@ function TimetablePage({ pathname }: { pathname: string }) {
     const [roomRows] = useCollection("rooms");
     const rooms = useMemo(() => roomRows.filter(r => r.status !== "Inactive").map(r => String(r.name)), [roomRows]);
     const yearSlots = slots.filter(s => (!academicYear || s.academicYear === academicYear) && (!currentTermId || s.term === currentTermId));
+    const searchText = search.trim().toLowerCase();
+    const matchingClasses = activeClasses.filter(c => {
+        if (!searchText) return true;
+        if (`${c.name} ${c.id} ${c.level || ""} ${c.section || ""}`.toLowerCase().includes(searchText)) return true;
+        if (mode !== "master") return false;
+        return yearSlots.some(slot => slot.classId === c.id && slot.day === day
+            && `${slot.subject} ${teacher(slot.teacherId)?.name || ""} ${slot.room || ""}`.toLowerCase().includes(searchText));
+    });
+    const classOptions = activeClasses.filter(c => c.id === classId || matchingClasses.some(match => match.id === c.id));
+    const matchingTeachers = activeTeachers.filter(t => !searchText
+        || `${t.name} ${t.id} ${t.subject || ""}`.toLowerCase().includes(searchText));
+    const teacherOptions = activeTeachers.filter(t => t.id === teacherId || matchingTeachers.some(match => match.id === t.id));
     const shown = mode === "teacher" ? yearSlots.filter(s => s.teacherId === teacherId) : yearSlots.filter(s => s.classId === classId);
-    const conflicts = form ? findConflicts(form, slots, classes, teachers) : [];
+    const conflicts = form ? findConflicts(form, slots, classes, teachers, teacherClasses) : [];
     const warnings = slotWarnings(form, slots, teacher);
 
     const openSlot = (slot?: Slot, preset?: Partial<Slot>) => {
@@ -126,12 +139,13 @@ function TimetablePage({ pathname }: { pathname: string }) {
 
     return <div className="operations-page timetable-page">
         <PageHead title={mode === "class" ? "Class Timetable" : "Teacher Timetable"} description="Plan weekly lessons with automatic class, room and teacher conflict validation." onExport={exportView}>
-            {canCreate && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><Icon name="upload" size={16}/> Import</button>}
-            {canCreate && canDelete && <button className="btn btn-light" onClick={() => setRegenerate(true)}><Icon name="refresh" size={16}/> Auto Generate</button>}
-            {canCreate && <button className="btn btn-primary" onClick={() => openSlot()}><Icon name="plus" size={16}/> Add Period</button>}
+            {mode !== "teacher" && canCreate && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><Icon name="upload" size={16}/> Import</button>}
+            {mode !== "teacher" && canCreate && canDelete && <button className="btn btn-light" onClick={() => setRegenerate(true)}><Icon name="refresh" size={16}/> Auto Generate</button>}
+            {mode !== "teacher" && canCreate && <button className="btn btn-primary" onClick={() => openSlot()}><Icon name="plus" size={16}/> Add Period</button>}
             {mode === "class" && <button className="btn btn-secondary" onClick={() => exportView("print")}><Icon name="printer" size={16}/> Print Class Schedule</button>}
+            {mode === "teacher" && !!teacherId && <button className="btn btn-secondary" onClick={() => exportView("print")}><Icon name="printer" size={16}/> Print Teacher Schedule</button>}
         </PageHead>
-        <SettingsTabs tabs={isTeacherUser ? TABS.filter(tab => tab.id === "teacher") : TABS} active={isTeacherUser ? "teacher" : mode} onChange={setMode}/>
+        <SettingsTabs tabs={isTeacherUser ? TABS.filter(tab => tab.id === "teacher") : TABS} active={isTeacherUser ? "teacher" : mode} onChange={next => { setMode(next); setSearch(""); }}/>
 
         {mode === "workload" ? <>
             <DataTable rows={workload} columns={workloadColumns} title="Teacher Workload" selectable={false} initialSort={{ key: "periods", dir: "desc" }}/>
@@ -139,13 +153,21 @@ function TimetablePage({ pathname }: { pathname: string }) {
             <section className="panel timetable-board">
                 <div className="timetable-filter">
                     <div className="tt-selectors">
+                        <label className="tt-search"><span className="sr-only">Search</span><Icon name="search" size={15}/><input
+                            value={search}
+                            onChange={event => setSearch(event.target.value)}
+                            placeholder={mode === "teacher" ? "Search teachers" : mode === "master" ? "Search class, subject or teacher" : "Search classes"}
+                        /></label>
                         {mode === "class" && <label>Class<select value={classId} onChange={e => setClassId(e.target.value)}>
-                            {activeClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                            <option value="">Select class</option>
+                            {classOptions.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </select></label>}
                         {mode === "teacher" && !isTeacherUser && <label>Teacher<select value={teacherId} onChange={e => setTeacherId(e.target.value)}>
-                            {activeTeachers.map(t => <option key={t.id} value={t.id}>{t.name} · {t.subject}</option>)}
+                            <option value="">Select teacher</option>
+                            {teacherOptions.map(t => <option key={t.id} value={t.id}>{t.name} · {t.subject}</option>)}
                         </select></label>}
                         {mode === "master" && <label>Day<select value={day} onChange={e => setDay(e.target.value)}>
+                            <option value="">Select day</option>
                             {DAYS.map(d => <option key={d}>{d}</option>)}
                         </select></label>}
                         <span>
@@ -159,7 +181,7 @@ function TimetablePage({ pathname }: { pathname: string }) {
                     mode={mode}
                     slots={yearSlots}
                     shown={shown}
-                    activeClasses={activeClasses}
+                    activeClasses={mode === "master" ? matchingClasses : activeClasses}
                     classId={classId}
                     teacherId={teacherId}
                     day={day}
@@ -168,7 +190,7 @@ function TimetablePage({ pathname }: { pathname: string }) {
                     openSlot={openSlot}
                 />
             </section>
-            {mode === "class" && <section className="panel subject-coverage">
+            {mode === "class" && !!classId && <section className="panel subject-coverage">
                 <div className="panel-heading"><div><h2>Weekly Subject Coverage</h2><p>Periods per subject for {className(classId)}</p></div></div>
                 <div className="chip-list">
                     {classSubjects.map(c => <span key={c.subject} className={`chip ${c.count ? "" : "missing"}`}>{c.subject}<b>{c.count}</b></span>)}

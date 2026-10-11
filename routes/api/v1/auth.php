@@ -4,7 +4,6 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\LockScreenController;
 use App\Http\Controllers\Api\PasswordController;
 use App\Http\Controllers\Api\ProfileController;
-use App\Http\Controllers\Api\RegistrationController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -19,12 +18,9 @@ use Illuminate\Support\Facades\Route;
 */
 
 // Public routes (no authentication required)
-Route::post('/register', [RegistrationController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/admin/login', [AuthController::class, 'adminLogin']);
 Route::post('/google/login', [AuthController::class, 'googleLogin']);
-Route::post('/verify', [RegistrationController::class, 'verify']);
-Route::post('/resend-verification', [RegistrationController::class, 'resendVerification']);
 Route::post('/forgot-password', [PasswordController::class, 'forgotPassword']);
 Route::post('/reset-password', [PasswordController::class, 'resetPassword']);
 Route::post('/check-token', [AuthController::class, 'checkToken']);

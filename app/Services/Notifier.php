@@ -44,7 +44,7 @@ class Notifier
                 return;
             }
             $who = $leave->staff?->full_name ?? $leave->student?->full_name ?? 'Someone';
-            self::toPermission('edit staff', 'Leave request', "{$who} asked for {$leave->leave_type} leave from {$leave->start_date?->format('M d')} to {$leave->end_date?->format('M d')}.", 'leave', '/attendance/leaves');
+            self::toPermission('edit staff leaves', 'Leave request', "{$who} asked for {$leave->leave_type} leave from {$leave->start_date?->format('M d')} to {$leave->end_date?->format('M d')}.", 'leave', '/attendance/leaves');
         });
         StaffLeave::updated(function (StaffLeave $leave) {
             if ($leave->wasChanged('status') && in_array($leave->status, ['approved', 'rejected'], true)) {

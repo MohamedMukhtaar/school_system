@@ -78,11 +78,17 @@ export class RemoteStore<T extends RemoteRow> {
             }))
             .then(response => {
                 const data = (response.data?.data || {}) as Record<string, Json[] | null>;
+                const errors = (response.data?.errors || {}) as Record<string, string>;
                 const placed = new Set<RemoteStore<any>>();
                 const place = (store: RemoteStore<any>) => {
                     if (placed.has(store)) return;
                     placed.add(store);
                     (store.spec.deps?.() || []).forEach(dep => { if (inBatch.has(dep)) place(dep); });
+                    if (errors[key(store)]) {
+                        store.state = "error";
+                        console.error(`${store.spec.resource}: ${errors[key(store)]}`);
+                        return;
+                    }
                     const list = data[key(store)];
                     store.state = "ready";   // no permission (null) = an empty list, not asked again
                     store.set((list || []).map(store.spec.toUi));

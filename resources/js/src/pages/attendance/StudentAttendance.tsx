@@ -15,7 +15,7 @@ import StudentMarkSheet from "./StudentMarkSheet";
 /** Period attendance: teachers mark only their assigned class/subject; administrators review all saved records. */
 export default function StudentAttendance() {
     const { db, version } = useDb();
-    const { classes, students, attendance, subjectClasses, teachers, staff, timetable, terms } = db;
+    const { classes, students, enrollments, attendance, subjectClasses, teachers, staff, timetable, terms } = db;
     const user = useSelector((state: IRootState) => state.auth.user);
     const linkedTeacher = [...teachers, ...staff].find(person => String(person.userId || "") === String(user?.id || ""));
     const academicYear = ACADEMIC_YEAR;
@@ -36,6 +36,9 @@ export default function StudentAttendance() {
     const roster = useMemo(() => students
         .filter(s => s.classId === classId && s.status === "Active")
         .sort((a, b) => a.name.localeCompare(b.name)), [students, classId]);
+    const rollNumbers = useMemo(() => Object.fromEntries(enrollments
+        .filter(item => item.academicYear === academicYear && item.classId === classId)
+        .map(item => [String(item.studentId), String(item.rollNo || "")])), [enrollments, academicYear, classId]);
 
     useEffect(() => {
         // load what is already recorded for this class and date
@@ -71,7 +74,7 @@ export default function StudentAttendance() {
     };
 
     /* ------------------------------- Register -------------------------------- */
-    const { register, registerColumns } = useAttendanceRegister(attendance, classId, roster, version);
+    const { register, registerColumns } = useAttendanceRegister(attendance, classId, roster, rollNumbers, version);
     const className = classes.find(c => c.id === classId)?.name;
 
     // exports follow the register as shown (search and sort applied)
@@ -109,6 +112,7 @@ export default function StudentAttendance() {
                 <StudentMarkSheet
                     title={<>{className} · {assignment?.subject} · Period {period} · {formatDate(date)}</>}
                     roster={roster}
+                    rollNumbers={rollNumbers}
                     marks={marks}
                     setMarks={setMarks}
                     recorded={recorded}

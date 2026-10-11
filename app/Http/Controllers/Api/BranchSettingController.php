@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 class BranchSettingController extends BaseController
 {
     /** GET /school/settings → { key: value }; the branch value wins over the global one. */
-    public function list()
+    public function list(Request $request)
     {
         $branchId = app(CurrentBranch::class)->id();
         $rows = BranchSetting::query()
@@ -25,6 +25,9 @@ class BranchSettingController extends BaseController
             ->get();
         $settings = [];
         foreach ($rows as $row) {
+            if (str_starts_with($row->key, 'waafi') && ! $request->user()->can('manage payment gateway')) {
+                continue;
+            }
             $settings[$row->key] = str_ends_with($row->key, '.secret') ? ['is_set' => filled($row->value)] : $this->decode($row->value);
         }
         return $this->successResponse($settings, 'Settings retrieved successfully');
@@ -34,6 +37,9 @@ class BranchSettingController extends BaseController
     public function save(Request $request, string $key)
     {
         abort_unless($request->user()->can('manage settings'), 403, 'You need the "manage settings" permission.');
+        if (str_starts_with($key, 'waafi')) {
+            abort_unless($request->user()->can('manage payment gateway'), 403, 'You need the "manage payment gateway" permission.');
+        }
         abort_unless(preg_match('/^[A-Za-z0-9_.\-]{1,100}$/', $key), 422, 'Invalid setting name.');
         $global = $request->boolean('global');
         $branchId = $global ? null : app(CurrentBranch::class)->id();

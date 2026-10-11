@@ -11,7 +11,7 @@ import { apiError, useRemote } from "../../lib/remote";
 import { examSeating } from "../../lib/remoteCollections";
 import { ExportFormat, exportSheet } from "../../lib/spreadsheet";
 import { useCollection } from "../../lib/schoolData";
-import { printClassSheets, printHallSummary, printRoomLists, printStudentCards, Seat } from "./printSheets";
+import { printHallSummary, printRoomLists, printStudentCards, Seat } from "./printSheets";
 
 const apiOf = (row?: { apiId?: unknown; id: string }) => Number(row?.apiId ?? row?.id);
 
@@ -20,21 +20,25 @@ export default function ExamSeatingPage() {
     const [exams] = useCollection("exams");
     const [rooms] = useCollection("rooms");
     const [classes] = useCollection("classes");
+    const [shifts] = useCollection("shifts");
     const [students] = useCollection("students");
+    const [enrollments] = useCollection("enrollments");
     const [schedules] = useCollection("examSchedules");
     const [teachers] = useCollection("teachers");
     const [staff] = useCollection("staff");
     const [examId, setExamId] = useState(() => exams.find(e => schedules.some(s => s.examId === e.id))?.id || exams[0]?.id || "");
+    const [shiftId, setShiftId] = useState(() => shifts.find(shift => shift.status === "Active")?.id || "");
+    const selectedShift = shifts.find(shift => shift.id === shiftId);
     const exam = exams.find(e => e.id === examId);
     const available = rooms.filter(r => r.status === "Available").sort((a, b) => Number(b.capacity) - Number(a.capacity));
     const [picked, setPicked] = useState<Set<string>>(new Set());
-    const [mode, setMode] = useState<"mixed" | "by_class">("mixed");
     const [roomFilter, setRoomFilter] = useState("");
     const [busy, setBusy] = useState(false);
+    useEffect(() => { if (!shifts.some(shift => shift.id === shiftId)) setShiftId(shifts.find(shift => shift.status === "Active")?.id || ""); }, [shifts.length]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => { setPicked(new Set(available.map(r => r.id))); }, [available.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const examSchedules = schedules.filter(s => s.examId === examId);
-    const classIds = [...new Set(examSchedules.map(s => String(s.classId)))].filter(id => classes.some(c => c.id === id))
+    const classIds = [...new Set(examSchedules.map(s => String(s.classId)))].filter(id => classes.some(c => c.id === id && c.shift === selectedShift?.name))
         .sort((a, b) => String(classes.find(c => c.id === a)?.name).localeCompare(String(classes.find(c => c.id === b)?.name)));
     const sitting = students.filter(s => s.status === "Active" && classIds.includes(s.classId)).length;
     const capacity = available.filter(r => picked.has(r.id)).reduce((a, r) => a + Number(r.capacity || 0), 0);
@@ -45,12 +49,13 @@ export default function ExamSeatingPage() {
     const nameOf = (id: string) => students.find(s => s.id === id)?.name || id;
     const className = (id: string) => classes.find(c => c.id === id)?.name || id;
     const staffName = (id: string) => teachers.find(t => t.id === id)?.name || String(staff.find(s => s.id === id)?.name || "");
-    const data = { examName: `${exam?.name || ""} ${exam?.termName || ""}`.trim(), classes, students, schedules: examSchedules, seats: mine, staffName };
+    const rollNo = (studentId: string, classId?: string) => String(enrollments.find(e => e.studentId === studentId && (!classId || e.classId === classId) && e.status === "Active")?.rollNo || "—");
+    const data = { examName: `${exam?.name || ""} ${exam?.termName || ""}`.trim(), classes, students, schedules: examSchedules, seats: mine, staffName, rollNo };
 
     const columns: Column<Seat>[] = [
         { key: "room", header: "Room", render: s => <b>{s.room}</b> },
         { key: "seat", header: "Seat", align: "center" },
-        { key: "studentId", header: "Admission No", render: s => <span className="record-id">{s.studentId}</span> },
+        { key: "studentId", header: "Roll No", value: s => rollNo(s.studentId, s.classId), render: s => <span className="record-id">{rollNo(s.studentId, s.classId)}</span> },
         { key: "student", header: "Student", value: s => nameOf(s.studentId), render: s => <b>{nameOf(s.studentId)}</b> },
         { key: "classId", header: "Class", value: s => className(s.classId) },
     ];
@@ -62,7 +67,7 @@ export default function ExamSeatingPage() {
         setBusy(true);
         try {
             const response = await axiosInstance.post(`/school/exams/${apiOf(exam)}/seating`, {
-                room_ids: available.filter(r => picked.has(r.id)).map(apiOf), class_ids: classIds.map(id => apiOf(classes.find(c => c.id === id))), mode,
+                room_ids: available.filter(r => picked.has(r.id)).map(apiOf), class_ids: classIds.map(id => apiOf(classes.find(c => c.id === id))),
             });
             await examSeating.load(true);
             toast.success(response.data?.message || "Students seated");
@@ -73,8 +78,7 @@ export default function ExamSeatingPage() {
     const needSeats = () => { if (!mine.length) { toast.error("Seat the students first."); return false; } return true; };
 
     return <div className="operations-page">
-        <PageHead title="Exam Seating" description="Seat the students of every class in exam rooms, then print one sheet per class, the room lists and the student exam cards." onExport={exportView} onRefresh={() => void examSeating.load(true)}>
-            <button className="btn btn-secondary" onClick={() => needSeats() && void printClassSheets(classIds, data)}><Icon name="printer" size={16}/> Class Sheets</button>
+        <PageHead title="Exam Seating" description="Choose rooms, seat students automatically, then print room lists, the hall summary or exam cards." onExport={exportView} onRefresh={() => void examSeating.load(true)}>
             <button className="btn btn-secondary" onClick={() => needSeats() && void printRoomLists(data)}><Icon name="printer" size={16}/> Room Lists</button>
             <button className="btn btn-secondary" onClick={() => needSeats() && void printHallSummary(data)}><Icon name="printer" size={16}/> Hall Summary</button>
             <button className="btn btn-secondary" onClick={() => needSeats() && void printStudentCards(classIds, data)}><Icon name="printer" size={16}/> Exam Cards</button>
@@ -82,12 +86,10 @@ export default function ExamSeatingPage() {
         <ModuleTabs group="exams"/>
         <section className="panel filter-card">
             <label>Exam<select value={examId} onChange={e => setExamId(e.target.value)}>{exams.map(e => <option key={e.id} value={e.id}>{e.name} · {e.termName}</option>)}</select></label>
-            <label>Seating<select value={mode} onChange={e => setMode(e.target.value as "mixed" | "by_class")}>
-                <option value="mixed">Mix classes (neighbours from different classes)</option>
-                <option value="by_class">Class by class</option>
-            </select></label>
+            <label>Shift<select value={shiftId} onChange={e => setShiftId(e.target.value)}><option value="">Select shift</option>{shifts.filter(shift => shift.status === "Active").map(shift => <option key={shift.id} value={shift.id}>{shift.name}</option>)}</select></label>
+            <div className="filter-meta"><span>Seating <b>Mixed classes</b></span></div>
             <div className="filter-meta"><span>Classes <b>{classIds.length}</b></span><span>Students <b>{sitting}</b></span><span>Seats chosen <b className={capacity < sitting ? "gen-warning" : ""}>{capacity}</b></span></div>
-            <button className="btn btn-primary" disabled={busy || !classIds.length} onClick={() => void seat()}><Icon name="users" size={15}/> {busy ? "Seating…" : mine.length ? "Seat Again" : "Seat Students"}</button>
+            <button className="btn btn-primary" disabled={busy || !shiftId || !classIds.length} onClick={() => void seat()}><Icon name="users" size={15}/> {busy ? "Seating…" : mine.length ? "Seat Again" : "Seat Students"}</button>
         </section>
         <section className="panel" style={{ padding: 16, marginBottom: 16 }}>
             <div className="field"><span>Exam rooms (seats = room capacity)</span>

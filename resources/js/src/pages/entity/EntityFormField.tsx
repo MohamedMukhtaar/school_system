@@ -26,7 +26,7 @@ export default function EntityFormField({ field, value, options, tableChoices, e
         // the value is fixed once saved: show it, but it cannot be changed here
         const shown = tableChoices?.find(o => o.value === value)?.label
             ?? (field.type === "money" && value !== "" ? money(Number(value)) : value);
-        return <label className={`field ${field.full ? "full" : ""}`}>
+        return <label className={`field field-${field.key} ${field.full ? "full" : ""}`}>
             <span>{field.label}</span>
             <input readOnly disabled value={String(shown || "—")}/>
             {firstLocked && <small className="field-hint">{field.lockOnEdit}</small>}
@@ -37,7 +37,7 @@ export default function EntityFormField({ field, value, options, tableChoices, e
         ? "number"
         : field.type && INPUT_TYPES.includes(field.type) ? field.type : "text";
 
-    return <label className={`field ${field.full ? "full" : ""}`}>
+    return <label className={`field field-${field.key} ${field.full ? "full" : ""}`}>
         <span>{field.label}{field.required && <i> *</i>}</span>
         {options
             ? options.length > 12

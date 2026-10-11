@@ -13,7 +13,7 @@ export function BarList({ items, max, suffix = "", decimals = 0 }: { items: Char
     </div>)}{!items.length && <p className="chart-empty">No data for the selected filters.</p>}</div>;
 }
 
-const toneColors = ["#fe9f43", "#1b2b53", "#5b9e8e", "#5148e8", "#e96767", "#9aa3ad"];
+const toneColors = ["#2563eb", "#0f766e", "#64748b", "#7c3aed", "#dc2626", "#94a3b8"];
 
 /** Donut chart drawn with a conic gradient. */
 export function Donut({ items, center, caption }: { items: ChartItem[]; center: React.ReactNode; caption?: string }) {

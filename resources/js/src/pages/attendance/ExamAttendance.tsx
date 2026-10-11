@@ -10,12 +10,15 @@ import ExamAttendanceSheet from "./ExamAttendanceSheet";
 /** Exam Attendance (table exam_attendance): who sat each scheduled exam paper. Separate from the daily attendance. */
 export default function ExamAttendance() {
     const { db } = useDb();
-    const { exams, examSchedules, students, classes, examAttendance } = db;
+    const { exams, examSchedules, students, classes, shifts, examAttendance } = db;
     // start on an exam that has papers scheduled
     const firstScheduled = exams.find(e => examSchedules.some(s => s.examId === e.id))?.id || exams[0]?.id || "";
     const [examId, setExamId] = useState(firstScheduled);
     useEffect(() => { if (!examId && firstScheduled) setExamId(firstScheduled); }, [examId, firstScheduled]);
-    const schedules = useMemo(() => examSchedules.filter(s => s.examId === examId), [examSchedules, examId]);
+    const [shiftId, setShiftId] = useState(shifts.find(shift => shift.status === "Active")?.id || "");
+    const selectedShift = shifts.find(shift => shift.id === shiftId);
+    useEffect(() => { if (!shifts.some(shift => shift.id === shiftId)) setShiftId(shifts.find(shift => shift.status === "Active")?.id || ""); }, [shifts.length]); // eslint-disable-line react-hooks/exhaustive-deps
+    const schedules = useMemo(() => examSchedules.filter(s => s.examId === examId && classes.some(c => c.id === s.classId && c.shift === selectedShift?.name)), [examSchedules, examId, classes, selectedShift?.name]);
     const [scheduleId, setScheduleId] = useState("");
     useEffect(() => {
         if (!schedules.some(s => s.id === scheduleId)) setScheduleId(schedules[0]?.id || "");
@@ -56,6 +59,7 @@ export default function ExamAttendance() {
                     {exams.map(exam => <option key={exam.id} value={exam.id}>{exam.name}</option>)}
                 </select>
             </label>
+            <label>Shift<select value={shiftId} onChange={e => setShiftId(e.target.value)}><option value="" disabled>Select shift</option>{shifts.filter(shift => shift.status === "Active").map(shift => <option key={shift.id} value={shift.id}>{shift.name}</option>)}</select></label>
             <label>Exam Schedule
                 <select value={scheduleId} onChange={e => setScheduleId(e.target.value)}>
                     <option value="">Select a paper</option>

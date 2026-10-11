@@ -3,12 +3,12 @@ import StatusBadge from "../../components/StatusBadge";
 import type { Column } from "../../components/DataTable";
 import type { Attendance as AttendanceRecord, Student } from "../../lib/schoolData";
 
-export type RegisterRow = { id: string; name: string; marks: Record<string, string>; present: number; absent: number; rate: number };
+export type RegisterRow = { id: string; rollNo: string; name: string; marks: Record<string, string>; present: number; absent: number; rate: number };
 
 const dayHeader = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-US", { day: "2-digit", month: "short" });
 
 /** Attendance register of a class: the last 10 recorded days per student, with totals and rate. */
-export function useAttendanceRegister(attendance: AttendanceRecord[], classId: string, roster: Student[], version: number) {
+export function useAttendanceRegister(attendance: AttendanceRecord[], classId: string, roster: Student[], rollNumbers: Record<string, string>, version: number) {
     const sessions = useMemo(() => [...new Map(attendance.filter(a => a.classId === classId).map(a => [`${a.date}|${a.period}`, { date: a.date, period: a.period, subject: a.subject || "" }])).values()]
         .sort((a, b) => `${a.date}|${a.period}`.localeCompare(`${b.date}|${b.period}`)).slice(-10), [attendance, classId]);
 
@@ -17,15 +17,17 @@ export function useAttendanceRegister(attendance: AttendanceRecord[], classId: s
         const present = mine.filter(a => a.status === "Present" || a.status === "Late").length;
         return {
             id: s.id,
+            rollNo: rollNumbers[s.id] || "",
             name: s.name,
             marks: Object.fromEntries(sessions.map(session => { const key = `${session.date}|${session.period}`; return [key, mine.find(a => a.date === session.date && a.period === session.period)?.status || ""]; })),
             present,
             absent: mine.filter(a => a.status === "Absent").length,
             rate: mine.length ? present / mine.length * 100 : 0,
         };
-    }), [roster, sessions, version]); // eslint-disable-line react-hooks/exhaustive-deps
+    }), [roster, sessions, rollNumbers, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const registerColumns: Column<RegisterRow>[] = [
+        { key: "rollNo", header: "Roll No", align: "center" },
         { key: "id", header: "Admission No", render: r => <span className="record-id">{r.id}</span> },
         { key: "name", header: "Student", render: r => <b className="text-title">{r.name}</b> },
         ...sessions.map(session => {

@@ -3,18 +3,23 @@ import { ACADEMIC_YEAR, collectionApi, isRemote, reloadCollection } from "../sch
 import { choice, currentYear, status, unique, year } from "./helpers";
 import { PATHS } from "./groups";
 import type { EntityConfig } from "./types";
+import { createElement } from "react";
+import PrintClassList from "../../pages/enrollments/PrintClassList";
 
 export const studentEnrollmentsModule: EntityConfig = {
     key: "enrollments", path: PATHS.studentEnrollments, group: "enrollments", title: "Student Enrollments", singular: "Student Enrollment",
-    description: "The class of each student in each academic year.",
+    description: "Read-only class placement history. Use Add Student, Change Class or Promote Class to change it.",
+    readOnly: true,
+    headerActions: () => createElement(PrintClassList),
     idMode: "auto", idPrefix: "ENR-", idLabel: "Enrollment ID",
     fields: [
         currentYear,
         { key: "studentId", label: "Student", required: true, type: "select", choices: choice.students },
         { key: "classId", label: "Class", required: true, type: "select", choices: choice.classes, formChoices: choice.classesInYear, dependsOn: "academicYear", filter: true },
         { key: "rollNo", label: "Roll Number", type: "number", min: 1 },
-        status(["Active", "Promoted", "Transferred", "Graduated", "Inactive"]),
+        status(["Active", "Promoted", "Transferred", "Graduated"]),
     ],
+    extraColumns: db => [{ key: "level", header: "Level", value: row => db.classes.find(schoolClass => schoolClass.id === row.classId)?.level || "—" }],
     validate: (row, db, editingId) => {
         const errors = unique(db, "enrollments", row, editingId, ["studentId", "academicYear"], "This student already has a class for that academic year.");
         const cls = db.classes.find(c => c.id === row.classId);

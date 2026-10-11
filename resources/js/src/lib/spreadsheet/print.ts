@@ -12,8 +12,8 @@ export const openPrint = (title: string, body: string, landscape = false) => {
     const doc = frame.contentDocument!;
     doc.open();
     doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
-        @page{size:A4 ${landscape ? "landscape" : "portrait"};margin:14mm}
-        *{box-sizing:border-box}body{font:11px/1.45 Inter,Segoe UI,Arial,sans-serif;color:#1b2850;margin:0}
+        @page{size:A4 ${landscape ? "landscape" : "portrait"};margin:0}
+        *{box-sizing:border-box}body{font:11px/1.45 Inter,Segoe UI,Arial,sans-serif;color:#1b2850;margin:0;padding:14mm}
         .print-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #fe9f43;padding-bottom:10px;margin-bottom:14px}
         .print-head h1{font-size:18px;margin:0 0 3px}.print-head p{margin:0;color:#637381}
         .print-meta{text-align:right;color:#637381;font-size:10px}
@@ -27,7 +27,10 @@ export const openPrint = (title: string, body: string, landscape = false) => {
     if (doc.readyState === "complete") setTimeout(run, 150); else frame.onload = run;
 };
 
-export const printHeader = (title: string, subtitle = "") => `<div class="print-head"><div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(subtitle)}</p></div><div class="print-meta"><b>School Management System</b><br/>Generated ${new Date().toLocaleString()}</div></div>`;
+export const printHeader = (title: string, subtitle = "") => {
+    const schoolName = document.querySelector<HTMLImageElement>(".organization-logo")?.alt || document.title || "School";
+    return `<div class="print-head"><div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(subtitle)}</p></div><div class="print-meta"><b>${escapeHtml(schoolName)}</b><br/>Generated ${new Date().toLocaleString()}</div></div>`;
+};
 
 export const printTableHtml = (sheet: Sheet) => `<table><thead><tr>${sheet.headers.map(h => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${sheet.rows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 

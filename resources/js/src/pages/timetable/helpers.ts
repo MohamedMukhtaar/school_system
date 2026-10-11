@@ -1,4 +1,4 @@
-import { PERIODS, SchoolClass, Slot, Teacher } from "../../lib/schoolData";
+import { PERIODS, Rec, SchoolClass, Slot, Teacher } from "../../lib/schoolData";
 
 export type Mode = "class" | "teacher" | "master" | "workload";
 
@@ -14,7 +14,7 @@ export const periodIndex = (value: string) => {
     return ordinal >= 1 && ordinal <= teachable.length ? teachable[ordinal - 1].index : -1;
 };
 
-export const findConflicts = (slot: Slot, slots: Slot[], classes: SchoolClass[], teachers: Teacher[]) => {
+export const findConflicts = (slot: Slot, slots: Slot[], classes: SchoolClass[], teachers: Teacher[], teacherClasses: Rec[] = []) => {
     const same = slots.filter(s => s.id !== slot.id && s.day === slot.day && s.period === slot.period);
     const problems: string[] = [];
     const cls = (id: string) => classes.find(c => c.id === id)?.name || id;
@@ -27,6 +27,17 @@ export const findConflicts = (slot: Slot, slots: Slot[], classes: SchoolClass[],
     if (slot.room) {
         const r = same.find(s => s.room === slot.room);
         if (r) problems.push(`Room conflict: ${slot.room} is used by ${cls(r.classId)} (${r.subject}).`);
+    }
+    const assignment = teacherClasses.find(item => item.status !== "Inactive"
+        && item.academicYear === slot.academicYear && item.classId === slot.classId
+        && item.subject === slot.subject && item.teacherId === slot.teacherId);
+    if (assignment?.periods) {
+        const used = slots.filter(s => s.id !== slot.id && s.status !== "Inactive"
+            && s.academicYear === slot.academicYear && s.term === slot.term
+            && s.classId === slot.classId && s.subject === slot.subject && s.teacherId === slot.teacherId).length;
+        if (used >= Number(assignment.periods)) {
+            problems.push(`Weekly allocation reached: this teacher is assigned ${assignment.periods} periods for ${cls(slot.classId)} · ${slot.subject}. Increase Weekly Periods in Teacher Classes first.`);
+        }
     }
     return problems;
 };

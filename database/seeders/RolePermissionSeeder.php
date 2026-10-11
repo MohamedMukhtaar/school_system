@@ -38,6 +38,7 @@ class RolePermissionSeeder extends Seeder
 
             // settings
             'manage settings',
+            'manage payment gateway',
 
 
             // reports

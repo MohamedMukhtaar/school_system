@@ -2,11 +2,11 @@ import { Account, balanceOf, useAccounts, useIncomes, useTransfers, useWaafi } f
 
 export type Tab = "accounts" | "transfer" | "income" | "waafi";
 
-export const TABS: { id: Tab; label: string }[] = [
-    { id: "accounts", label: "Accounts" },
-    { id: "transfer", label: "Money Transfer" },
-    { id: "income", label: "Other Income" },
-    { id: "waafi", label: "WAAFI" },
+export const TABS: { id: Tab; label: string; permission: string }[] = [
+    { id: "accounts", label: "Accounts", permission: "view accounts" },
+    { id: "transfer", label: "Money Transfer", permission: "view account transfers" },
+    { id: "income", label: "Other Income", permission: "view other income" },
+    { id: "waafi", label: "WAAFI", permission: "manage payment gateway" },
 ];
 
 /** Shared ledger state so every tab sees the same balances. */

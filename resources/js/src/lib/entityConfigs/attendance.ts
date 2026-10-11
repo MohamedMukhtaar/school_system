@@ -7,7 +7,7 @@ import type { EntityConfig } from "./types";
 const days = (start: unknown, end: unknown) => Math.max(1, Math.round((new Date(String(end)).getTime() - new Date(String(start)).getTime()) / 86400000) + 1);
 
 export const leaveRequestsModule: EntityConfig = {
-    dateFilter: "startDate", key: "leaves", path: PATHS.leaveRequests, group: "attendance", title: "Leave Requests", singular: "Leave Request",
+    dateFilter: "startDate", key: "leaves", path: PATHS.leaveRequests, group: "staff", title: "Leave Requests", singular: "Leave Request",
     description: "Leave applications from students and staff.",
     idMode: "auto", idPrefix: "LV-", idLabel: "Request ID",
     fields: [
@@ -18,7 +18,10 @@ export const leaveRequestsModule: EntityConfig = {
         status(["Pending", "Approved", "Rejected"]),
         { key: "reason", label: "Reason", type: "textarea", full: true },
     ],
-    extraColumns: () => [{ key: "days", header: "Days", align: "center", value: r => days(r.startDate, r.endDate) }],
+    extraColumns: () => [
+        { key: "days", header: "Days", align: "center", value: r => days(r.startDate, r.endDate) },
+        { key: "approvedBy", header: "Approved By", value: r => r.approvedBy || "—" },
+    ],
     validate: endAfterStart("startDate", "endDate", "End date"),
 };
 

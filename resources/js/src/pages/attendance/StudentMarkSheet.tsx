@@ -6,6 +6,7 @@ import { STUDENT_STATUSES, StudentMarks } from "./helpers";
 type Props = {
     title: ReactNode;
     roster: Student[];
+    rollNumbers: Record<string, string>;
     marks: StudentMarks;
     setMarks: (marks: StudentMarks) => void;
     recorded: number;
@@ -14,7 +15,7 @@ type Props = {
 };
 
 /** Marking sheet of a class for one date: a status radio per student and an optional remark. */
-export default function StudentMarkSheet({ title, roster, marks, setMarks, recorded, saving, onSave }: Props) {
+export default function StudentMarkSheet({ title, roster, rollNumbers, marks, setMarks, recorded, saving, onSave }: Props) {
     const markAllPresent = () => setMarks(Object.fromEntries(roster.map(s => [s.id, { status: "Present", remark: marks[s.id]?.remark || "" }])));
 
     return <section className="panel template-datatable">
@@ -30,6 +31,7 @@ export default function StudentMarkSheet({ title, roster, marks, setMarks, recor
                 <thead>
                     <tr>
                         <th>#</th>
+                        <th>Roll No</th>
                         <th>Admission No</th>
                         <th>Student</th>
                         {STUDENT_STATUSES.map(s => <th key={s} className="align-center">{s}</th>)}
@@ -39,6 +41,7 @@ export default function StudentMarkSheet({ title, roster, marks, setMarks, recor
                 <tbody>
                     {roster.map((s, i) => <tr key={s.id}>
                         <td>{i + 1}</td>
+                        <td><b>{rollNumbers[s.id] || "—"}</b></td>
                         <td><span className="record-id">{s.id}</span></td>
                         <td><b className="text-title">{s.name}</b></td>
                         {STUDENT_STATUSES.map(status => <td key={status} className="align-center">
@@ -58,7 +61,7 @@ export default function StudentMarkSheet({ title, roster, marks, setMarks, recor
                                 placeholder="Optional"/>
                         </td>
                     </tr>)}
-                    {!roster.length && <tr><td colSpan={8} className="dt-empty"><b>No active students in this class.</b></td></tr>}
+                    {!roster.length && <tr><td colSpan={9} className="dt-empty"><b>No active students in this class.</b></td></tr>}
                 </tbody>
             </table>
         </div>

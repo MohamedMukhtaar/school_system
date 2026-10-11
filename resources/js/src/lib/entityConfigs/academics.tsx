@@ -97,7 +97,7 @@ export const classesModule: EntityConfig = {
         { key: "shift", label: "Shift", type: "select", choices: choice.shifts, filter: true },
         { key: "capacity", label: "Capacity", type: "number", min: 1, max: 200, default: "35" },
         { key: "order", label: "Display Order", type: "number", min: 0, default: "0" },
-        status(),
+        { ...status(), generated: true },
         { key: "description", label: "Description", type: "textarea", full: true },
     ],
     extraColumns: db => [{

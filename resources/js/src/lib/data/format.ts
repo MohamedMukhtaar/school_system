@@ -6,7 +6,7 @@ export const localIso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1,
 const today = () => localIso(new Date());
 
 export const gradeFor = (percent: number, bands: GradeBand[]) =>
-    bands.find(b => percent >= b.min && percent <= b.max + 0.999) || bands[bands.length - 1];
+    bands.find(b => percent >= b.min && percent <= b.max + 0.999) || bands[bands.length - 1] || { id: "—", min: 0, max: 100, point: 0, remark: "Not graded" };
 
 export const nextId = (prefix: string, rows: Row[], size = 3) => {
     const max = rows.reduce((top, row) => {

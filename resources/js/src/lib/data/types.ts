@@ -5,7 +5,7 @@ export type Status = "Active" | "Inactive";
 export type Student = {
     id: string; name: string; gender: "Male" | "Female"; pob?: string; bloodGroup?: string; parentId?: string; addressId?: string;
     level?: string; guardianPhone?: string; classId: string; dob: string; guardian: string; phone: string;
-    email: string; address: string; admissionDate: string; status: Status | "Graduated"; photo?: string;
+    email: string; address: string; admissionDate: string; status: Status | "Graduated" | "Transferred" | "Dropped"; photo?: string;
     motherName?: string; motherPhone?: string; busFee?: number;
     statusReason?: string; statusDate?: string; updatedBy?: string;
 };

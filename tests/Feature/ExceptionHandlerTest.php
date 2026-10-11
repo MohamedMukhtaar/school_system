@@ -15,15 +15,15 @@ class ExceptionHandlerTest extends TestCase
         parent::setUp();
 
         // Create test routes for demonstration
-        Route::get('/test/404', function () {
+        Route::post('/test/404', function () {
             abort(404);
         });
 
-        Route::get('/test/403', function () {
+        Route::post('/test/403', function () {
             abort(403, 'Custom forbidden message');
         });
 
-        Route::get('/test/500', function () {
+        Route::post('/test/500', function () {
             throw new \Exception('Test server error');
         });
 
@@ -38,7 +38,7 @@ class ExceptionHandlerTest extends TestCase
     /** @test */
     public function it_handles_404_errors_with_consistent_format()
     {
-        $response = $this->getJson('/test/404');
+        $response = $this->postJson('/test/404');
 
         $response->assertStatus(404)
                  ->assertJsonStructure([
@@ -56,7 +56,7 @@ class ExceptionHandlerTest extends TestCase
     /** @test */
     public function it_handles_403_errors_with_consistent_format()
     {
-        $response = $this->getJson('/test/403');
+        $response = $this->postJson('/test/403');
 
         $response->assertStatus(403)
                  ->assertJsonStructure([
@@ -99,7 +99,7 @@ class ExceptionHandlerTest extends TestCase
     /** @test */
     public function it_handles_server_errors_with_consistent_format()
     {
-        $response = $this->getJson('/test/500');
+        $response = $this->postJson('/test/500');
 
         $response->assertStatus(500)
                  ->assertJsonStructure([

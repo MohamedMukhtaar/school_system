@@ -91,7 +91,8 @@ class SchoolRecordHooks
                         $status = match ($row->status) { 'graduated' => 'graduated', 'transferred' => 'transferred', 'inactive', 'dropped' => 'inactive', default => 'active' };
                         $enrollment = StudentEnrollment::firstOrNew(['student_id' => $row->id, 'academic_year_id' => $class->academic_year_id]);
                         if (! $enrollment->exists) {
-                            $enrollment->roll_no = (string) (StudentEnrollment::where('class_id', $class->id)->count() + 1);
+                            $highest = (int) StudentEnrollment::where('class_id', $class->id)->selectRaw('MAX(CAST(roll_no AS UNSIGNED)) AS max_roll')->value('max_roll');
+                            $enrollment->roll_no = (string) ($highest + 1);
                             $enrollment->enrolled_date = $row->admission_date ?? now()->toDateString();
                         }
                         $enrollment->fill(['class_id' => $class->id, 'status' => $status])->save();

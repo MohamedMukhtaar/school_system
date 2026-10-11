@@ -11,10 +11,14 @@
 .btn-sm{padding:5px 10px;font-size:12px}
 .gen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 .gen-sessions{display:grid;gap:8px;margin-top:6px}
-.gen-sessions .gen-session{display:flex;gap:8px;align-items:center}
-.gen-sessions .gen-session input{max-width:130px}
+.gen-sessions .gen-session{display:flex;gap:8px;align-items:center;width:100%}
+.gen-sessions .gen-session b{min-width:58px}
+.gen-sessions .gen-session input{flex:1 1 0;max-width:none;min-width:0}
+.gen-session-remove{display:inline-grid;place-items:center;flex:0 0 34px;width:34px;height:34px;margin-left:4px;padding:0;border:1px solid #dc2626;border-radius:4px;background:#dc2626;color:#fff;font-size:20px;font-weight:600;line-height:1;cursor:pointer}
+.gen-session-remove:hover{border-color:#b91c1c;background:#b91c1c;color:#fff}
 .gen-check-list{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px;border:1px solid var(--dp-border);border-radius:8px;max-height:160px;overflow:auto}
 .gen-check-list label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--dp-title)}
+.gen-check-list input[type="checkbox"]{flex:0 0 16px;width:16px;min-width:16px;max-width:16px;height:16px;min-height:16px;max-height:16px;padding:0;border-radius:2px;aspect-ratio:1}
 .gen-summary{margin-top:12px;padding:10px 14px;border-radius:8px;background:var(--dp-light);color:var(--dp-body);font-size:13px}
 .gen-summary b{color:var(--dp-title)}
 .gen-warning{color:#b54708}

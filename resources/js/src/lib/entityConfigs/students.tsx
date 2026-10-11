@@ -11,6 +11,7 @@ export const studentsModule: EntityConfig = {
     fields: [
         { key: "name", label: "Full Name", required: true, aliases: ["student name", "name"] },
         { key: "phone", label: "Phone", aliases: ["phone", "mobile"] },
+        { key: "email", label: "Email", type: "email" },
         { key: "gender", label: "Gender", required: true, type: "select", options: genders, filter: true },
         { key: "dob", label: "Date of Birth", type: "date", aliases: ["dob", "birth date"] },
         { key: "pob", label: "Place of Birth", aliases: ["pob", "birth place"] },
@@ -20,10 +21,13 @@ export const studentsModule: EntityConfig = {
         { key: "admissionDate", label: "Admission Date", type: "date", default: () => todayIso() },
         { key: "motherName", label: "Mother Name" },
         { key: "motherPhone", label: "Mother Phone" },
-        { key: "busFee", label: "Bus Fee", type: "money", min: 0, default: "0" },
+        { key: "busFee", label: "Bus Fee", type: "money", min: 0, default: "0", feature: "school.uses_bus" },
         { key: "level", label: "Level", required: true, type: "select", choices: choice.levels, filter: true, aliases: ["level", "grade"] },
-        { key: "classId", label: "Class", required: true, type: "select", choices: choice.classes, filter: true, aliases: ["class name", "class code"] },
-        status(["Active", "Inactive", "Graduated"]),
+        { key: "classId", label: "Class", required: true, type: "select", choices: choice.classes, dependsOn: "level", formChoices: (db, values) => choice.classes(db).filter(option => {
+            const schoolClass = db.classes.find(item => item.id === option.value);
+            return schoolClass?.level === values.level && schoolClass.academicYear === ACADEMIC_YEAR;
+        }), filter: true, aliases: ["class name", "class code"] },
+        status(["Active", "Inactive", "Graduated", "Transferred", "Dropped"]),
     ],
     // the class must be in the chosen level; guardian name and address text are kept for reports
     validate: (row, db) => {

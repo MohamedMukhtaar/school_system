@@ -20,7 +20,7 @@ export const classes = new RemoteStore<RemoteRow>({
     }),
 });
 
-const STUDENT_STATUS: Record<string, string> = { active: "Active", graduated: "Graduated" };
+const STUDENT_STATUS: Record<string, string> = { active: "Active", graduated: "Graduated", transferred: "Transferred", dropped: "Dropped" };
 export const students = new RemoteStore<RemoteRow>({
     resource: "students",
     deps: () => [classes, parents, addresses],

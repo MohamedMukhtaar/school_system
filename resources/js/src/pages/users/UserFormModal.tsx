@@ -1,45 +1,80 @@
 import Modal from "../../components/Modal";
 import { IRole } from "../../types";
 import { UserFormState } from "./useUserForm";
+import { useDb } from "../../lib/schoolData";
 
-/** Add / edit user modal. */
+/** Add / edit a login. Teacher identity is always sourced from the linked staff record. */
 export default function UserFormModal({ state, roles }: { state: UserFormState; roles?: IRole[] }) {
-    const { modalOpen, closeModal, editing, save, formDirty, form, update, submit, uploadImage } = state;
+    const { modalOpen, closeModal, editing, save, formDirty, form, update, updateFields, submit, uploadImage } = state;
+    const { db } = useDb();
+    const selectedRole = roles?.find(role => String(role.id) === form.role_id);
+    const isTeacherRole = selectedRole?.name?.toLowerCase() === "teacher";
+    const selectedTeacher = db.teachers.find(item => String((item as typeof item & { apiId?: number }).apiId || item.id) === form.linked_staff_id);
+    const teacherHasName = !!selectedTeacher?.name?.trim();
+    const teacherHasEmail = !!selectedTeacher?.email?.trim();
+    const teacherHasPhone = !!selectedTeacher?.phone?.trim();
+    const teacherHasImage = !!selectedTeacher?.photo;
+
+    const selectTeacher = (staffId: string) => {
+        const teacher = db.teachers.find(item => String((item as typeof item & { apiId?: number }).apiId || item.id) === staffId);
+        updateFields({
+            linked_staff_id: staffId,
+            name: teacher?.name || "",
+            email: teacher?.email || "",
+            phone: teacher?.phone || "",
+            profile_image: teacher?.photo || "",
+        });
+    };
 
     return <Modal open={modalOpen} onClose={closeModal} title={editing ? "Edit User" : "Add User"} footer={<>
         <button className="btn btn-cancel" onClick={closeModal}>Cancel</button>
         <button className="btn btn-primary" form="user-form" disabled={save.isPending || !formDirty}>{save.isPending ? "Saving..." : editing ? "Save Changes" : "Add User"}</button>
     </>}>
         <form id="user-form" className="form-grid clean-form" onSubmit={submit}>
-            <div className="image-upload-row full">
-                <div className="image-placeholder">{form.profile_image ? <img src={form.profile_image} alt="User preview"/> : <><span>+</span>Add Image</>}</div>
-                <div>
-                    <label className="upload-button">Upload Image<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={uploadImage}/></label>
-                    {form.profile_image && <button type="button" className="text-button" onClick={() => update("profile_image", "")}>Remove</button>}
-                    <p>JPEG, PNG or WebP up to 2 MB</p>
-                </div>
-            </div>
-            <label className="field full"><span>Full Name <i>*</i></span><input required value={form.name} onChange={e => update("name", e.target.value)}/></label>
-            <label className="field full"><span>Email <i>*</i></span><input required type="email" value={form.email} onChange={e => update("email", e.target.value)}/></label>
-            <label className="field"><span>Phone</span><input value={form.phone} onChange={e => update("phone", e.target.value)}/></label>
-            <label className="field">
+            <label className="field full">
                 <span>Role <i>*</i></span>
-                <select required value={form.role_id} onChange={e => update("role_id", e.target.value)}>
-                    <option value="">Select</option>
+                <select required value={form.role_id} onChange={event => updateFields({ role_id: event.target.value, linked_staff_id: "" })}>
+                    <option value="">Select role</option>
                     {roles?.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
                 </select>
             </label>
-            <label className="field full">
+
+            {isTeacherRole && <label className="field full">
+                <span>Teacher <i>*</i></span>
+                <select required value={form.linked_staff_id} onChange={event => selectTeacher(event.target.value)}>
+                    <option value="">Select teacher</option>
+                    {db.teachers
+                        .filter(teacher => !teacher.userId || teacher.userId === String(editing?.id || ""))
+                        .map(teacher => <option key={teacher.id} value={String((teacher as typeof teacher & { apiId?: number }).apiId || teacher.id)}>
+                            {teacher.name} · {teacher.id}{teacher.email ? ` · ${teacher.email}` : ""}
+                        </option>)}
+                </select>
+                <small className="field-hint">Name, email, phone and image come from the selected teacher record.</small>
+            </label>}
+
+            <label className="field full"><span>Full Name <i>*</i></span><input required disabled={isTeacherRole && teacherHasName} value={form.name} onChange={event => update("name", event.target.value)}/></label>
+            <label className="field full"><span>Email / Login <i>*</i></span><input required disabled={isTeacherRole && teacherHasEmail} type="email" value={form.email} onChange={event => update("email", event.target.value)}/></label>
+            <label className="field full"><span>Phone {isTeacherRole && <i>*</i>}</span><input required={isTeacherRole} disabled={isTeacherRole && teacherHasPhone} value={form.phone} onChange={event => update("phone", event.target.value)}/></label>
+            <label className="field">
                 <span>Status</span>
-                <select value={form.status} onChange={e => update("status", e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option></select>
+                <select value={form.status} onChange={event => update("status", event.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option></select>
+            </label>
+            <label className="field user-image-field">
+                <span>Profile Image</span>
+                <span className="user-image-control">
+                    <span className="user-image-preview">{form.profile_image ? <img src={form.profile_image} alt="User preview"/> : "+"}</span>
+                    {(!isTeacherRole || !teacherHasImage) && <span className="user-image-button">Choose Image<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={uploadImage}/></span>}
+                    {isTeacherRole && teacherHasImage && <small>Teacher image</small>}
+                    {form.profile_image && (!isTeacherRole || !teacherHasImage) && <button type="button" className="text-button" onClick={() => update("profile_image", "")}>Remove</button>}
+                </span>
             </label>
             <label className="field">
                 <span>Password {!editing && <i>*</i>}</span>
-                <input required={!editing} minLength={8} type="password" value={form.password} onChange={e => update("password", e.target.value)}/>
+                <input required={!editing} minLength={8} type="password" value={form.password} onChange={event => update("password", event.target.value)}/>
             </label>
             <label className="field">
                 <span>Confirm Password {!editing && <i>*</i>}</span>
-                <input required={!editing} type="password" value={form.password_confirmation} onChange={e => update("password_confirmation", e.target.value)}/>
+                <input required={!editing} type="password" value={form.password_confirmation} onChange={event => update("password_confirmation", event.target.value)}/>
             </label>
         </form>
     </Modal>;

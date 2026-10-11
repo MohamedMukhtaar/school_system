@@ -39,6 +39,8 @@ export type Field = {
     generated?: boolean;
     /** Cannot be changed once saved (shown read-only when editing), with the reason. */
     lockOnEdit?: string;
+    /** Optional school feature required before this field is shown everywhere. */
+    feature?: "school.uses_bus";
 };
 
 export type EntityConfig = {
@@ -70,6 +72,8 @@ export type EntityConfig = {
     hasDetails?: boolean;
     /** Extra buttons in the page header (e.g. Generate Schedule on Exam Schedules). */
     headerActions?: () => ReactNode;
+    /** Historical/derived registers can be viewed and exported but are changed only by their workflow. */
+    readOnly?: boolean;
     /** Date field offered as a From / To range in the filter bar. */
     dateFilter?: string;
 };

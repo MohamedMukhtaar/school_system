@@ -92,6 +92,7 @@ axiosInstance.interceptors.response.use(
     },
     (error: AxiosError): Promise<any> => {
         const statusCode = error.response?.status;
+        const backend = error.response?.data as { message?: string; errors?: unknown; status_code?: number } | undefined;
 
         // Handle specific error scenarios
         if (error.code === "ECONNABORTED") {
@@ -141,18 +142,12 @@ axiosInstance.interceptors.response.use(
 
         // Handle forbidden errors
         if (statusCode === 403) {
-            return Promise.reject({
-                message: "You do not have permission to perform this action.",
-                status: 403,
-            });
+            return Promise.reject({ ...backend, message: backend?.message || "You do not have permission to perform this action.", status: 403 });
         }
 
         // Handle not found errors
         if (statusCode === 404) {
-            return Promise.reject({
-                message: "The requested resource was not found.",
-                status: 404,
-            });
+            return Promise.reject({ ...backend, message: backend?.message || "The requested resource was not found.", status: 404 });
         }
 
         // Handle validation errors
@@ -167,10 +162,7 @@ axiosInstance.interceptors.response.use(
 
         // Handle server errors
         if (statusCode && statusCode >= 500) {
-            return Promise.reject({
-                message: "Server error. Please try again later.",
-                status: statusCode,
-            });
+            return Promise.reject({ ...backend, message: backend?.message || "Server error. Please try again later.", status: statusCode });
         }
 
         // Default error handling

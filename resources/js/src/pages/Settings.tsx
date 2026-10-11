@@ -10,11 +10,13 @@ import OrganizationSettings from "./settings/OrganizationSettings";
 import PaymentSettings from "./settings/PaymentSettings";
 import { useSearchParams } from "react-router-dom";
 import BranchSettings from "./settings/BranchSettings";
+import SchoolFeaturesSettings from "./settings/SchoolFeaturesSettings";
 import { saveSetting, useSetting } from "../lib/remote";
 
 const sections: {id:string;label:string;icon:IconName}[] = [
     {id:"organization",label:"Organization",icon:"building"},
     {id:"branches",label:"Branches",icon:"school"},
+    {id:"features",label:"School Features",icon:"settings"},
     {id:"roles",label:"Roles & Permissions",icon:"shield"},
     {id:"payment",label:"Payment Configurations",icon:"wallet"},
     {id:"grading",label:"Grading System",icon:"award"},
@@ -66,6 +68,7 @@ export default function Settings(){
             <main className="settings-content" key={active}>
                 {active==="organization"?<OrganizationSettings/>
                 :active==="branches"?<BranchSettings/>
+                :active==="features"?<SchoolFeaturesSettings/>
                 :active==="roles"?<Roles embedded/>
                 :active==="payment"?<PaymentSettings/>
                 :active==="grading"?<Grading/>
