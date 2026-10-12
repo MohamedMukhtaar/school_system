@@ -58,6 +58,7 @@ const schoolFeatureRoutes: RouteConfig[] = [
     { path: "/academics/class-timetable", element: page(<Timetable />), layout: "default" },
     { path: "/academics/teacher-timetable", element: page(<Timetable />), layout: "default" },
     { path: "/attendance/students", element: page(<Attendance />), layout: "default" },
+    { path: "/attendance/students/:classId", element: page(<Attendance />), layout: "default" },
     { path: "/attendance/staff", element: page(<Attendance />), layout: "default" },
     { path: PATHS.examAttendance, element: page(<Attendance />), layout: "default" },
     { path: PATHS.examResults, element: page(<Results />), layout: "default" },

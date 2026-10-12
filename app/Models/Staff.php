@@ -33,6 +33,7 @@ class Staff extends Model
         'last_name',
         'gender',
         'dob',
+        'pob',
         'phone',
         'email',
         'photo',

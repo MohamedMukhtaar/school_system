@@ -1,9 +1,10 @@
 import { PERIODS, Rec, SchoolClass, Slot, Teacher } from "../../lib/schoolData";
+import { TEACHABLE_PERIODS } from "../../lib/data/constants";
 
 export type Mode = "class" | "teacher" | "master" | "workload";
 
 /** The periods that can hold a lesson (breaks removed), with their index in PERIODS. */
-export const teachable = PERIODS.map((p, i) => ({ ...p, index: i })).filter(p => !p.isBreak);
+export const teachable = TEACHABLE_PERIODS;
 
 /** Resolves an imported period ("Period 1", "07:30 – 08:15" or "1") to its PERIODS index, or -1. */
 export const periodIndex = (value: string) => {

@@ -5,6 +5,7 @@ import SearchSelect from "../../components/SearchSelect";
 import { useDb } from "../../lib/schoolData";
 import { Award, ValueMode, employees, feeItemsFor, priceFor, siblingsOf, usePricing } from "../../lib/pricing";
 import { money, todayIso } from "../settings/settingsKit";
+import { localPhone } from "../../lib/entityConfigs/helpers";
 import { ModeSwitch } from "./controls";
 
 export type AwardForm = { studentId: string; schemeId: string; mode: ValueMode; value: string; linkedStaffId: string; startDate: string; endDate: string; note: string };
@@ -27,7 +28,7 @@ export default function AwardFormModal({ open, form, setForm, onClose, onSubmit 
     const siblings = form.studentId && scheme?.type === "Sibling Discount" ? siblingsOf(form.studentId) : [];
     const studentChoices = useMemo(() => db.students
         .filter(s => s.status === "Active")
-        .map(s => ({ value: s.id, label: s.name, hint: `${s.id} · ${db.classes.find(c => c.id === s.classId)?.name || s.classId}` })), [db.students, db.classes]);
+        .map(s => ({ value: s.id, label: s.name, pick: `${s.name}--${localPhone(s.phone)}`, hint: `${s.id} · ${db.classes.find(c => c.id === s.classId)?.name || s.classId}` })), [db.students, db.classes]);
     const staffChoices = useMemo(() => employees().map(e => ({ value: e.id, label: e.name, hint: e.role })), [db.teachers, db.staff]);
 
     const preview = useMemo(() => {

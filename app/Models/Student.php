@@ -33,7 +33,6 @@ class Student extends Model
         'pob',
         'blood_group',
         'phone',
-        'email',
         'photo',
         'mother_name',
         'mother_phone',

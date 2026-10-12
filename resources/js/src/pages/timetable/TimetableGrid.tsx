@@ -10,24 +10,27 @@ type Props = {
     activeClasses: SchoolClass[];
     classId: string;
     teacherId: string;
+    shift: string;
     day: string;
     className: (id: string) => string;
     teacher: (id: string) => Teacher | undefined;
     openSlot: OpenSlot;
+    teacherShiftRequired?: boolean;
 };
 
 /** Daily master view: every active class against the teaching periods of one day. */
-function MasterTable({ slots, activeClasses, day, teacher, openSlot }: Props) {
+function MasterTable({ slots, activeClasses, shift, day, teacher, openSlot }: Props) {
+    const visiblePeriods = teachable.filter(period => !shift || !period.shift || period.shift === shift);
     return <table className="master-table">
         <thead>
             <tr>
                 <th>Class</th>
-                {teachable.map(p => <th key={p.index}>{p.label}<small>{p.time}</small></th>)}
+                {visiblePeriods.map(p => <th key={p.index}>{p.label}<small>{p.time}</small></th>)}
             </tr>
         </thead>
         <tbody>{activeClasses.map(c => <tr key={c.id}>
             <th>{c.name}<small>{c.room}</small></th>
-            {teachable.map(p => {
+            {visiblePeriods.map(p => {
                 const s = slots.find(x => x.classId === c.id && x.day === day && x.period === p.index);
                 return <td key={p.index}>
                     {s
@@ -43,7 +46,10 @@ function MasterTable({ slots, activeClasses, day, teacher, openSlot }: Props) {
 }
 
 /** Weekly grid (periods × days) for one class or one teacher. */
-function WeekTable({ mode, shown, classId, teacherId, className, teacher, openSlot }: Props) {
+function WeekTable({ mode, shown, activeClasses, classId, teacherId, shift, className, teacher, openSlot }: Props) {
+    const selectedShift = mode === "class" ? activeClasses.find(item => item.id === classId)?.shift : mode === "teacher" ? shift : "";
+    const visiblePeriods = PERIODS.map((period, index) => ({ ...period, index }))
+        .filter(period => !selectedShift || !period.shift || period.shift === selectedShift);
     return <table>
         <thead>
             <tr>
@@ -51,7 +57,7 @@ function WeekTable({ mode, shown, classId, teacherId, className, teacher, openSl
                 {DAYS.map(d => <th key={d}>{d}</th>)}
             </tr>
         </thead>
-        <tbody>{PERIODS.map((p, i) => p.isBreak
+        <tbody>{visiblePeriods.map(p => p.isBreak
             ? <tr key={p.label} className="break-row">
                 <th>{p.label}<small>{p.time}</small></th>
                 <td colSpan={DAYS.length}>
@@ -61,7 +67,7 @@ function WeekTable({ mode, shown, classId, teacherId, className, teacher, openSl
             : <tr key={p.label}>
                 <th>{p.label}<small>{p.time}</small></th>
                 {DAYS.map(d => {
-                    const s = shown.find(x => x.day === d && x.period === i);
+                    const s = shown.find(x => x.day === d && x.period === p.index);
                     return <td key={d}>
                         {s && mode === "teacher"
                             ? <div className={`period-card ${s.type === "lesson" ? "" : "non-teaching"}`}>
@@ -71,15 +77,21 @@ function WeekTable({ mode, shown, classId, teacherId, className, teacher, openSl
                             </div>
                             : s
                             ? <button className={`period-card ${s.type === "lesson" ? "" : "non-teaching"}`} onClick={() => openSlot(s)}>
-                                <b>{s.subject}</b>
-                                <span>{mode === "class" ? teacher(s.teacherId)?.name || "Unassigned" : className(s.classId)}</span>
-                                <small>{s.room}</small>
+                                {mode === "class"
+                                    ? <b className="class-period-line" title={`${s.subject} — ${teacher(s.teacherId)?.name || "Unassigned"}`}>
+                                        {s.subject} — {teacher(s.teacherId)?.name || "Unassigned"}
+                                    </b>
+                                    : <>
+                                        <b>{s.subject}</b>
+                                        <span>{className(s.classId)}</span>
+                                        <small>{s.room}</small>
+                                    </>}
                             </button>
                             : mode === "teacher"
                             ? <div className="empty-period timetable-free">Free</div>
                             : <button
                                 className="empty-period"
-                                onClick={() => openSlot(undefined, mode === "class" ? { classId, day: d, period: i } : { teacherId, day: d, period: i })}
+                                onClick={() => openSlot(undefined, mode === "class" ? { classId, day: d, period: p.index } : { teacherId, day: d, period: p.index })}
                             >+ Add</button>}
                     </td>;
                 })}
@@ -89,7 +101,9 @@ function WeekTable({ mode, shown, classId, teacherId, className, teacher, openSl
 
 /** The scrolling timetable area: master table on the daily view, otherwise the weekly grid. */
 export default function TimetableGrid(props: Props) {
-    const selected = props.mode === "class" ? !!props.classId : props.mode === "teacher" ? !!props.teacherId : !!props.day;
+    const selected = props.mode === "class" ? !!props.shift && !!props.classId
+        : props.mode === "teacher" ? !!props.teacherId && (!props.teacherShiftRequired || !!props.shift)
+        : !!props.shift && !!props.day;
     return <div className="timetable-scroll">
         {selected && (props.mode === "master" ? <MasterTable {...props}/> : <WeekTable {...props}/>) }
     </div>;

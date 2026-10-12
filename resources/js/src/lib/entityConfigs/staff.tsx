@@ -7,28 +7,23 @@ import type { EntityConfig } from "./types";
 export const teachersModule: EntityConfig = {
     dateFilter: "joinDate", key: "teachers", path: PATHS.teachers, group: "staff", title: "Teachers", singular: "Teacher",
     description: "Teaching staff, their subjects and weekly workload.",
-    idMode: "auto", idPrefix: "TCH-", idGenerator: ref("Employee", "joinDate"), idLabel: "Employee ID", person: { nameKey: "name", subKey: "email" }, hasDetails: true,
+    idMode: "auto", idPrefix: "TCH-", idGenerator: ref("Employee", "joinDate"), idLabel: "E. ID", person: { nameKey: "name" }, hasDetails: true,
+    tableOrder: ["name", "phone", "email", "dob", "subject", "joinDate", "salary"],
     fields: [
-        { key: "name", label: "Full Name", required: true, aliases: ["teacher name", "name"] },
-        { key: "gender", label: "Gender", required: true, type: "select", options: genders },
-        { key: "dob", label: "Date of Birth", type: "date" },
-        { key: "addressId", label: "Address", type: "select", choices: choice.addresses, filter: false },
-        { key: "subject", label: "Primary Subject", required: true, type: "select", choices: choice.subjects, filter: true, aliases: ["subject"] },
-        { key: "qualification", label: "Qualification" },
-        { key: "phone", label: "Phone Number", required: true, aliases: ["phone", "mobile"] },
-        { key: "email", label: "Email Address", required: true, type: "email", list: false },
-        { key: "joinDate", label: "Joining Date", type: "date", default: () => todayIso() },
-        { key: "salary", label: "Monthly Salary", type: "money", min: 0, default: "0" },
-        { key: "maxPeriods", label: "Max Periods / Week", type: "number", min: 1, max: 40, default: "28" },
+        { key: "name", label: "Full Name", tableLabel: "Name", required: true, aliases: ["teacher name", "name"] },
+        { key: "gender", label: "Gender", required: true, type: "select", options: genders, list: false },
+        { key: "dob", label: "Date of Birth", tableLabel: "DOB", type: "date" },
+        { key: "pob", label: "POB", list: false },
+        { key: "addressId", label: "Address", type: "select", choices: choice.addresses, filter: false, list: false },
+        { key: "subject", label: "Primary Subject", tableLabel: "P. Subject", required: true, type: "select", choices: choice.subjects, filter: true, aliases: ["subject"] },
+        { key: "qualification", label: "Qualification", list: false },
+        { key: "phone", label: "Phone Number", tableLabel: "Phone", required: true, aliases: ["phone", "mobile"] },
+        { key: "email", label: "Email Address", tableLabel: "Email", required: true, type: "email" },
+        { key: "joinDate", label: "Joining Date", tableLabel: "R. Date", type: "date", default: () => todayIso() },
+        { key: "salary", label: "Monthly Salary", tableLabel: "Salary", type: "money", min: 0, default: "0" },
+        { key: "maxPeriods", label: "Max Periods / Week", type: "number", min: 1, max: 40, default: "28", list: false },
         status(),
     ],
-    extraColumns: db => [{
-        key: "load", header: "Weekly Periods", value: r => db.timetable.filter(s => s.teacherId === r.id).length,
-        render: r => {
-            const n = db.timetable.filter(s => s.teacherId === r.id).length;
-            return <span className={`badge ${n > Number(r.maxPeriods) ? "badge-soft-danger" : "badge-soft-info"}`}>{n} / {r.maxPeriods}</span>;
-        },
-    }],
     deleteNote: (rows, db) => {
         const ids = new Set(rows.map(r => r.id));
         const n = db.timetable.filter(s => ids.has(s.teacherId)).length;

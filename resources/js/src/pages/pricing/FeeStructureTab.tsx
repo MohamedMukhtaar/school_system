@@ -4,7 +4,7 @@ import { settle } from "../../lib/remote";
 import Icon from "../../components/Icon";
 import DataTable, { Column, sheetFromColumns } from "../../components/DataTable";
 import DeleteDialog from "../../components/DeleteDialog";
-import { ACADEMIC_YEAR, BILLED_MONTHS, collectionApi, nextId, useDb } from "../../lib/schoolData";
+import { ACADEMIC_YEAR, collectionApi, useDb } from "../../lib/schoolData";
 import { Actor } from "../../lib/pricing";
 import { SettingsHead, Tag, money } from "../settings/settingsKit";
 import FeeFormModal, { EMPTY_FEE, FeeRow } from "./FeeFormModal";
@@ -19,6 +19,7 @@ export default function FeeStructureTab({ actor }: { actor: Actor }) {
     const [deleting, setDeleting] = useState<FeeRow | null>(null);
     const [form, setForm] = useState(EMPTY_FEE);
     const levels = db.levels.map(l => String(l.name));
+    const stages = db.stages.filter(s => s.status !== "Inactive").map(s => String(s.name));
     const years = db.academicYears.map(y => String(y.id));
     const rows: FeeRow[] = db.feeStructure.map(f => ({
         id: f.id,
@@ -31,15 +32,15 @@ export default function FeeStructureTab({ actor }: { actor: Actor }) {
         status: String(f.status || "Active"),
     }));
     const shown = rows.filter(r => !level || r.level === level);
-    // what one student of a level is charged for the term (mandatory, active fees)
-    const termTotal = (lvl: string) => rows
-        .filter(r => r.level === lvl && r.required === "Yes" && r.status === "Active" && r.academicYear === ACADEMIC_YEAR)
-        .reduce((a, r) => a + r.amount * (r.frequency === "Monthly" ? BILLED_MONTHS : 1), 0);
+    // Monthly recurring amount for one student; termly/yearly/one-time fees are kept out of this monthly summary.
+    const monthlyTotal = (lvl: string) => rows
+        .filter(r => r.level === lvl && r.frequency === "Monthly" && r.required === "Yes" && r.status === "Active" && r.academicYear === ACADEMIC_YEAR)
+        .reduce((a, r) => a + r.amount, 0);
 
     const openForm = (row: FeeRow | null) => {
         setEditing(row);
         setForm(row
-            ? { name: row.name, level: row.level, academicYear: row.academicYear || ACADEMIC_YEAR, amount: String(row.amount), frequency: row.frequency, required: row.required, status: row.status }
+            ? { name: row.name, targetType: "Level", stage: "", level: row.level, academicYear: row.academicYear || ACADEMIC_YEAR, amount: String(row.amount), frequency: row.frequency, required: row.required, status: row.status }
             : { ...EMPTY_FEE });
         setOpen(true);
     };
@@ -47,17 +48,25 @@ export default function FeeStructureTab({ actor }: { actor: Actor }) {
         event.preventDefault();
         if (!actor.canConfigure) return void toast.error("You are not allowed to change fees");
         const name = form.name.trim(), amount = Number(form.amount);
-        if (!name || !form.level) return void toast.error("Fee name and level are required");
+        const targetLevels = form.targetType === "All Levels" ? levels
+            : form.targetType === "Stage" ? db.levels.filter(l => l.stage === form.stage).map(l => String(l.name))
+            : [form.level].filter(Boolean);
+        if (!name || (form.targetType === "Stage" && !form.stage) || (form.targetType === "Level" && !form.level)) return void toast.error(`Fee name and ${form.targetType.toLowerCase()} are required`);
+        if (!targetLevels.length) return void toast.error(form.targetType === "Stage" ? `No levels belong to ${form.stage}. Add levels to this stage first.` : "Add at least one level first.");
         if (!(amount >= 0) || form.amount === "") return void toast.error("Enter a valid amount");
-        if (rows.some(r => r.id !== editing?.id && r.name.toLowerCase() === name.toLowerCase() && r.level === form.level && r.academicYear === form.academicYear)) {
-            return void toast.error(`${name} already exists for ${form.level} in ${form.academicYear}`);
+        const duplicates = targetLevels.filter(target => rows.some(r => r.id !== editing?.id && r.name.toLowerCase() === name.toLowerCase() && r.level === target && r.academicYear === form.academicYear));
+        if (duplicates.length) {
+            return void toast.error(`${name} already exists for ${duplicates.join(", ")} in ${form.academicYear}`);
         }
-        const record = { name, level: form.level, academicYear: form.academicYear, amount, frequency: form.frequency, required: form.required, status: form.status };
         const api = collectionApi("feeStructure");
-        const saved = editing
-            ? api.update({ ...db.feeStructure.find(f => f.id === editing.id)!, ...record })
-            : api.add({ id: nextId("FEE-", db.feeStructure as { id: string }[]), ...record });
-        if (!await settle(saved, editing ? "Fee updated" : "Fee added")) return;
+        if (editing) {
+            const record = { name, level: targetLevels[0], academicYear: form.academicYear, amount, frequency: form.frequency, required: form.required, status: form.status };
+            if (!await settle(api.update({ ...db.feeStructure.find(f => f.id === editing.id)!, ...record }), "Fee updated")) return;
+        } else {
+            const batch = Date.now();
+            const records = targetLevels.map((target, index) => ({ id: `FEE-${batch}-${index}`, name, level: target, academicYear: form.academicYear, amount, frequency: form.frequency, required: form.required, status: form.status }));
+            if (!await settle(api.upsertMany(records), form.targetType === "Level" ? "Fee added" : `Fee added to ${records.length} levels`)) return;
+        }
         setOpen(false);
     };
     const used = (row: FeeRow) => db.feePayments.some(p => p.feeType === row.name
@@ -80,7 +89,7 @@ export default function FeeStructureTab({ actor }: { actor: Actor }) {
             {levels.map(l => (
                 <button key={l} type="button" className={level === l ? "active" : ""} onClick={() => setLevel(level === l ? "" : l)}>
                     <b>{l}</b>
-                    <span>{money(termTotal(l))} per term</span>
+                    <span>{money(monthlyTotal(l))} / month</span>
                 </button>
             ))}
         </div>
@@ -112,6 +121,7 @@ export default function FeeStructureTab({ actor }: { actor: Actor }) {
             onSubmit={submit}
             names={[...new Set(rows.map(r => r.name))]}
             levels={levels}
+            stages={stages}
             years={years}
         />
         <DeleteDialog

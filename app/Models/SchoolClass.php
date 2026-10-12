@@ -22,22 +22,14 @@ class SchoolClass extends Model
         'shift_id',
         'branch_id',
         'level_id',
-        'academic_year_id',
         'name',
         'code',
         'order_no',
-        'capacity',
         'status',
-        'description',
     ];
 
     /** Computed by the database (generated columns / triggers) — read only. */
     public const COMPUTED = ['current_count'];
-
-    public function academicYear(): BelongsTo
-    {
-        return $this->belongsTo(AcademicYear::class, 'academic_year_id');
-    }
 
     public function branch(): BelongsTo
     {

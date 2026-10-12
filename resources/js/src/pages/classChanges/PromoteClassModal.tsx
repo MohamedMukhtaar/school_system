@@ -7,7 +7,6 @@ import { ACADEMIC_YEAR, todayIso, useCollection } from "../../lib/schoolData";
 import { classLabel, classRoster, dbIdOf, reloadAfterMove } from "./shared";
 
 type Props = { open: boolean; onClose: () => void };
-const NEW = "__new__";
 
 /**
  * End of year: a whole class moves to a class of the next grade in the next academic year
@@ -22,13 +21,13 @@ export default function PromoteClassModal({ open, onClose }: Props) {
     const [fromId, setFromId] = useState("");
     const [toYear, setToYear] = useState("");
     const [toLevel, setToLevel] = useState("");
-    const [toClass, setToClass] = useState(NEW);
+    const [toClass, setToClass] = useState("");
     const [picked, setPicked] = useState<Set<string>>(new Set());
     const [date, setDate] = useState(todayIso());
     const [busy, setBusy] = useState(false);
 
     const from = classes.find(c => c.id === fromId);
-    const fromYear = from?.academicYear || ACADEMIC_YEAR;
+    const fromYear = ACADEMIC_YEAR;
     const fromYearRow = years.find(y => y.id === fromYear);
     // later years first in time order; the next one is the default
     const laterYears = years.filter(y => String(y.startDate) > String(fromYearRow?.startDate || "")).sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)));
@@ -37,8 +36,8 @@ export default function PromoteClassModal({ open, onClose }: Props) {
         const i = sortedLevels.findIndex(l => l.name === name);
         return i >= 0 ? sortedLevels[i + 1] : undefined;
     };
-    const roster = useMemo(() => (from ? classRoster(from.id, enrollments, students) : []), [from, enrollments, students]);
-    const yearClasses = classes.filter(c => c.academicYear === toYear && c.level === toLevel);
+    const roster = useMemo(() => (from ? classRoster(from.id, enrollments, students, fromYear) : []), [from, enrollments, students, fromYear]);
+    const yearClasses = classes.filter(c => c.status === "Active" && c.level === toLevel);
     const level = levels.find(l => l.name === toLevel);
 
     useEffect(() => { if (open) { setFromId(""); setDate(todayIso()); } }, [open]);
@@ -49,15 +48,15 @@ export default function PromoteClassModal({ open, onClose }: Props) {
     }, [fromId, roster.length]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => {
         const same = yearClasses.find(c => String(c.section).toUpperCase() === String(from?.section).toUpperCase());
-        setToClass(same?.id || NEW);
+        setToClass(same?.id || "");
     }, [toYear, toLevel, fromId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const sources = classes.filter(c => c.status === "Active" && classRoster(c.id, enrollments, students).length > 0);
+    const sources = classes.filter(c => c.status === "Active" && classRoster(c.id, enrollments, students, fromYear).length > 0);
     const toggle = (id: string) => setPicked(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
     const save = async () => {
         const year = years.find(y => y.id === toYear);
-        if (!from || !year || !level) { toast.error("Choose the class, the new academic year and the new grade."); return; }
+        if (!from || !year || !level || !toClass) { toast.error("Choose the class, new academic year, new grade and target class."); return; }
         if (!picked.size) { toast.error("Tick at least one student."); return; }
         setBusy(true);
         try {
@@ -75,7 +74,7 @@ export default function PromoteClassModal({ open, onClose }: Props) {
     };
 
     return <Modal open={open} onClose={onClose} size="wide" title="Promote Class" subtitle="Move a whole class to the next grade for the new academic year."
-        footer={<><button className="btn btn-cancel" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy || !from || !toYear || !toLevel || !picked.size} onClick={() => void save()}>{busy ? "Promoting…" : `Promote ${picked.size} Students`}</button></>}>
+        footer={<><button className="btn btn-cancel" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy || !from || !toYear || !toLevel || !toClass || !picked.size} onClick={() => void save()}>{busy ? "Promoting…" : `Promote ${picked.size} Students`}</button></>}>
         <div className="form-grid clean-form">
             <label className="field"><span>From Class <i>*</i></span>
                 <select value={fromId} onChange={e => setFromId(e.target.value)}>
@@ -97,8 +96,7 @@ export default function PromoteClassModal({ open, onClose }: Props) {
             </label>
             <label className="field"><span>To Class <i>*</i></span>
                 <select value={toClass} onChange={e => setToClass(e.target.value)} disabled={!from || !toLevel}>
-                    {!yearClasses.some(c => String(c.section).toUpperCase() === String(from?.section).toUpperCase())
-                        && <option value={NEW}>New class: {toLevel || "Grade"} - {from?.section || "A"}</option>}
+                    {!yearClasses.length && <option value="">Create the target class first</option>}
                     {yearClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
             </label>

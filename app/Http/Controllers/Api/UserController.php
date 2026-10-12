@@ -136,10 +136,21 @@ class UserController extends BaseController
             Staff::where('user_id', $user->id)->when($staffId, fn ($query) => $query->where('id', '!=', $staffId))->update(['user_id' => null]);
             if ($staffId) {
                 $staff->update(['user_id' => $user->id]);
+                $user->update(['branch_id' => $staff->branch_id]);
+                $user->branches()->syncWithoutDetaching([
+                    $staff->branch_id => ['is_primary' => true, 'joined_at' => now()->toDateString()],
+                ]);
             }
             return;
         }
-        Staff::whereNull('user_id')->whereRaw('LOWER(email) = ?', [strtolower($user->email)])->update(['user_id' => $user->id]);
+        $staff = Staff::whereNull('user_id')->whereRaw('LOWER(email) = ?', [strtolower($user->email)])->first();
+        if ($staff) {
+            $staff->update(['user_id' => $user->id]);
+            $user->update(['branch_id' => $staff->branch_id]);
+            $user->branches()->syncWithoutDetaching([
+                $staff->branch_id => ['is_primary' => true, 'joined_at' => now()->toDateString()],
+            ]);
+        }
     }
 
     /** A teacher login reuses the staff identity instead of duplicating editable person data. */

@@ -2,7 +2,7 @@
    Labels are the page titles and the sidebar menu names (one name per page everywhere). */
 export const PATHS = {
     students: "/students", parents: "/students/parents", addresses: "/students/addresses",
-    academicYears: "/academics", terms: "/academics/terms", levels: "/academics/levels", classes: "/academics/classes", subjects: "/academics/subjects", rooms: "/academics/rooms", shifts: "/academics/shifts", periods: "/academics/periods",
+    academicYears: "/academics", terms: "/academics/terms", stages: "/academics/stages", levels: "/academics/levels", classes: "/academics/classes", subjects: "/academics/subjects", rooms: "/academics/rooms", shifts: "/academics/shifts", periods: "/academics/periods",
     studentEnrollments: "/enrollments/students", teacherClasses: "/enrollments/teachers", formMasters: "/enrollments/form-masters", classLeaders: "/enrollments/class-leaders", classChanges: "/enrollments/class-changes",
     classTimetable: "/academics/class-timetable", teacherTimetable: "/academics/teacher-timetable",
     teachers: "/teachers", staff: "/staff",
@@ -20,10 +20,10 @@ const tab = (label: string, path: string) => ({ label, path });
 export const GROUPS: Record<string, { label: string; path: string }[]> = {
     students: [tab("Students", PATHS.students), tab("Parents", PATHS.parents), tab("Addresses", PATHS.addresses)],
     academics: [
-        tab("Academic Years", PATHS.academicYears), tab("Terms", PATHS.terms), tab("Levels", PATHS.levels), tab("Classes", PATHS.classes),
+        tab("Academic Years", PATHS.academicYears), tab("Terms", PATHS.terms), tab("Stages", PATHS.stages), tab("Levels", PATHS.levels), tab("Classes", PATHS.classes),
         tab("Subjects", PATHS.subjects), tab("Rooms", PATHS.rooms), tab("Shifts", PATHS.shifts), tab("Periods", PATHS.periods),
     ],
-    enrollments: [tab("Student Enrollments", PATHS.studentEnrollments), tab("Class Changes", PATHS.classChanges), tab("Teacher Classes", PATHS.teacherClasses), tab("Form Masters", PATHS.formMasters), tab("Class Leaders", PATHS.classLeaders)],
+    enrollments: [tab("Student Enrollments", PATHS.studentEnrollments), tab("Teacher Classes", PATHS.teacherClasses), tab("Form Masters", PATHS.formMasters), tab("Class Leaders", PATHS.classLeaders), tab("Class Changes", PATHS.classChanges)],
     timetable: [tab("Class Timetable", PATHS.classTimetable), tab("Teacher Timetable", PATHS.teacherTimetable)],
     staff: [tab("Teachers", PATHS.teachers), tab("Staff", PATHS.staff), tab("Leave Requests", PATHS.leaveRequests)],
     attendance: [tab("Student Attendance", PATHS.studentAttendance), tab("Staff Attendance", PATHS.staffAttendance)],
@@ -40,7 +40,7 @@ export const GROUPS: Record<string, { label: string; path: string }[]> = {
 /** Permission controlling each table tab. Sidebar modules and their tabs use the same permission source. */
 export const TAB_VIEW_PERMISSIONS: Record<string, string> = {
     [PATHS.students]: "view students", [PATHS.parents]: "view responsibles", [PATHS.addresses]: "view addresses",
-    [PATHS.academicYears]: "view academic years", [PATHS.terms]: "view terms", [PATHS.levels]: "view levels",
+    [PATHS.academicYears]: "view academic years", [PATHS.terms]: "view terms", [PATHS.stages]: "view stages", [PATHS.levels]: "view levels",
     [PATHS.classes]: "view classes", [PATHS.subjects]: "view subjects", [PATHS.rooms]: "view rooms",
     [PATHS.shifts]: "view shifts", [PATHS.periods]: "view periods",
     [PATHS.studentEnrollments]: "view student enrollments", [PATHS.classChanges]: "view transfers",

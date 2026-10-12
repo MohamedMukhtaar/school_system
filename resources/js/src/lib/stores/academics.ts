@@ -8,18 +8,22 @@ import { employeeDb, employeeUi, staff, teachers } from "./people";
 export const classes = new RemoteStore<RemoteRow>({
     resource: "classes",
     query: "sort_direction=asc",
-    deps: () => [academicYears, levels, rooms, shifts, teachers, staff],
-    toUi: r => ({
-        id: text(r.code) || String(r.id), apiId: r.id, name: text(r.name), academicYear: yearUi(r.academic_year_id), level: levels.byApi(r.level_id)?.name || "",
-        section: text(r.section), room: rooms.byApi(r.room_id)?.name || "", capacity: num(r.capacity), order: num(r.order_no), description: text(r.description),
-        shift: shifts.byApi(r.shift_id)?.name || "", status: r.status === "active" ? "Active" : "Inactive", ...who(r),
-    }),
+    deps: () => [levels, rooms, shifts, teachers, staff],
+    toUi: r => {
+        const room = rooms.byApi(r.room_id);
+        return {
+            id: text(r.code) || String(r.id), apiId: r.id, name: text(r.name), level: levels.byApi(r.level_id)?.name || "",
+            section: text(r.section), room: room?.name || "", capacity: num(room?.capacity), order: num(r.order_no),
+            shift: shifts.byApi(r.shift_id)?.name || "", status: r.status === "active" ? "Active" : "Inactive", ...who(r),
+        };
+    },
     toApi: u => ({
-        code: u.id, name: u.name, academic_year_id: dbId(academicYears, u.academicYear || ACADEMIC_YEAR), level_id: dbIdByName(levels, u.level), section: orNull(u.section), room_id: dbIdByName(rooms, u.room), shift_id: dbIdByName(shifts, u.shift),
-        capacity: num(u.capacity), order_no: num(u.order), description: orNull(u.description), status: lower(u.status) || "active",
+        code: u.id, name: u.name, level_id: dbIdByName(levels, u.level), section: orNull(u.section), room_id: dbIdByName(rooms, u.room), shift_id: dbIdByName(shifts, u.shift),
+        order_no: num(u.order), status: lower(u.status) || "active",
     }),
 });
 
+const localPhone = (value: unknown) => text(value).replace(/^\+?252/, "");
 const STUDENT_STATUS: Record<string, string> = { active: "Active", graduated: "Graduated", transferred: "Transferred", dropped: "Dropped" };
 export const students = new RemoteStore<RemoteRow>({
     resource: "students",
@@ -29,13 +33,13 @@ export const students = new RemoteStore<RemoteRow>({
         return {
             id: text(r.admission_no) || String(r.id), apiId: r.id, name: fullName(r), gender: cap(r.gender), pob: text(r.pob), parentId: r.responsible_id ? String(r.responsible_id) : "",
             addressId: r.address_id ? String(r.address_id) : "", level: cls?.level || "", classId: cls?.id || "", guardian: parent?.name || "", guardianPhone: parent?.phone || "",
-            dob: day(r.dob), bloodGroup: text(r.blood_group), phone: text(r.phone), email: text(r.email), address: placeLabel(addresses.byApi(r.address_id)),
-            motherName: text(r.mother_name), motherPhone: text(r.mother_phone), busFee: num(r.bus_fee), admissionDate: day(r.admission_date),
+            dob: day(r.dob), bloodGroup: text(r.blood_group), phone: localPhone(r.phone), address: placeLabel(addresses.byApi(r.address_id)),
+            motherName: text(r.mother_name), motherPhone: localPhone(r.mother_phone), busFee: num(r.bus_fee), admissionDate: day(r.admission_date),
             status: STUDENT_STATUS[r.status] || "Inactive", photo: r.photo || undefined, statusReason: text(r.status_reason), statusDate: day(r.status_date), ...who(r),
         };
     },
     toApi: u => ({
-        ...splitName(u.name), gender: lower(u.gender) || "male", dob: orNull(u.dob), pob: orNull(u.pob), phone: orNull(u.phone), email: orNull(u.email), photo: orNull(u.photo),
+        ...splitName(u.name), gender: lower(u.gender) || "male", dob: orNull(u.dob), pob: orNull(u.pob), phone: orNull(u.phone), photo: orNull(u.photo),
         responsible_id: dbId(parents, u.parentId), address_id: dbId(addresses, u.addressId), blood_group: orNull(u.bloodGroup), mother_name: orNull(u.motherName),
         mother_phone: orNull(u.motherPhone), bus_fee: num(u.busFee), admission_date: orNull(u.admissionDate), status: lower(u.status) || "active",
         status_reason: orNull(u.statusReason), status_date: orNull(u.statusDate), class_id: dbId(classes, u.classId),
@@ -100,9 +104,8 @@ export const timetable = new RemoteStore<RemoteRow>({
     }),
     toApi: u => {
         const period = num(u.period), subjectId = dbIdByName(subjects, u.subject);
-        const schoolClass = classes.rows.find(c => c.id === u.classId);
         return {
-            academic_year_id: dbId(academicYears, u.academicYear || schoolClass?.academicYear), term_id: dbId(terms, u.term), class_id: dbId(classes, u.classId),
+            academic_year_id: dbId(academicYears, u.academicYear || ACADEMIC_YEAR), term_id: dbId(terms, u.term), class_id: dbId(classes, u.classId),
             subject_id: subjectId, staff_id: employeeDb(u.teacherId), room_id: dbIdByName(rooms, u.room), day_of_week: lower(u.day), period_no: PERIODS[period]?.number || period + 1,
             start_time: u.startTime || timeOf(period, false), end_time: u.endTime || timeOf(period, true), status: lower(u.status) || "active", notes: orNull(u.notes),
         };

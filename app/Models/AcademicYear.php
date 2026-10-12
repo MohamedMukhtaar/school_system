@@ -47,11 +47,6 @@ class AcademicYear extends Model
         return $this->hasMany(Charge::class, 'academic_year_id');
     }
 
-    public function classes(): HasMany
-    {
-        return $this->hasMany(SchoolClass::class, 'academic_year_id');
-    }
-
     public function classFormMasters(): HasMany
     {
         return $this->hasMany(ClassFormMaster::class, 'academic_year_id');

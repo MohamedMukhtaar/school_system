@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { settle } from "../../lib/remote";
 import Icon from "../../components/Icon";
@@ -17,6 +17,7 @@ import { SettingsTabs } from "../settings/settingsKit";
 import { usePermission } from "../../hooks/usePermission";
 import { useSelector } from "react-redux";
 import type { IRootState } from "../../store";
+import { toast } from "sonner";
 
 const TABS: { id: Mode; label: string }[] = [
     { id: "class", label: "Class Timetable" }, { id: "teacher", label: "Teacher Timetable" },
@@ -35,6 +36,7 @@ function TimetablePage({ pathname }: { pathname: string }) {
     const [teacherClasses] = useCollection("subjectClasses");
     const [subjectRows] = useCollection("subjects");
     const [terms] = useCollection("terms");
+    const [shiftRows] = useCollection("shifts");
     const subjects = useSubjects();
     const api = collectionApi("timetable");
     const user = useSelector((state: IRootState) => state.auth.user);
@@ -44,12 +46,13 @@ function TimetablePage({ pathname }: { pathname: string }) {
     const canCreate = hasPermission("create timetable");
     const canEdit = hasPermission("edit timetable");
     const canDelete = hasPermission("delete timetable");
-    const academicYear = ACADEMIC_YEAR || String(classes.find(c => c.status === "Active")?.academicYear || "");
+    const academicYear = ACADEMIC_YEAR;
     const currentTerm = terms.find(term => term.academicYear === academicYear && term.isCurrent === "Yes");
     const currentTermId = String(currentTerm?.id || "");
-    const activeClasses = classes.filter(c => c.status === "Active" && (!academicYear || c.academicYear === academicYear));
+    const activeClasses = classes.filter(c => c.status === "Active");
     const activeTeachers = teachers.filter(t => t.status === "Active" && (!isTeacherUser || t.id === linkedTeacher?.id));
     const [mode, setMode] = useState<Mode>(pathname.includes("teacher") ? "teacher" : "class");
+    const [shift, setShift] = useState("");
     const [classId, setClassId] = useState("");
     const [teacherId, setTeacherId] = useState(linkedTeacher?.id || "");
     const [day, setDay] = useState("");
@@ -59,25 +62,46 @@ function TimetablePage({ pathname }: { pathname: string }) {
     const [formBase, setFormBase] = useState("");
     const [importOpen, setImportOpen] = useState(false);
     const [regenerate, setRegenerate] = useState(false);
+    const [clearOpen, setClearOpen] = useState(false);
+
+    useEffect(() => {
+        if (isTeacherUser && linkedTeacher?.id && teacherId !== linkedTeacher.id) setTeacherId(linkedTeacher.id);
+    }, [isTeacherUser, linkedTeacher?.id, teacherId]);
 
     const className = (id: string) => classes.find(c => c.id === id)?.name || id;
     const teacher = (id: string) => teachers.find(t => t.id === id);
     const [roomRows] = useCollection("rooms");
     const rooms = useMemo(() => roomRows.filter(r => r.status !== "Inactive").map(r => String(r.name)), [roomRows]);
     const yearSlots = slots.filter(s => (!academicYear || s.academicYear === academicYear) && (!currentTermId || s.term === currentTermId));
+    const activeShifts = shiftRows.filter(item => item.status !== "Inactive");
+    const teacherClassIds = new Set(teacherClasses
+        .filter(item => item.academicYear === academicYear && item.status !== "Inactive" && item.teacherId === linkedTeacher?.id)
+        .map(item => item.classId));
+    const teacherShifts = [...new Set(activeClasses
+        .filter(item => teacherClassIds.has(item.id))
+        .map(item => item.shift)
+        .filter((value): value is string => !!value))];
+    useEffect(() => {
+        if (!isTeacherUser || teacherShifts.length !== 1 || shift === teacherShifts[0]) return;
+        setShift(teacherShifts[0]);
+    }, [isTeacherUser, shift, teacherShifts.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+    const classesInShift = activeClasses.filter(item => !shift || item.shift === shift);
     const searchText = search.trim().toLowerCase();
-    const matchingClasses = activeClasses.filter(c => {
+    const matchingClasses = classesInShift.filter(c => {
         if (!searchText) return true;
         if (`${c.name} ${c.id} ${c.level || ""} ${c.section || ""}`.toLowerCase().includes(searchText)) return true;
         if (mode !== "master") return false;
         return yearSlots.some(slot => slot.classId === c.id && slot.day === day
             && `${slot.subject} ${teacher(slot.teacherId)?.name || ""} ${slot.room || ""}`.toLowerCase().includes(searchText));
     });
-    const classOptions = activeClasses.filter(c => c.id === classId || matchingClasses.some(match => match.id === c.id));
+    const classOptions = classesInShift.filter(c => c.id === classId || matchingClasses.some(match => match.id === c.id));
     const matchingTeachers = activeTeachers.filter(t => !searchText
         || `${t.name} ${t.id} ${t.subject || ""}`.toLowerCase().includes(searchText));
     const teacherOptions = activeTeachers.filter(t => t.id === teacherId || matchingTeachers.some(match => match.id === t.id));
-    const shown = mode === "teacher" ? yearSlots.filter(s => s.teacherId === teacherId) : yearSlots.filter(s => s.classId === classId);
+    const masterClasses = matchingClasses.filter(item => !classId || item.id === classId);
+    const shown = mode === "teacher"
+        ? yearSlots.filter(s => s.teacherId === teacherId && (!shift || classes.find(item => item.id === s.classId)?.shift === shift))
+        : yearSlots.filter(s => s.classId === classId);
     const conflicts = form ? findConflicts(form, slots, classes, teachers, teacherClasses) : [];
     const warnings = slotWarnings(form, slots, teacher);
 
@@ -105,6 +129,9 @@ function TimetablePage({ pathname }: { pathname: string }) {
             next.startTime = startTime;
             next.endTime = endTime;
         }
+        if (!slot && next.classId && !next.room) {
+            next.room = classes.find(item => item.id === next.classId)?.room || "";
+        }
         setForm(next);
         setFormBase(JSON.stringify(next));
     };
@@ -124,28 +151,58 @@ function TimetablePage({ pathname }: { pathname: string }) {
         if (await settle(api.remove(form.id), "Period removed")) setForm(null);
     };
     const generate = async () => {
-        const next = buildTimetable(classes, teachers, subjectRows);
+        const currentAssignments = teacherClasses.filter(item => item.status !== "Inactive" && item.academicYear === academicYear);
+        const next = buildTimetable(classes, teachers, subjectRows, currentAssignments);
         if (await settle(api.replaceAll(next), `Generated ${next.length} periods with no conflicts`)) setRegenerate(false);
+    };
+    const clearTimetable = async () => {
+        if (await settle(api.replaceAll([]), "All timetable periods removed")) setClearOpen(false);
     };
 
     const workload = buildWorkload(activeTeachers, yearSlots, className);
-    const exportView = (format: ExportFormat) =>
-        void exportTimetableView(format, { academicYear, mode, slots: yearSlots, shown, activeClasses, classId, teacherId, day, workload, className, teacher });
-    const exportAllClasses = () => exportAllClassTimetables(yearSlots, activeClasses, teacher);
-
-    const classSubjects = subjects.map(subject => ({ subject, count: yearSlots.filter(s => s.classId === classId && s.subject === subject).length }));
+    const exportView = (format: ExportFormat) => {
+        if ((mode === "class" || (mode === "teacher" && (!isTeacherUser || teacherShifts.length > 1))) && !shift) {
+            toast.error("Select a shift first");
+            return;
+        }
+        if (mode === "class" && !classId) {
+            toast.error("Select a class first");
+            return;
+        }
+        if (mode === "teacher" && !teacherId) {
+            toast.error("Select a teacher first");
+            return;
+        }
+        if (mode === "master" && !shift) {
+            toast.error("Select a shift first");
+            return;
+        }
+        if (mode === "master" && !day) {
+            toast.error("Select a day first");
+            return;
+        }
+        void exportTimetableView(format, { academicYear, mode, slots: yearSlots, shown, activeClasses, shift, classId, teacherId, day, workload, className, teacher });
+    };
+    const assignedClassSubjects = [...new Set(teacherClasses
+        .filter(item => item.status !== "Inactive" && item.academicYear === academicYear && item.classId === classId)
+        .map(item => String(item.subject)))];
+    const classSubjects = assignedClassSubjects.map(subject => ({ subject, count: yearSlots.filter(s => s.classId === classId && s.subject === subject).length }));
     const scheduled = shown.length;
-    const capacity = DAYS.length * teachable.length;
+    const selectedClassShift = activeClasses.find(item => item.id === classId)?.shift;
+    const selectedShift = mode === "class" ? selectedClassShift : mode === "teacher" ? shift : "";
+    const availablePeriods = mode === "class" || mode === "teacher"
+        ? teachable.filter(period => !selectedShift || !period.shift || period.shift === selectedShift)
+        : teachable;
+    const capacity = DAYS.length * availablePeriods.length;
 
     return <div className="operations-page timetable-page">
         <PageHead title={mode === "class" ? "Class Timetable" : "Teacher Timetable"} description="Plan weekly lessons with automatic class, room and teacher conflict validation." onExport={exportView}>
             {mode !== "teacher" && canCreate && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><Icon name="upload" size={16}/> Import</button>}
             {mode !== "teacher" && canCreate && canDelete && <button className="btn btn-light" onClick={() => setRegenerate(true)}><Icon name="refresh" size={16}/> Auto Generate</button>}
             {mode !== "teacher" && canCreate && <button className="btn btn-primary" onClick={() => openSlot()}><Icon name="plus" size={16}/> Add Period</button>}
-            {mode === "class" && <button className="btn btn-secondary" onClick={() => exportView("print")}><Icon name="printer" size={16}/> Print Class Schedule</button>}
             {mode === "teacher" && !!teacherId && <button className="btn btn-secondary" onClick={() => exportView("print")}><Icon name="printer" size={16}/> Print Teacher Schedule</button>}
         </PageHead>
-        <SettingsTabs tabs={isTeacherUser ? TABS.filter(tab => tab.id === "teacher") : TABS} active={isTeacherUser ? "teacher" : mode} onChange={next => { setMode(next); setSearch(""); }}/>
+        <SettingsTabs tabs={isTeacherUser ? TABS.filter(tab => tab.id === "teacher") : TABS} active={isTeacherUser ? "teacher" : mode} onChange={next => { setMode(next); setSearch(""); setClassId(""); }}/>
 
         {mode === "workload" ? <>
             <DataTable rows={workload} columns={workloadColumns} title="Teacher Workload" selectable={false} initialSort={{ key: "periods", dir: "desc" }}/>
@@ -158,8 +215,13 @@ function TimetablePage({ pathname }: { pathname: string }) {
                             onChange={event => setSearch(event.target.value)}
                             placeholder={mode === "teacher" ? "Search teachers" : mode === "master" ? "Search class, subject or teacher" : "Search classes"}
                         /></label>
-                        {mode === "class" && <label>Class<select value={classId} onChange={e => setClassId(e.target.value)}>
-                            <option value="">Select class</option>
+                        {(mode === "class" || mode === "master" || (mode === "teacher" && (!isTeacherUser || teacherShifts.length > 1))) && <label>Shift<select value={shift} onChange={e => { setShift(e.target.value); setClassId(""); }}>
+                            <option value="">Select shift</option>
+                            {(isTeacherUser ? activeShifts.filter(item => teacherShifts.includes(String(item.name))) : activeShifts)
+                                .map(item => <option key={item.id} value={String(item.name)}>{String(item.name)}</option>)}
+                        </select></label>}
+                        {(mode === "class" || mode === "master") && <label>Class<select value={classId} disabled={!shift} onChange={e => setClassId(e.target.value)}>
+                            <option value="">{mode === "master" ? "All classes" : "Select class"}</option>
                             {classOptions.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </select></label>}
                         {mode === "teacher" && !isTeacherUser && <label>Teacher<select value={teacherId} onChange={e => setTeacherId(e.target.value)}>
@@ -174,28 +236,32 @@ function TimetablePage({ pathname }: { pathname: string }) {
                             Academic Year {academicYear} · {currentTerm?.name || "No current term configured"}
                             {mode !== "master" && <> · <b>{scheduled}</b> of {capacity} periods scheduled</>}
                         </span>
+                        {mode === "class" && !!classId && <div className="chip-list timetable-coverage" aria-label="Weekly subject periods">
+                            {classSubjects.map(item => <span key={item.subject} className={`chip ${item.count ? "" : "missing"}`}>
+                                {item.subject}<b>{item.count}</b>
+                            </span>)}
+                            {canCreate && canEdit && canDelete && slots.length > 0 && <button className="btn btn-danger coverage-clear" onClick={() => setClearOpen(true)}>
+                                <Icon name="trash" size={15}/> Clear Timetable
+                            </button>}
+                        </div>}
                     </div>
-                    {mode === "master" && <div className="table-tools"><button onClick={exportAllClasses}>All classes (.xlsx)</button></div>}
+                    {mode === "master" && <div className="table-tools"><button onClick={() => exportAllClassTimetables(yearSlots, masterClasses, teacher)}>Matching classes (.xlsx)</button></div>}
                 </div>
                 <TimetableGrid
                     mode={mode}
                     slots={yearSlots}
                     shown={shown}
-                    activeClasses={mode === "master" ? matchingClasses : activeClasses}
+                    activeClasses={mode === "master" ? masterClasses : activeClasses}
                     classId={classId}
                     teacherId={teacherId}
+                    shift={shift}
                     day={day}
                     className={className}
                     teacher={teacher}
                     openSlot={openSlot}
+                    teacherShiftRequired={isTeacherUser && teacherShifts.length > 1}
                 />
             </section>
-            {mode === "class" && !!classId && <section className="panel subject-coverage">
-                <div className="panel-heading"><div><h2>Weekly Subject Coverage</h2><p>Periods per subject for {className(classId)}</p></div></div>
-                <div className="chip-list">
-                    {classSubjects.map(c => <span key={c.subject} className={`chip ${c.count ? "" : "missing"}`}>{c.subject}<b>{c.count}</b></span>)}
-                </div>
-            </section>}
             <div className="validation-key">
                 <span><Icon name="check" size={12}/> Teacher conflicts</span>
                 <span><Icon name="check" size={12}/> Classroom conflicts</span>
@@ -233,6 +299,18 @@ function TimetablePage({ pathname }: { pathname: string }) {
             footer={<>
                 <button className="btn btn-cancel" onClick={() => setRegenerate(false)}>Cancel</button>
                 <button className="btn btn-primary" onClick={generate}>Generate</button>
+            </>}
+        ><></></Modal>
+
+        <Modal
+            variant="confirm"
+            open={clearOpen}
+            onClose={() => setClearOpen(false)}
+            title="Clear timetable"
+            subtitle="This removes every scheduled period from the current branch. You can use Auto Generate immediately afterward to build a new timetable."
+            footer={<>
+                <button className="btn btn-cancel" onClick={() => setClearOpen(false)}>Cancel</button>
+                <button className="btn btn-danger" onClick={clearTimetable}><Icon name="trash" size={16}/> Clear All Periods</button>
             </>}
         ><></></Modal>
 

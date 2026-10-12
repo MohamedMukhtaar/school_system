@@ -28,7 +28,7 @@ export default function GenerateScheduleModal({ open, onClose }: Props) {
     const exam = exams.find(e => e.id === examId);
     const [shiftId, setShiftId] = useState("");
     const selectedShift = shifts.find(shift => shift.id === shiftId);
-    const yearClasses = useMemo(() => classes.filter(c => c.status === "Active" && c.shift === selectedShift?.name && (!exam?.academicYear || !c.academicYear || c.academicYear === exam.academicYear)), [classes, exam?.academicYear, selectedShift?.name]);
+    const yearClasses = useMemo(() => classes.filter(c => c.status === "Active" && c.shift === selectedShift?.name), [classes, selectedShift?.name]);
     const [picked, setPicked] = useState<Set<string>>(new Set());
     const [sessions, setSessions] = useState<Session[]>([{ start: "08:00", end: "10:00" }, { start: "10:30", end: "12:30" }]);
     const [days, setDays] = useState<Set<string>>(new Set(DAYS));

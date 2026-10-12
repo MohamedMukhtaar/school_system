@@ -23,12 +23,7 @@ class Subject extends Model
         'code',
         'name',
         'type',
-        'credit_hours',
         'status',
-    ];
-
-    protected $casts = [
-        'credit_hours' => 'decimal:2',
     ];
 
     public function branch(): BelongsTo

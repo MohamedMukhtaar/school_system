@@ -5,19 +5,19 @@ export type Status = "Active" | "Inactive";
 export type Student = {
     id: string; name: string; gender: "Male" | "Female"; pob?: string; bloodGroup?: string; parentId?: string; addressId?: string;
     level?: string; guardianPhone?: string; classId: string; dob: string; guardian: string; phone: string;
-    email: string; address: string; admissionDate: string; status: Status | "Graduated" | "Transferred" | "Dropped"; photo?: string;
+    address: string; admissionDate: string; status: Status | "Graduated" | "Transferred" | "Dropped"; photo?: string;
     motherName?: string; motherPhone?: string; busFee?: number;
     statusReason?: string; statusDate?: string; updatedBy?: string;
 };
 
 export type Teacher = {
-    id: string; userId?: string; name: string; gender: "Male" | "Female"; dob?: string; addressId?: string; subject: string; phone: string;
+    id: string; userId?: string; name: string; gender: "Male" | "Female"; dob?: string; pob?: string; addressId?: string; subject: string; phone: string;
     email: string; qualification: string; joinDate: string; salary?: number; maxPeriods: number; status: Status; photo?: string;
     statusReason?: string; statusDate?: string; updatedBy?: string;
 };
 
 export type SchoolClass = {
-    id: string; name: string; academicYear?: string; level: string; section: string; room: string; capacity: number;
+    id: string; name: string; level: string; section: string; room: string; capacity: number;
     order?: number; description?: string; shift: string; status: Status;
 };
 
@@ -43,7 +43,7 @@ export type Slot = {
 export type Attendance = {
     id: string; date: string; studentId: string; classId: string; academicYear?: string; term?: string;
     subject?: string; teacherId?: string; period: number;
-    status: "Present" | "Absent" | "Late" | "Excused"; remark: string;
+    status: "Present" | "Absent" | "Late" | "Excused"; remark: string; recordedAt?: string;
 };
 
 export type StaffAttendance = {
@@ -57,7 +57,7 @@ export type Rec = { id: string; [key: string]: string | number | undefined };
 export type Collections = {
     students: Student[]; teachers: Teacher[]; classes: SchoolClass[]; exams: Exam[]; results: Result[]; grades: GradeBand[]; timetable: Slot[];
     attendance: Attendance[]; examAttendance: Rec[]; staffAttendance: StaffAttendance[];
-    academicYears: Rec[]; terms: Rec[]; levels: Rec[]; subjects: Rec[]; shifts: Rec[]; periods: Rec[]; rooms: Rec[]; staff: Rec[]; parents: Rec[]; addresses: Rec[];
+    academicYears: Rec[]; terms: Rec[]; stages: Rec[]; levels: Rec[]; subjects: Rec[]; shifts: Rec[]; periods: Rec[]; rooms: Rec[]; staff: Rec[]; parents: Rec[]; addresses: Rec[];
     enrollments: Rec[]; subjectClasses: Rec[]; classFormMasters: Rec[]; classLeaders: Rec[]; examSchedules: Rec[]; reportCards: Rec[]; certificates: Rec[]; leaves: Rec[]; payroll: Rec[];
     feeStructure: Rec[]; studentCharges: Rec[]; feePayments: Rec[]; expenseCharges: Rec[]; expenses: Rec[]; expensePayments: Rec[];
       notices: Rec[];

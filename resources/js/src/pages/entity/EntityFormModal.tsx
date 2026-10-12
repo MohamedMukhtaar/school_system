@@ -35,7 +35,7 @@ export default function EntityFormModal({ config, db, choices, form }: Props) {
         </button>
     </>;
 
-    return <Modal open={formOpen} onClose={close} title={`${editing ? "Edit" : "Add"} ${config.singular}`} size="wide" footer={footer}>
+    return <Modal open={formOpen} onClose={close} title={`${editing ? "Edit" : "Add"} ${config.singular}`} size={config.compactForm ? undefined : "wide"} footer={footer}>
         <form id="entity-form" className={`form-grid clean-form entity-form-${config.key}`} onSubmit={save} noValidate>
             {config.person && <div className="image-upload-row full">
                 <div className="image-placeholder">

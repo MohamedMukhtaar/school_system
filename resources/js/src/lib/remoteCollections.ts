@@ -5,7 +5,7 @@
 import { clearBrowserCopies, registerRemote, touchData } from "./schoolData";
 import { loadSettings, RemoteStore } from "./remote";
 import type { Store } from "./stores/convert";
-import { academicYears, addresses, expenseCharges, grades, levels, parents, periods, rooms, shifts, subjects, terms } from "./stores/lookups";
+import { academicYears, addresses, expenseCharges, grades, levels, parents, periods, rooms, shifts, stages, subjects, terms } from "./stores/lookups";
 import { accounts, incomes, schemes, taxes, transfers } from "./stores/money";
 import { staff, teachers } from "./stores/people";
 import { classChanges, classes, classFormMasters, classLeaders, enrollments, students, subjectClasses, timetable } from "./stores/academics";
@@ -28,6 +28,7 @@ export * from "./stores/notices";
 registerRemote("academicYears", academicYears);
 registerRemote("terms", terms);
 registerRemote("levels", levels);
+registerRemote("stages", stages);
 registerRemote("subjects", subjects);
 registerRemote("rooms", rooms);
 registerRemote("shifts", shifts);
@@ -72,7 +73,7 @@ clearBrowserCopies();
 
 /** Every database table the screens use. */
 export const ALL_STORES: Store[] = [
-    academicYears, terms, levels, subjects, rooms, shifts, periods, parents, addresses, expenseCharges, grades, accounts, transfers, incomes, schemes, taxes,
+    academicYears, terms, stages, levels, subjects, rooms, shifts, periods, parents, addresses, expenseCharges, grades, accounts, transfers, incomes, schemes, taxes,
     teachers, staff, classes, students, enrollments, subjectClasses, classFormMasters, classLeaders, timetable, exams, examSchedules, examAttendance, results, reportCards, certificates,
     attendance, staffAttendance, leaves, payroll, feeStructure, studentCharges, feePayments, expenses, expensePayments, awards, notices,
 ];

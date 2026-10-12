@@ -56,21 +56,17 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('branch_id');
             $table->unsignedBigInteger('level_id');
-            $table->unsignedBigInteger('academic_year_id');
             $table->string('name', 100);
             $table->string('code', 50)->nullable();
             $table->integer('order_no')->default(0);
             $table->integer('capacity')->default(0);        // 0 = no limit
             $table->integer('current_count')->default(0);   // kept by trigger (student_enrollments)
             $table->enum('status', ['active', 'inactive', 'archived'])->default('active')->index();
-            $table->string('description')->nullable();
             $table->timestamps();
             $table->softDeletes();
-            $table->unique(['branch_id', 'academic_year_id', 'name']);
-            $table->unique(['id', 'academic_year_id']);
+            $table->unique(['branch_id', 'name']);
             $table->foreign('branch_id')->references('id')->on('branches')->restrictOnDelete();
             $table->foreign(['level_id', 'branch_id'])->references(['id', 'branch_id'])->on('levels')->restrictOnDelete();
-            $table->foreign(['academic_year_id', 'branch_id'])->references(['id', 'branch_id'])->on('academic_years')->restrictOnDelete();
         });
         SqlSchema::checks('classes', [
             'chk_classes_capacity' => 'capacity >= 0',
@@ -83,17 +79,14 @@ return new class extends Migration
             $table->string('code', 50);
             $table->string('name', 150);
             $table->enum('type', ['theory', 'practical', 'both'])->default('theory');
-            $table->decimal('credit_hours', 4, 2)->default(0);
             $table->enum('status', ['active', 'inactive'])->default('active')->index();
             $table->timestamps();
             $table->softDeletes();
             $table->unique(['branch_id', 'code']);
         });
-        SqlSchema::check('subjects', 'chk_subjects_credit', 'credit_hours >= 0');
-
         // ---- §8 academic relations: (class_id, academic_year_id) -> classes(id, academic_year_id)
         $classInYear = function (Blueprint $table, string $onDelete = 'cascade') {
-            $fk = $table->foreign(['class_id', 'academic_year_id'])->references(['id', 'academic_year_id'])->on('classes');
+            $fk = $table->foreign('class_id')->references('id')->on('classes');
             $onDelete === 'cascade' ? $fk->cascadeOnDelete() : $fk->restrictOnDelete();
             $table->foreign('academic_year_id')->references('id')->on('academic_years')->restrictOnDelete();
         };

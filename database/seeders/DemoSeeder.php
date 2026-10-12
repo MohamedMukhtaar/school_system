@@ -109,7 +109,7 @@ class DemoSeeder extends Seeder
             $level = Level::where('name', "Grade {$grade}")->firstOrFail();
             foreach ($sections as $section) {
                 $room = Room::firstOrCreate(['branch_id' => $branch->id, 'name' => "Room {$grade}{$section}"], ['type' => 'classroom', 'capacity' => 35]);
-                $class = SchoolClass::create(['branch_id' => $branch->id, 'level_id' => $level->id, 'academic_year_id' => $year->id, 'name' => "Grade {$grade} - {$section}", 'code' => "G{$grade}{$section}",
+                $class = SchoolClass::create(['branch_id' => $branch->id, 'level_id' => $level->id, 'name' => "Grade {$grade} - {$section}", 'code' => "G{$grade}{$section}",
                     'section' => $section, 'room_id' => $room->id, 'shift_id' => $morning->id, 'capacity' => 35, 'order_no' => $grade]);
                 ClassFormMaster::create(['class_id' => $class->id, 'staff_id' => $teachers[$classes->count() % $teachers->count()]->id, 'academic_year_id' => $year->id, 'role' => 'form_master', 'assigned_date' => $year->start_date]);
                 $classes->push($class);

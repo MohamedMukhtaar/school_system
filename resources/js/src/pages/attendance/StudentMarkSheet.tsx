@@ -17,6 +17,8 @@ type Props = {
 /** Marking sheet of a class for one date: a status radio per student and an optional remark. */
 export default function StudentMarkSheet({ title, roster, rollNumbers, marks, setMarks, recorded, saving, onSave }: Props) {
     const markAllPresent = () => setMarks(Object.fromEntries(roster.map(s => [s.id, { status: "Present", remark: marks[s.id]?.remark || "" }])));
+    const markAllAbsent = () => setMarks(Object.fromEntries(roster.map(s => [s.id, { status: "Absent", remark: marks[s.id]?.remark || "" }])));
+    const clear = () => setMarks(Object.fromEntries(roster.map(s => [s.id, { status: "Present", remark: "" }])));
 
     return <section className="panel template-datatable">
         <div className="panel-heading">
@@ -24,7 +26,11 @@ export default function StudentMarkSheet({ title, roster, rollNumbers, marks, se
                 <h2>{title}</h2>
                 <p>Select a status for each student, then save.</p>
             </div>
-            <button className="btn btn-light compact" onClick={markAllPresent}>Mark All Present</button>
+            <div className="table-tools">
+                <button className="btn btn-light compact" onClick={markAllPresent}>Mark All Present</button>
+                <button className="btn btn-light compact" onClick={markAllAbsent}>Mark All Absent</button>
+                <button className="btn btn-light compact" onClick={clear}>Clear</button>
+            </div>
         </div>
         <div className="table-wrap dt-scroll" style={{ maxHeight: 560 }}>
             <table>
@@ -32,7 +38,6 @@ export default function StudentMarkSheet({ title, roster, rollNumbers, marks, se
                     <tr>
                         <th>#</th>
                         <th>Roll No</th>
-                        <th>Admission No</th>
                         <th>Student</th>
                         {STUDENT_STATUSES.map(s => <th key={s} className="align-center">{s}</th>)}
                         <th>Remark</th>
@@ -42,7 +47,6 @@ export default function StudentMarkSheet({ title, roster, rollNumbers, marks, se
                     {roster.map((s, i) => <tr key={s.id}>
                         <td>{i + 1}</td>
                         <td><b>{rollNumbers[s.id] || "—"}</b></td>
-                        <td><span className="record-id">{s.id}</span></td>
                         <td><b className="text-title">{s.name}</b></td>
                         {STUDENT_STATUSES.map(status => <td key={status} className="align-center">
                             <input
@@ -61,7 +65,7 @@ export default function StudentMarkSheet({ title, roster, rollNumbers, marks, se
                                 placeholder="Optional"/>
                         </td>
                     </tr>)}
-                    {!roster.length && <tr><td colSpan={9} className="dt-empty"><b>No active students in this class.</b></td></tr>}
+                    {!roster.length && <tr><td colSpan={8} className="dt-empty"><b>No actively enrolled students in this class and academic year.</b></td></tr>}
                 </tbody>
             </table>
         </div>

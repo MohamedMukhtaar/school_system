@@ -89,7 +89,9 @@ class SchoolRecordHooks
                     $class = SchoolClass::withoutBranchScope()->find($input['class_id']);
                     if ($class) {
                         $status = match ($row->status) { 'graduated' => 'graduated', 'transferred' => 'transferred', 'inactive', 'dropped' => 'inactive', default => 'active' };
-                        $enrollment = StudentEnrollment::firstOrNew(['student_id' => $row->id, 'academic_year_id' => $class->academic_year_id]);
+                        $yearId = AcademicYear::where('is_current', true)->value('id');
+                        abort_unless($yearId, 422, 'Configure a current academic year before assigning a student to a class.');
+                        $enrollment = StudentEnrollment::firstOrNew(['student_id' => $row->id, 'academic_year_id' => $yearId]);
                         if (! $enrollment->exists) {
                             $highest = (int) StudentEnrollment::where('class_id', $class->id)->selectRaw('MAX(CAST(roll_no AS UNSIGNED)) AS max_roll')->value('max_roll');
                             $enrollment->roll_no = (string) ($highest + 1);
@@ -120,9 +122,6 @@ class SchoolRecordHooks
     /** Academic year of a new record: from its class or exam, otherwise the branch's current year. */
     public static function yearFor(array $data): ?int
     {
-        if (! empty($data['class_id'])) {
-            return SchoolClass::withoutBranchScope()->whereKey($data['class_id'])->value('academic_year_id');
-        }
         if (! empty($data['exam_id'])) {
             return Exam::withoutBranchScope()->whereKey($data['exam_id'])->value('academic_year_id');
         }

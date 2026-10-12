@@ -49,6 +49,7 @@ return new class extends Migration
             $table->string('last_name', 100);
             $table->enum('gender', ['male', 'female']);
             $table->date('dob')->nullable();
+            $table->string('pob', 150)->nullable();
             $table->string('phone', 30)->nullable();
             $table->string('email', 150)->nullable();
             $table->string('photo')->nullable();
@@ -101,7 +102,6 @@ return new class extends Migration
             $table->string('pob', 150)->nullable();   // place of birth (student form)
             $table->string('blood_group', 10)->nullable();
             $table->string('phone', 30)->nullable();
-            $table->string('email', 150)->nullable();
             $table->string('photo')->nullable();
             $table->string('mother_name', 150)->nullable();
             $table->string('mother_phone', 30)->nullable();

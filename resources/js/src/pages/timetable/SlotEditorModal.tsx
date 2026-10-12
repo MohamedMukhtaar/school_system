@@ -52,9 +52,15 @@ export default function SlotEditorModal(props: Props) {
 }
 
 function SlotForm({ form, setForm, conflicts, warnings, onSave, teacherClasses, activeClasses, activeTeachers, subjects, rooms }: Props & { form: Slot }) {
+    const selectedClass = activeClasses.find(item => item.id === form.classId);
+    const availablePeriods = teachable.filter(period => !period.shift || period.shift === selectedClass?.shift);
     const assignedTeacherIds = new Set(teacherClasses
         .filter(item => item.status !== "Inactive" && item.academicYear === form.academicYear && item.classId === form.classId && item.subject === form.subject)
         .map(item => String(item.teacherId)));
+    const assignedSubjects = [...new Set(teacherClasses
+        .filter(item => item.status !== "Inactive" && item.academicYear === form.academicYear && item.classId === form.classId)
+        .map(item => String(item.subject)))]
+        .filter(subject => subjects.includes(subject));
     const assignedTeachers = activeTeachers.filter(teacher => assignedTeacherIds.has(teacher.id));
     const changeSubject = (subject: string) => setForm({
         ...form,
@@ -65,16 +71,28 @@ function SlotForm({ form, setForm, conflicts, warnings, onSave, teacherClasses, 
     return <form id="slot-form" className="form-grid clean-form" onSubmit={onSave}>
         <label className="field">
             <span>Class <i>*</i></span>
-            <select required value={form.classId} onChange={e => setForm({ ...form, classId: e.target.value, teacherId: "" })}>
+            <select required value={form.classId} onChange={e => {
+                const classId = e.target.value;
+                setForm({
+                    ...form,
+                    classId,
+                    subject: "",
+                    period: -1,
+                    startTime: "",
+                    endTime: "",
+                    teacherId: "",
+                    room: activeClasses.find(item => item.id === classId)?.room || "",
+                });
+            }}>
                 <option value="" disabled>Select class</option>
                 {activeClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
         </label>
         <label className="field">
             <span>Subject <i>*</i></span>
-            <select required value={form.subject} onChange={e => changeSubject(e.target.value)}>
-                <option value="" disabled>Select subject</option>
-                {subjects.map(s => <option key={s}>{s}</option>)}
+            <select required disabled={!form.classId} value={form.subject} onChange={e => changeSubject(e.target.value)}>
+                <option value="" disabled>{!form.classId ? "Select class first" : assignedSubjects.length ? "Select assigned subject" : "No subjects assigned in Teacher Classes"}</option>
+                {assignedSubjects.map(s => <option key={s}>{s}</option>)}
             </select>
         </label>
         <label className="field">
@@ -93,7 +111,7 @@ function SlotForm({ form, setForm, conflicts, warnings, onSave, teacherClasses, 
                 setForm({ ...form, period, startTime, endTime });
             }}>
                 <option value={-1} disabled>Select period</option>
-                {teachable.map(p => <option key={p.index} value={p.index}>{p.label} · {p.time}</option>)}
+                {availablePeriods.map(p => <option key={p.index} value={p.index}>{p.label} · {p.time}</option>)}
             </select>
         </label>
         <label className="field">

@@ -51,6 +51,7 @@ return [
         // academics
         'academic-years' => ['model' => Models\AcademicYear::class, 'permission' => 'academics', 'search' => ['name']],
         'terms' => ['model' => Models\Term::class, 'permission' => 'academics', 'search' => ['name']],
+        'stages' => ['model' => Models\Stage::class, 'permission' => 'academics', 'search' => ['name', 'code']],
         'levels' => ['model' => Models\Level::class, 'permission' => 'academics', 'search' => ['name', 'code'], 'reference' => ['code', 'Level']],
         'classes' => ['model' => Models\SchoolClass::class, 'permission' => 'academics', 'search' => ['name', 'code'], 'with' => ['classFormMasters:id,class_id,staff_id,role'], 'reference' => ['code', 'Class']],
         'subjects' => ['model' => Models\Subject::class, 'permission' => 'academics', 'search' => ['code', 'name'], 'reference' => ['code', 'Subject']],

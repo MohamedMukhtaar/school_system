@@ -27,7 +27,7 @@ return new class extends Migration
             $table->unique(['student_id', 'attendance_date', 'period_no']);
             $table->index(['class_id', 'attendance_date'], 'idx_satt_class_date');
             $table->foreign('academic_year_id')->references('id')->on('academic_years')->restrictOnDelete();
-            $table->foreign(['class_id', 'academic_year_id'])->references(['id', 'academic_year_id'])->on('classes')->restrictOnDelete();
+            $table->foreign('class_id')->references('id')->on('classes')->restrictOnDelete();
         });
         SqlSchema::check('student_attendance', 'chk_satt_period', 'period_no >= 0');
 
@@ -105,7 +105,7 @@ return new class extends Migration
             $table->unique(['exam_id', 'student_id', 'subject_id']);
             $table->foreign('academic_year_id')->references('id')->on('academic_years')->restrictOnDelete();
             $table->foreign(['exam_id', 'academic_year_id'])->references(['id', 'academic_year_id'])->on('exams')->restrictOnDelete();
-            $table->foreign(['class_id', 'academic_year_id'])->references(['id', 'academic_year_id'])->on('classes')->restrictOnDelete();
+            $table->foreign('class_id')->references('id')->on('classes')->restrictOnDelete();
         });
         SqlSchema::check('results', 'chk_results_marks', 'max_marks > 0 AND marks_obtained >= 0 AND marks_obtained <= max_marks');
 
@@ -131,7 +131,7 @@ return new class extends Migration
             $table->unsignedBigInteger('term_key')->storedAs('IFNULL(term_id, 0)');   // whole-year card = term 0
             $table->unique(['student_id', 'academic_year_id', 'term_key'], 'uq_report_card');
             $table->foreign('academic_year_id')->references('id')->on('academic_years')->restrictOnDelete();
-            $table->foreign(['class_id', 'academic_year_id'])->references(['id', 'academic_year_id'])->on('classes')->restrictOnDelete();
+            $table->foreign('class_id')->references('id')->on('classes')->restrictOnDelete();
         });
         SqlSchema::checks('report_cards', [
             'chk_rc_avg' => 'average_percent BETWEEN 0 AND 100',

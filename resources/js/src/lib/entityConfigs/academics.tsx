@@ -1,7 +1,7 @@
 /* Academics menu: Academic Years, Terms, Levels, Classes, Subjects, Rooms, Shifts (tables academic_years, terms, levels, classes, subjects, rooms, shifts). */
 import { codeFromName, subjectCode } from "../numbering";
 import { ACADEMIC_YEAR, db as schoolDb, Rec } from "../schoolData";
-import { choice, count, endAfterStart, status, unique, year } from "./helpers";
+import { choice, count, endAfterStart, status, unique } from "./helpers";
 import { PATHS } from "./groups";
 import type { EntityConfig } from "./types";
 
@@ -59,7 +59,7 @@ export const levelsModule: EntityConfig = {
     fields: [
         { key: "name", label: "Level Name", required: true, placeholder: "e.g. Grade 6" },
         { key: "code", label: "Level Code", generated: true },
-        { key: "stage", label: "Stage", type: "select", options: ["Primary", "Intermediate", "Secondary"], filter: true },
+        { key: "stage", label: "Stage", required: true, type: "select", choices: choice.stages, filter: true },
         { key: "order", label: "Display Order", type: "number", min: 1 },
         status(),
     ],
@@ -75,10 +75,30 @@ export const levelsModule: EntityConfig = {
     },
 };
 
+export const stagesModule: EntityConfig = {
+    key: "stages", path: PATHS.stages, group: "academics", title: "Stages", singular: "Stage", description: "School stages that group levels for shared fees and reporting.",
+    idMode: "auto", idPrefix: "STG-", idSize: 2, idLabel: "Stage ID", primary: "name",
+    compactForm: true,
+    fields: [
+        { key: "name", label: "Stage Name", required: true, placeholder: "e.g. Primary", full: true },
+        { key: "order", label: "Display Order", type: "number", min: 0, default: "0", full: true },
+        { ...status(), full: true },
+    ],
+    extraColumns: db => [{ key: "levels", header: "Levels", align: "center", value: r => db.levels.filter(l => l.stage === r.name).length }],
+    validate: (row, db, editingId) => {
+        if (!row.code) row.code = codeFromName(String(row.name), db.stages.filter(s => s.id !== editingId).map(s => String(s.code || "")));
+        return unique(db, "stages", row, editingId, ["name"], "A stage with this name already exists.");
+    },
+    deleteGuard: (rows, db) => {
+        const names = new Set(rows.map(r => String(r.name)));
+        return db.levels.some(l => names.has(String(l.stage))) ? "Levels use this stage. Move those levels first." : null;
+    },
+};
+
 const studentsIn = (db: Parameters<NonNullable<EntityConfig["extraColumns"]>>[0], classId: string) => db.students.filter(s => s.classId === classId && s.status === "Active").length;
 
 export const classesModule: EntityConfig = {
-    key: "classes", path: PATHS.classes, group: "academics", title: "Classes", singular: "Class", description: "Classes and sections with their room, capacity, shift and academic year.",
+    key: "classes", path: PATHS.classes, group: "academics", title: "Classes", singular: "Class", description: "Permanent class registration with level, section, room and shift.",
     // class code = level code + section (e.g. G8 + C = G8C), generated on save
     idMode: "auto", idLabel: "Class Code", primary: "name",
     idGenerator: (row, taken) => {
@@ -89,16 +109,13 @@ export const classesModule: EntityConfig = {
         return id;
     },
     fields: [
-        { ...year, default: () => ACADEMIC_YEAR, lockOnEdit: "A class belongs to one academic year. Promote students to a class of the new year instead." },
+        { key: "shift", label: "Shift", required: true, type: "select", choices: choice.shifts, filter: true },
         { key: "level", label: "Level", required: true, type: "select", choices: choice.levels, filter: true },
         { key: "section", label: "Section", required: true, placeholder: "e.g. C" },
-        { key: "name", label: "Class Name", placeholder: "Defaults to Level - Section" },
+        { key: "name", label: "Class", placeholder: "Defaults to Level - Section" },
         { key: "room", label: "Room", required: true, type: "select", choices: choice.rooms },
-        { key: "shift", label: "Shift", type: "select", choices: choice.shifts, filter: true },
-        { key: "capacity", label: "Capacity", type: "number", min: 1, max: 200, default: "35" },
         { key: "order", label: "Display Order", type: "number", min: 0, default: "0" },
         { ...status(), generated: true },
-        { key: "description", label: "Description", type: "textarea", full: true },
     ],
     extraColumns: db => [{
         key: "students", header: "Students", value: r => studentsIn(db, r.id),
@@ -110,8 +127,8 @@ export const classesModule: EntityConfig = {
     validate: (row, db, editingId) => {
         row.section = String(row.section).trim().toUpperCase();
         if (!row.name) row.name = `${row.level} - ${row.section}`;
-        return db.classes.some(c => c.id !== editingId && c.level === row.level && (c.academicYear || ACADEMIC_YEAR) === (row.academicYear || ACADEMIC_YEAR) && String(c.section).toUpperCase() === row.section)
-            ? [`${row.level} already has section ${row.section} in ${row.academicYear || ACADEMIC_YEAR}.`] : [];
+        return db.classes.some(c => c.id !== editingId && c.level === row.level && String(c.section).toUpperCase() === row.section)
+            ? [`${row.level} already has section ${row.section}.`] : [];
     },
     deleteGuard: (rows, db) => {
         const ids = new Set(rows.map(r => r.id));
@@ -128,7 +145,6 @@ export const subjectsModule: EntityConfig = {
         { key: "code", label: "Subject Code", generated: true },
         { key: "category", label: "Category", type: "select", options: ["Core", "Elective"], filter: true },
         { key: "type", label: "Teaching Type", type: "select", options: ["Theory", "Practical", "Both"], default: "Theory", filter: true },
-        { key: "creditHours", label: "Credit Hours", type: "number", min: 0, default: "0" },
         { key: "periods", label: "Weekly Periods", type: "number", min: 1, max: 10, default: "3" },
         status(),
     ],
@@ -169,7 +185,6 @@ export const shiftsModule: EntityConfig = {
         { key: "startTime", label: "Start Time", required: true, type: "time" },
         { key: "endTime", label: "End Time", required: true, type: "time" },
         status(),
-        { key: "description", label: "Description", type: "textarea", full: true },
     ],
     extraColumns: db => [{ key: "classes", header: "Classes", align: "center", value: r => db.classes.filter(c => c.shift === r.name).length }],
     validate: endAfterStart("startTime", "endTime", "End time"),
@@ -179,6 +194,7 @@ export const periodsModule: EntityConfig = {
     key: "periods", path: PATHS.periods, group: "academics", title: "Periods", singular: "Period", description: "Period numbers and times used by timetable and attendance.",
     idMode: "auto", idLabel: "Period ID", primary: "name",
     fields: [
+        { key: "shift", label: "Shift", required: true, type: "select", choices: choice.shifts, filter: true },
         { key: "name", label: "Name", required: true }, { key: "number", label: "Period Number", required: true, type: "number", min: 1, max: 30 },
         { key: "startTime", label: "Start Time", required: true, type: "time" }, { key: "endTime", label: "End Time", required: true, type: "time" },
         { key: "type", label: "Type", required: true, type: "select", options: ["Lesson", "Break"], default: "Lesson", filter: true }, status(),
@@ -186,4 +202,4 @@ export const periodsModule: EntityConfig = {
     validate: (row, db, editingId) => [...endAfterStart("startTime", "endTime", "End time")(row), ...unique(db, "periods", row, editingId, ["number"], "This period number already exists."), ...unique(db, "periods", row, editingId, ["name"], "This period name already exists.")],
 };
 
-export const ACADEMIC_MODULES = [academicYearsModule, termsModule, levelsModule, classesModule, subjectsModule, roomsModule, shiftsModule, periodsModule];
+export const ACADEMIC_MODULES = [academicYearsModule, termsModule, stagesModule, levelsModule, classesModule, subjectsModule, roomsModule, shiftsModule, periodsModule];

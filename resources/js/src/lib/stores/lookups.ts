@@ -35,6 +35,13 @@ export const terms = new RemoteStore<RemoteRow>({
     toApi: u => ({ academic_year_id: dbId(academicYears, u.academicYear), name: u.name, start_date: u.startDate, end_date: u.endDate, is_current: u.isCurrent === "Yes" }),
 });
 
+export const stages = new RemoteStore<RemoteRow>({
+    resource: "stages",
+    query: "sort_by=order_no&sort_direction=asc",
+    toUi: r => ({ id: String(r.id), name: text(r.name), code: text(r.code), order: num(r.order_no), status: cap(r.status) || "Active", ...who(r) }),
+    toApi: u => ({ name: u.name, code: u.code || null, order_no: num(u.order), status: lower(u.status) || "active" }),
+});
+
 export const levels = new RemoteStore<RemoteRow>({
     resource: "levels",
     query: "sort_direction=asc",
@@ -47,11 +54,11 @@ export const subjects = new RemoteStore<RemoteRow>({
     query: "sort_direction=asc",
     toUi: r => ({
         id: String(r.id), name: text(r.name), code: text(r.code), category: r.category === "elective" ? "Elective" : "Core", type: cap(r.type) || "Theory",
-        creditHours: num(r.credit_hours), periods: num(r.weekly_periods), status: cap(r.status) || "Active", ...who(r),
+        periods: num(r.weekly_periods), status: cap(r.status) || "Active", ...who(r),
     }),
     toApi: u => ({
         name: u.name, code: u.code || null, category: lower(u.category) === "elective" ? "elective" : "core", type: lower(u.type) || "theory",
-        credit_hours: num(u.creditHours), weekly_periods: num(u.periods) || 3, status: lower(u.status) || "active",
+        weekly_periods: num(u.periods) || 3, status: lower(u.status) || "active",
     }),
 });
 
@@ -78,8 +85,9 @@ export const shifts = new RemoteStore<RemoteRow>({
 
 export const periods = new RemoteStore<RemoteRow>({
     resource: "periods", query: "sort_by=period_no&sort_direction=asc",
-    toUi: r => ({ id: String(r.id), name: text(r.name), number: num(r.period_no), startTime: time(r.start_time), endTime: time(r.end_time), type: cap(r.type), status: cap(r.status), ...who(r) }),
-    toApi: u => ({ name: u.name, period_no: num(u.number), start_time: u.startTime, end_time: u.endTime, type: lower(u.type) || "lesson", status: lower(u.status) || "active" }),
+    deps: () => [shifts],
+    toUi: r => ({ id: String(r.id), shift: shifts.byApi(r.shift_id)?.name || "", name: text(r.name), number: num(r.period_no), startTime: time(r.start_time), endTime: time(r.end_time), type: cap(r.type), status: cap(r.status), ...who(r) }),
+    toApi: u => ({ shift_id: dbIdByName(shifts, u.shift), name: u.name, period_no: num(u.number), start_time: u.startTime, end_time: u.endTime, type: lower(u.type) || "lesson", status: lower(u.status) || "active" }),
 });
 periods.subscribe(() => setPeriods(periods.rows.filter(row => row.status === "Active")));
 

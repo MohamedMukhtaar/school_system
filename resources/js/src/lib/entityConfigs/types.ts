@@ -12,6 +12,8 @@ export type { ReactNode };
 export type Field = {
     key: string;
     label: string;
+    /** Optional shorter heading used only by the datatable. */
+    tableLabel?: string;
     required?: boolean;
     type?: "text" | "number" | "money" | "date" | "month" | "time" | "email" | "textarea" | "select";
     /** Fixed options for a select. */
@@ -57,6 +59,10 @@ export type EntityConfig = {
     idSize?: number;
     idLabel: string;
     fields: Field[];
+    /** Use the standard narrow modal instead of the two-column wide form. */
+    compactForm?: boolean;
+    /** Optional field order used only by the datatable; the form keeps fields order. */
+    tableOrder?: string[];
     /** People modules: avatar + name in the first column and photo upload in the form. */
     person?: { nameKey: string; subKey?: string };
     /** Column rendered bold as the record's main label. */

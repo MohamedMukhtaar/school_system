@@ -25,17 +25,24 @@ export const seedGrades = (): GradeBand[] => [
 ];
 
 /** Greedy, conflict-free weekly timetable: no teacher, room or class is double-booked. */
-export const buildTimetable = (classes: SchoolClass[], teachers: Teacher[], subjects: Rec[] = []): Slot[] => {
+export const buildTimetable = (classes: SchoolClass[], teachers: Teacher[], subjects: Rec[] = [], assignments: Rec[] = []): Slot[] => {
     const slots: Slot[] = [];
     const busy = new Set<string>();
     const load: Record<string, number> = {};
-    const names = subjects.filter(s => s.status !== "Inactive").map(s => String(s.name));
     const teachable = PERIODS.map((p, i) => ({ ...p, i })).filter(p => !p.isBreak);
-    const quota = Object.fromEntries(subjects.map(s => [String(s.name), Number(s.periods) || 3]));
+    const defaultQuota = Object.fromEntries(subjects.map(s => [String(s.name), Number(s.periods) || 3]));
     classes.filter(c => c.status === "Active").forEach((cls, ci) => {
-        const remaining = { ...quota };
-        const subjectTeachers = (subject: string) => teachers.filter(t => t.subject === subject && t.status === "Active");
-        DAYS.forEach((day, di) => teachable.forEach((period, pi) => {
+        const classAssignments = assignments.filter(item => item.classId === cls.id && item.status !== "Inactive");
+        const names = [...new Set(classAssignments.map(item => String(item.subject)))];
+        const remaining = Object.fromEntries(names.map(name => [name, classAssignments
+            .filter(item => String(item.subject) === name)
+            .reduce((total, item) => total + (Number(item.periods) || defaultQuota[name] || 3), 0)]));
+        const subjectTeachers = (subject: string) => {
+            const assignedIds = new Set(classAssignments.filter(item => String(item.subject) === subject).map(item => String(item.teacherId)));
+            return teachers.filter(teacher => assignedIds.has(teacher.id) && teacher.status === "Active");
+        };
+        const classPeriods = teachable.filter(period => !period.shift || period.shift === cls.shift);
+        DAYS.forEach((day, di) => classPeriods.forEach((period, pi) => {
             const rotation = (name: string) => (names.indexOf(name) + ci + di + pi) % names.length;
             const order = [...names].sort((a, b) => remaining[b] - remaining[a] || rotation(a) - rotation(b));
             for (const subject of order) {

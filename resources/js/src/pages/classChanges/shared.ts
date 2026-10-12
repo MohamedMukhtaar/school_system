@@ -14,10 +14,9 @@ export const reloadAfterMove = () => Promise.all([students.load(true), enrollmen
 export const dbIdOf = (row?: { apiId?: unknown; id: string }) => (row ? Number(row.apiId ?? row.id) : 0);
 
 /** Active students enrolled in a class (its own academic year). */
-export const classRoster = (classId: string, enrolled: Rec[], people: { id: string; name: string; status: string }[]) => {
-    const ids = new Set(enrolled.filter(e => e.classId === classId && e.status === "Active").map(e => String(e.studentId)));
+export const classRoster = (classId: string, enrolled: Rec[], people: { id: string; name: string; status: string }[], academicYear?: string) => {
+    const ids = new Set(enrolled.filter(e => e.classId === classId && (!academicYear || e.academicYear === academicYear) && e.status === "Active").map(e => String(e.studentId)));
     return people.filter(s => ids.has(s.id) && s.status === "Active").sort((a, b) => a.name.localeCompare(b.name));
 };
 
-/** "Grade 6 - A (2026/27)" */
-export const classLabel = (c?: SchoolClass) => (c ? `${c.name}${c.academicYear ? ` (${c.academicYear})` : ""}` : "—");
+export const classLabel = (c?: SchoolClass) => c?.name || "—";

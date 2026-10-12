@@ -3,7 +3,7 @@ import StatusBadge from "../../components/StatusBadge";
 import type { Column } from "../../components/DataTable";
 import type { Attendance as AttendanceRecord, Student } from "../../lib/schoolData";
 
-export type RegisterRow = { id: string; rollNo: string; name: string; marks: Record<string, string>; present: number; absent: number; rate: number };
+export type RegisterRow = { id: string; rollNo: string; name: string; date: string; time: string; marks: Record<string, string>; present: number; absent: number; rate: number };
 
 const dayHeader = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-US", { day: "2-digit", month: "short" });
 
@@ -14,11 +14,14 @@ export function useAttendanceRegister(attendance: AttendanceRecord[], classId: s
 
     const register = useMemo<RegisterRow[]>(() => roster.map(s => {
         const mine = attendance.filter(a => a.studentId === s.id);
+        const latest = [...mine].sort((a, b) => `${b.date}|${b.recordedAt || ""}`.localeCompare(`${a.date}|${a.recordedAt || ""}`))[0];
         const present = mine.filter(a => a.status === "Present" || a.status === "Late").length;
         return {
             id: s.id,
             rollNo: rollNumbers[s.id] || "",
             name: s.name,
+            date: latest?.date || "",
+            time: latest?.recordedAt ? new Date(latest.recordedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "",
             marks: Object.fromEntries(sessions.map(session => { const key = `${session.date}|${session.period}`; return [key, mine.find(a => a.date === session.date && a.period === session.period)?.status || ""]; })),
             present,
             absent: mine.filter(a => a.status === "Absent").length,
@@ -28,8 +31,9 @@ export function useAttendanceRegister(attendance: AttendanceRecord[], classId: s
 
     const registerColumns: Column<RegisterRow>[] = [
         { key: "rollNo", header: "Roll No", align: "center" },
-        { key: "id", header: "Admission No", render: r => <span className="record-id">{r.id}</span> },
         { key: "name", header: "Student", render: r => <b className="text-title">{r.name}</b> },
+        { key: "date", header: "Date", value: r => r.date, render: r => r.date ? new Date(`${r.date}T00:00:00`).toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" }) : "—" },
+        { key: "time", header: "Time", value: r => r.time, render: r => r.time || "—" },
         ...sessions.map(session => {
             const key = `${session.date}|${session.period}`;
             return ({

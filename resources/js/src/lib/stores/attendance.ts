@@ -11,7 +11,7 @@ export const attendance = new RemoteStore<RemoteRow>({
     bulk: true,
     toUi: r => ({ id: String(r.id), date: day(r.attendance_date), studentId: ui(students, r.student_id), classId: ui(classes, r.class_id),
         academicYear: ui(academicYears, r.academic_year_id), term: ui(terms, r.term_id), subject: subjects.byApi(r.subject_id)?.name || "",
-        teacherId: employeeUi(r.staff_id), period: Number(r.period_no || 0), status: cap(r.status), remark: text(r.remarks) }),
+        teacherId: employeeUi(r.staff_id), period: Number(r.period_no || 0), status: cap(r.status), remark: text(r.remarks), recordedAt: text(r.updated_at || r.created_at) }),
     toApi: u => ({
         student_id: dbId(students, u.studentId), class_id: dbId(classes, u.classId), academic_year_id: dbId(academicYears, u.academicYear),
         term_id: dbId(terms, u.term), subject_id: dbIdByName(subjects, u.subject), staff_id: employeeDb(u.teacherId),

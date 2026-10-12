@@ -165,11 +165,11 @@ html[data-theme="dark"] .pe-mode button{background:#1d2735;color:#dbe3ec}
 html[data-theme="dark"] .pe-policy-row b,html[data-theme="dark"] .pe-preview>div,html[data-theme="dark"] .pe-calc td{color:#eef2f7}
 @media(max-width:760px){.pe-calc-pick{grid-template-columns:1fr}}
 /* Pricing Engine → Fee Structure: one tile per level with its term total */
-.pe-levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:18px}
-.pe-levels button{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid #e3e7eb;border-radius:8px;background:#fff;text-align:left;cursor:pointer}
+.pe-levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:7px;margin-bottom:14px}
+.pe-levels button{display:flex;flex-direction:column;gap:2px;min-height:54px;padding:8px 10px;border:1px solid #e3e7eb;border-radius:7px;background:#fff;text-align:left;cursor:pointer}
 .pe-levels button:hover{border-color:#fe9f43}
 .pe-levels button.active{border-color:#e8710a;background:#fff4e8;box-shadow:0 0 0 1px #e8710a inset}
-.pe-levels b{font-size:14px;color:#111827}
-.pe-levels span{font-size:13px;color:#374151}
+.pe-levels b{font-size:13px;color:#111827}
+.pe-levels span{font-size:11px;color:#374151;white-space:nowrap}
 html[data-theme="dark"] .pe-levels button{background:#1d2735;border-color:#344152}
 html[data-theme="dark"] .pe-levels b,html[data-theme="dark"] .pe-levels span{color:#e2e8f0}

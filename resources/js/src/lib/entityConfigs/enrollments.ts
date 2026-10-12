@@ -44,7 +44,7 @@ export const teacherClassesModule: EntityConfig = {
         currentYear,
         { key: "classId", label: "Class", required: true, type: "select", choices: choice.classes, formChoices: choice.classesInYear, dependsOn: "academicYear", filter: true },
         { key: "subject", label: "Subject", required: true, type: "select", choices: choice.subjects, filter: true },
-        { key: "teacherId", label: "Teacher", required: true, type: "select", choices: choice.teachers },
+        { key: "teacherId", label: "Teacher", required: true, type: "select", choices: choice.teachers, formChoices: choice.teacherClasses },
         { key: "periods", label: "Weekly Periods", type: "number", min: 1, max: 10, default: "4" },
         status(),
     ],

@@ -26,7 +26,7 @@ return new class extends Migration
             $table->unsignedBigInteger('term_key')->default(0);   // helper, filled by trigger
             $table->unique(['subject_id', 'class_id', 'academic_year_id', 'term_key'], 'uq_syllabus');
             $table->foreign('academic_year_id')->references('id')->on('academic_years')->restrictOnDelete();
-            $table->foreign(['class_id', 'academic_year_id'])->references(['id', 'academic_year_id'])->on('classes')->restrictOnDelete();
+            $table->foreign('class_id')->references('id')->on('classes')->restrictOnDelete();
         });
 
         Schema::create('staff_syllabus', function (Blueprint $table) {
@@ -186,7 +186,7 @@ return new class extends Migration
             $table->unique(['active_class_key', 'day_of_week', 'period_no', 'academic_year_id', 'term_key'], 'uq_tt_class');
             $table->unique(['active_room_key', 'day_of_week', 'period_no', 'academic_year_id', 'term_key'], 'uq_tt_room');
             $table->foreign('academic_year_id')->references('id')->on('academic_years')->restrictOnDelete();
-            $table->foreign(['class_id', 'academic_year_id'])->references(['id', 'academic_year_id'])->on('classes')->cascadeOnDelete();
+            $table->foreign('class_id')->references('id')->on('classes')->cascadeOnDelete();
         });
         SqlSchema::checks('timetable', [
             'chk_tt_period' => 'period_no > 0',

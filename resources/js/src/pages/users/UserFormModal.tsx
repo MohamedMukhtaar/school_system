@@ -46,7 +46,7 @@ export default function UserFormModal({ state, roles }: { state: UserFormState; 
                     {db.teachers
                         .filter(teacher => !teacher.userId || teacher.userId === String(editing?.id || ""))
                         .map(teacher => <option key={teacher.id} value={String((teacher as typeof teacher & { apiId?: number }).apiId || teacher.id)}>
-                            {teacher.name} · {teacher.id}{teacher.email ? ` · ${teacher.email}` : ""}
+                            {teacher.name} — {teacher.phone || "No phone"}
                         </option>)}
                 </select>
                 <small className="field-hint">Name, email, phone and image come from the selected teacher record.</small>

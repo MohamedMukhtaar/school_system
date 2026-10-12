@@ -6,7 +6,7 @@ export const FREQUENCIES = ["Monthly", "Termly", "Yearly", "One-time"];
 
 export type FeeRow = { id: string; name: string; level: string; academicYear: string; amount: number; frequency: string; required: string; status: string };
 
-export const EMPTY_FEE = { name: "", level: "", academicYear: ACADEMIC_YEAR, amount: "", frequency: "", required: "", status: "" };
+export const EMPTY_FEE = { name: "", targetType: "Stage", stage: "", level: "", academicYear: ACADEMIC_YEAR, amount: "", frequency: "", required: "", status: "" };
 
 export type FeeForm = typeof EMPTY_FEE;
 
@@ -20,11 +20,12 @@ type Props = {
     /** Existing fee names, offered as suggestions. */
     names: string[];
     levels: string[];
+    stages: string[];
     years: string[];
 };
 
 /** Add / edit one fee of the price list. */
-export default function FeeFormModal({ open, editing, form, setForm, onClose, onSubmit, names, levels, years }: Props) {
+export default function FeeFormModal({ open, editing, form, setForm, onClose, onSubmit, names, levels, stages, years }: Props) {
     return <Modal
         open={open}
         onClose={onClose}
@@ -41,12 +42,24 @@ export default function FeeFormModal({ open, editing, form, setForm, onClose, on
                 <datalist id="pe-fee-names">{names.map(n => <option key={n} value={n}/>)}</datalist>
             </label>
             <label className="field">
+                <span>Apply Fee To <i>*</i></span>
+                <select value={form.targetType} disabled={editing} onChange={e => setForm({ ...form, targetType: e.target.value, stage: "", level: "" })}>
+                    <option>All Levels</option><option>Stage</option><option>Level</option>
+                </select>
+            </label>
+            {form.targetType === "Stage" ? <label className="field">
+                <span>Stage <i>*</i></span>
+                <select required value={form.stage} onChange={e => setForm({ ...form, stage: e.target.value })}>
+                    <option value="" disabled>Select stage</option>
+                    {stages.map(s => <option key={s}>{s}</option>)}
+                </select>
+            </label> : form.targetType === "Level" ? <label className="field">
                 <span>Level <i>*</i></span>
                 <select required value={form.level} onChange={e => setForm({ ...form, level: e.target.value })}>
                     <option value="" disabled>Select level</option>
                     {levels.map(l => <option key={l}>{l}</option>)}
                 </select>
-            </label>
+            </label> : null}
             <label className="field">
                 <span>Amount ($) <i>*</i></span>
                 <input type="number" min={0} step="0.01" required value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })}/>

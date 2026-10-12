@@ -9,7 +9,7 @@ export default function PrintClassList() {
     const [open, setOpen] = useState(false);
     const [academicYear, setAcademicYear] = useState(ACADEMIC_YEAR);
     const [classId, setClassId] = useState("");
-    const classes = useMemo(() => db.classes.filter(item => item.academicYear === academicYear), [db.classes, academicYear]);
+    const classes = useMemo(() => db.classes.filter(item => item.status === "Active"), [db.classes]);
     const schoolClass = classes.find(item => item.id === classId);
     const rows = useMemo(() => db.enrollments
         .filter(item => item.academicYear === academicYear && item.classId === classId && item.status === "Active")

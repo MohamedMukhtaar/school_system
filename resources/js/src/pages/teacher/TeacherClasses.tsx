@@ -11,11 +11,11 @@ export default function TeacherClasses() {
     const cls = classes.find(item => item.id === assignment?.classId);
     const roster = useMemo(() => db.students.filter(student => student.classId === cls?.id && student.status === "Active").sort((a, b) => a.name.localeCompare(b.name)), [db.students, cls?.id]);
     const enrollmentByStudent = useMemo(() => new Map(db.enrollments
-        .filter(item => item.classId === cls?.id && item.academicYear === cls?.academicYear)
-        .map(item => [String(item.studentId), item])), [db.enrollments, cls?.id, cls?.academicYear]);
+        .filter(item => item.classId === cls?.id && item.academicYear === assignment?.academicYear)
+        .map(item => [String(item.studentId), item])), [db.enrollments, cls?.id, assignment?.academicYear]);
     const exportRoster = (format: ExportFormat) => exportSheet(format, `${cls?.name || "Class"} Student List`, {
         headers: ["Roll No", "Admission No", "Student", "Level", "Academic Year"],
-        rows: roster.map(student => [String(enrollmentByStudent.get(student.id)?.rollNo || ""), student.id, student.name, cls?.level || "", cls?.academicYear || ""]),
+        rows: roster.map(student => [String(enrollmentByStudent.get(student.id)?.rollNo || ""), student.id, student.name, cls?.level || "", assignment?.academicYear || ""]),
     });
 
     return <div className="operations-page teacher-classes-page">

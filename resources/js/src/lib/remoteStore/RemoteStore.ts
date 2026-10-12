@@ -13,12 +13,26 @@ export class RemoteStore<T extends RemoteRow> {
     private listeners = new Set<() => void>();
     private pending: Promise<T[]> | null = null;
     private failedAt = 0;
+    private revision = 0;
     private index = new Map<number, T>();
     /** Extra subscribers (e.g. the schoolData collection bridge). */
     onChange?: () => void;
 
     constructor(readonly spec: RemoteSpec<T>) {
         stores.push(this);
+    }
+
+    /**
+     * Forget rows loaded for the previous authenticated user. Remote stores are
+     * module singletons, so keeping them across logins can expose an admin's
+     * cached rows in a later teacher session before the API is queried again.
+     */
+    reset() {
+        this.revision++;
+        this.state = "idle";
+        this.failedAt = 0;
+        this.pending = null;
+        this.set([]);
     }
 
     private get url() { return `/school/${this.spec.resource}`; }
@@ -35,22 +49,25 @@ export class RemoteStore<T extends RemoteRow> {
         if (this.pending) return this.pending;
         if (this.state === "ready" && !force) return Promise.resolve(this.rows);
         this.state = "loading";
+        const revision = this.revision;
         this.pending = this.ready()
             .then(() => axiosInstance.get(`${this.url}?all=1${this.spec.query ? `&${this.spec.query}` : ""}`))
             .then(response => {
+                if (revision !== this.revision) return this.rows;
                 const list = (response.data?.data || []) as Json[];
                 this.state = "ready";
                 this.set(list.map(this.spec.toUi));
                 return this.rows;
             })
             .catch(error => {
+                if (revision !== this.revision) return this.rows;
                 this.state = "error";
                 this.failedAt = Date.now();
                 // the login screen and pages without permission simply stay empty
                 if ((error as { status?: number })?.status !== 403) console.warn(`Could not load ${this.spec.resource}:`, apiError(error));
                 return this.rows;
             })
-            .finally(() => { this.pending = null; });
+            .finally(() => { if (revision === this.revision) this.pending = null; });
         return this.pending;
     }
 
@@ -63,12 +80,16 @@ export class RemoteStore<T extends RemoteRow> {
         if (!todo.length) return Promise.all(list.map(store => store.pending)).then(() => undefined);
         // stores this batch refers to but does not contain are loaded first (normally they are in the batch)
         const inBatch = new Set(todo);
+        const revisions = new Map(todo.map(store => [store, store.revision]));
         const outside = [...new Set(todo.flatMap(store => store.spec.deps?.() || []))].filter(dep => !inBatch.has(dep));
         let finish!: () => void;
         const done = new Promise<void>(resolve => { finish = resolve; });
         todo.forEach(store => {
             store.state = "loading";
-            store.pending = done.then(() => store.rows).finally(() => { store.pending = null; });
+            const revision = revisions.get(store);
+            store.pending = done.then(() => store.rows).finally(() => {
+                if (revision === store.revision) store.pending = null;
+            });
         });
         // one key per store: a table can be asked for twice with different filters (teachers / staff)
         const key = (store: RemoteStore<any>) => `${store.spec.resource}?${store.spec.query || ""}`;
@@ -83,6 +104,7 @@ export class RemoteStore<T extends RemoteRow> {
                 const place = (store: RemoteStore<any>) => {
                     if (placed.has(store)) return;
                     placed.add(store);
+                    if (revisions.get(store) !== store.revision) return;
                     (store.spec.deps?.() || []).forEach(dep => { if (inBatch.has(dep)) place(dep); });
                     if (errors[key(store)]) {
                         store.state = "error";
@@ -97,7 +119,12 @@ export class RemoteStore<T extends RemoteRow> {
             })
             .catch(error => {
                 console.warn("Could not load the school data:", apiError(error));
-                todo.forEach(store => { store.state = "error"; store.failedAt = Date.now(); });
+                todo.forEach(store => {
+                    if (revisions.get(store) === store.revision) {
+                        store.state = "error";
+                        store.failedAt = Date.now();
+                    }
+                });
             })
             .finally(finish);
         return done;

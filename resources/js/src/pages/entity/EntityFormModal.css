@@ -1,5 +1,9 @@
-.entity-form-students { gap:12px 16px; }
-.entity-form-students .image-upload-row {
+.entity-form-students,
+.entity-form-teachers,
+.entity-form-staff { gap:12px 16px; }
+.entity-form-students .image-upload-row,
+.entity-form-teachers .image-upload-row,
+.entity-form-staff .image-upload-row {
     order:100;
     grid-column:1;
     min-height:58px;
@@ -7,28 +11,44 @@
     gap:10px;
     align-items:center;
 }
-.entity-form-students .field-status { order:100; grid-column:2; }
-.entity-form-students .image-placeholder {
+.entity-form-students .field-status,
+.entity-form-teachers .field-status,
+.entity-form-staff .field-status { order:100; grid-column:2; }
+.entity-form-students .image-placeholder,
+.entity-form-teachers .image-placeholder,
+.entity-form-staff .image-placeholder {
     width:54px;
     height:54px;
     flex:none;
     gap:2px;
     font-size:0;
 }
-.entity-form-students .image-placeholder .ui-icon { width:14px; height:14px; }
-.entity-form-students .image-placeholder .avatar-xl {
+.entity-form-students .image-placeholder .ui-icon,
+.entity-form-teachers .image-placeholder .ui-icon,
+.entity-form-staff .image-placeholder .ui-icon { width:14px; height:14px; }
+.entity-form-students .image-placeholder .avatar-xl,
+.entity-form-teachers .image-placeholder .avatar-xl,
+.entity-form-staff .image-placeholder .avatar-xl {
     width:100%;
     height:100%;
     border-radius:6px;
     font-size:17px;
 }
-.entity-form-students label.upload-button {
+.entity-form-students label.upload-button,
+.entity-form-teachers label.upload-button,
+.entity-form-staff label.upload-button {
     min-width:100px;
     height:34px;
     margin-right:5px;
 }
-.entity-form-students .image-upload-row p { margin:4px 0 0; font-size:10px; }
+.entity-form-students .image-upload-row p,
+.entity-form-teachers .image-upload-row p,
+.entity-form-staff .image-upload-row p { margin:4px 0 0; font-size:10px; }
 @media(max-width:760px) {
-    .entity-form-students .image-upload-row { order:0; }
-    .entity-form-students .field-status { order:0; grid-column:auto; }
+    .entity-form-students .image-upload-row,
+    .entity-form-teachers .image-upload-row,
+    .entity-form-staff .image-upload-row { order:0; }
+    .entity-form-students .field-status,
+    .entity-form-teachers .field-status,
+    .entity-form-staff .field-status { order:0; grid-column:auto; }
 }

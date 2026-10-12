@@ -34,6 +34,16 @@ interface OrganizationContextType {
 }
 
 const OrganizationContext = createContext<OrganizationContextType | undefined>(undefined);
+const BRAND_CACHE_KEY = 'school-brand-profile:v1';
+
+const cachedOrganization = (): Organization | null => {
+    try {
+        const value = localStorage.getItem(BRAND_CACHE_KEY);
+        return value ? JSON.parse(value) as Organization : null;
+    } catch {
+        return null;
+    }
+};
 
 /** Same as useOrganization, but returns undefined outside the provider. */
 export const useOptionalOrganization = () => useContext(OrganizationContext);
@@ -51,7 +61,7 @@ interface OrganizationProviderProps {
 }
 
 export const OrganizationProvider: React.FC<OrganizationProviderProps> = ({ children }) => {
-    const [organization, setOrganizationState] = useState<Organization | null>(null);
+    const [organization, setOrganizationState] = useState<Organization | null>(cachedOrganization);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -60,6 +70,7 @@ export const OrganizationProvider: React.FC<OrganizationProviderProps> = ({ chil
         try {
             const data = await organizationApi.getProfile();
             setOrganizationState(data);
+            try { localStorage.setItem(BRAND_CACHE_KEY, JSON.stringify(data)); } catch { /* storage unavailable */ }
             setError(null);
         } catch (error: any) {
             setError(error.message || 'Failed to load organization');

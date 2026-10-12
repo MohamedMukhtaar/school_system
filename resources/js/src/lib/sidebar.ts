@@ -18,7 +18,7 @@ export const sidebarMenu: MenuItem[] = [
 
     /* ------------------------------------------------------------ School */
     { title: "school", isSection: true },
-    module("Academics", "school", "academics", ["view academic years", "view terms", "view levels", "view classes", "view subjects", "view rooms", "view shifts", "view periods"]),
+    module("Academics", "school", "academics", ["view academic years", "view terms", "view stages", "view levels", "view classes", "view subjects", "view rooms", "view shifts", "view periods"]),
     module("Students", "users", "students", ["view students", "view responsibles", "view addresses"]),
     module("Teachers & Staff", "roles", "staff", ["view staff"]),
     module("Enrollments", "book", "enrollments", ["view student enrollments", "view transfers", "view teacher classes", "view class form masters", "view class leaders"]),

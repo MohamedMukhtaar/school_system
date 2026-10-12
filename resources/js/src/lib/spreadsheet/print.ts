@@ -19,6 +19,7 @@ export const openPrint = (title: string, body: string, landscape = false) => {
         .print-meta{text-align:right;color:#637381;font-size:10px}
         table{width:100%;border-collapse:collapse;margin-bottom:14px}th{background:#f7f8f9;text-align:left;font-weight:600}
         th,td{border:1px solid #e3e7eb;padding:6px 8px;vertical-align:top}tr{page-break-inside:avoid}
+        tr.break-row td{background:#fff1dc;color:#8a4b08;font-weight:600;border-color:#f4c98f}
         .kpis{display:flex;gap:8px;margin-bottom:14px}.kpis div{flex:1;border:1px solid #e3e7eb;border-radius:6px;padding:8px}.kpis small{display:block;color:#637381}.kpis b{font-size:15px}
         .page-break{page-break-after:always}
     </style></head><body>${body}</body></html>`);
@@ -29,10 +30,15 @@ export const openPrint = (title: string, body: string, landscape = false) => {
 
 export const printHeader = (title: string, subtitle = "") => {
     const schoolName = document.querySelector<HTMLImageElement>(".organization-logo")?.alt || document.title || "School";
-    return `<div class="print-head"><div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(subtitle)}</p></div><div class="print-meta"><b>${escapeHtml(schoolName)}</b><br/>Generated ${new Date().toLocaleString()}</div></div>`;
+    const username = document.querySelector<HTMLElement>(".header-profile")?.title
+        || document.querySelector<HTMLImageElement>(".header-profile img")?.alt
+        || "User";
+    return `<div class="print-head"><div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(subtitle)}</p></div><div class="print-meta"><b>${escapeHtml(schoolName)}</b><br/>By ${escapeHtml(username)}</div></div>`;
 };
 
-export const printTableHtml = (sheet: Sheet) => `<table><thead><tr>${sheet.headers.map(h => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${sheet.rows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+const isBreakRow = (row: Cell[]) => /\bbreak\b/i.test(String(row[0] ?? ""));
+
+export const printTableHtml = (sheet: Sheet) => `<table><thead><tr>${sheet.headers.map(h => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${sheet.rows.map(row => `<tr${isBreakRow(row) ? ' class="break-row"' : ""}>${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 
 export const sheetPrint = (title: string, sheet: Sheet, subtitle = "", kpis: { label: string; value: Cell }[] = []) => openPrint(title,
     printHeader(title, subtitle || `${sheet.rows.length} record${sheet.rows.length === 1 ? "" : "s"}`) +

@@ -145,6 +145,10 @@ button.period-card{width:100%;text-align:left;cursor:pointer;font:inherit}
 
 /* Timetable */
 .tt-selectors{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.tt-selectors .timetable-coverage{flex-basis:100%;padding:0;gap:6px}
+.timetable-filter .timetable-coverage .chip{color:#44505d;font-size:11px}
+.timetable-filter .timetable-coverage .chip b{font-size:10px}
+.timetable-filter .timetable-coverage .coverage-clear{margin-left:auto;min-height:32px;padding:0 12px}
 .tt-selectors label{display:flex;align-items:center;gap:8px;font-size:12px;color:#44505d;font-weight:600}
 .tt-selectors select{height:36px;min-width:190px;padding:0 10px;border:1px solid #dfe3e7;border-radius:6px;background:#fff;color:#1b2850;font:500 12px Inter}
 .tt-selectors .tt-search{height:36px;min-width:230px;padding:0 10px;border:1px solid #dfe3e7;border-radius:6px;background:#fff;color:#8a94a3;display:flex;align-items:center;gap:8px}
@@ -180,6 +184,7 @@ html[data-theme="dark"] .tt-search input{color:#e9eef5!important}
 .filter-card input{width:100%;min-width:0;max-width:100%}
 .filter-card select:disabled{cursor:not-allowed;background-color:#f4f6f8;color:#8b95a3}
 .filter-card select:focus{outline:0;border-color:#fe9f43;box-shadow:0 0 0 2px rgba(254,159,67,.12)}
+.filter-card .attendance-lesson-select{flex:1 1 520px;max-width:680px}
 .filter-meta{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:11px;color:#8a94a3}
 .filter-meta b{color:#1b2850}
 

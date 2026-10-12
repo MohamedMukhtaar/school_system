@@ -55,8 +55,6 @@ class ExamPlanController extends BaseController
         $classes = SchoolClass::whereIn('id', $data['class_ids'])->where('shift_id', $data['shift_id'])->get();
         abort_if($classes->isEmpty(), 422, 'Choose the classes that sit this exam.');
         abort_unless($classes->count() === count(array_unique($data['class_ids'])), 422, 'Every selected class must belong to the selected shift.');
-        foreach ($classes as $c) abort_unless($c->academic_year_id == $exam->academic_year_id, 422, "{$c->name} is not in this exam's academic year.");
-
         $old = ExamSchedule::where('exam_id', $exam->id)->whereIn('class_id', $classes->pluck('id'));
         abort_if(DB::table('exam_attendance')->whereIn('exam_schedule_id', (clone $old)->select('id'))->exists(), 422,
             'Exam attendance is already recorded for these papers; the schedule cannot be generated again.');
@@ -64,8 +62,8 @@ class ExamPlanController extends BaseController
         // subjects of every class: its teacher classes, else its class subjects, else all active subjects
         $all = Subject::where('status', 'active')->pluck('id')->all();
         $subjectsOf = $classes->mapWithKeys(function ($c) use ($all) {
-            $ids = TeacherClass::where('class_id', $c->id)->where('status', 'active')->pluck('subject_id')->unique()->values()->all();
-            if (! $ids) $ids = ClassSubject::where('class_id', $c->id)->pluck('subject_id')->unique()->values()->all();
+            $ids = TeacherClass::where('class_id', $c->id)->where('academic_year_id', $exam->academic_year_id)->where('status', 'active')->pluck('subject_id')->unique()->values()->all();
+            if (! $ids) $ids = ClassSubject::where('class_id', $c->id)->where('academic_year_id', $exam->academic_year_id)->pluck('subject_id')->unique()->values()->all();
             return [$c->id => $ids ?: $all];
         });
 

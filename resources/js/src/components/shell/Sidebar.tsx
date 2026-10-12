@@ -26,7 +26,7 @@ export default function Sidebar({ mobileOpen, closeMobile }: Props) {
     // Teacher shortcuts stay convenient, but the rest of the system is never hidden by the role name:
     // granting a teacher another module's permission immediately adds that module here.
     const portalAdminAccess: Record<string, string[]> = {
-        "Academics": ["view levels", "view rooms", "view shifts", "view periods", "create academic years", "edit academic years", "delete academic years", "create terms", "edit terms", "delete terms", "create classes", "edit classes", "delete classes", "create subjects", "edit subjects", "delete subjects"],
+        "Academics": ["view stages", "create stages", "edit stages", "delete stages", "view levels", "view rooms", "view shifts", "view periods", "create academic years", "edit academic years", "delete academic years", "create terms", "edit terms", "delete terms", "create classes", "edit classes", "delete classes", "create subjects", "edit subjects", "delete subjects"],
         "Students": ["view responsibles", "view addresses", "create students", "edit students", "delete students"],
         "Teachers & Staff": ["create staff", "edit staff", "delete staff"],
         "Enrollments": ["view transfers", "view class form masters", "view class leaders", "create student enrollments", "edit student enrollments", "delete student enrollments"],

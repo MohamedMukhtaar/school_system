@@ -4,7 +4,7 @@ import Modal from "../../components/Modal";
 import SearchSelect from "../../components/SearchSelect";
 import axiosInstance from "../../utils/axios";
 import { apiError } from "../../lib/remote";
-import { ACADEMIC_YEAR, todayIso, useCollection } from "../../lib/schoolData";
+import { todayIso, useCollection } from "../../lib/schoolData";
 import { classLabel, dbIdOf, reloadAfterMove } from "./shared";
 
 type Props = { open: boolean; onClose: () => void };
@@ -19,8 +19,7 @@ export default function ChangeClassModal({ open, onClose }: Props) {
 
     const student = students.find(s => s.id === form.studentId);
     const current = classes.find(c => c.id === student?.classId);
-    const year = current?.academicYear || ACADEMIC_YEAR;
-    const targets = useMemo(() => classes.filter(c => c.status === "Active" && (c.academicYear || ACADEMIC_YEAR) === year && c.id !== current?.id), [classes, year, current?.id]);
+    const targets = useMemo(() => classes.filter(c => c.status === "Active" && c.id !== current?.id), [classes, current?.id]);
     const choices = students.filter(s => s.status === "Active").map(s => ({ value: s.id, label: s.name, pick: `${s.name} -- ${classes.find(c => c.id === s.classId)?.name || "no class"}`, hint: s.id }));
 
     const save = async () => {

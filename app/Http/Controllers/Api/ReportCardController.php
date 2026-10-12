@@ -28,7 +28,7 @@ class ReportCardController extends BaseController
         ]);
         $class = SchoolClass::findOrFail($data['class_id']);
         $termId = $data['term_id'] ?? (isset($data['exam_id']) ? Exam::whereKey($data['exam_id'])->value('term_id') : null)
-            ?? Term::where('academic_year_id', $class->academic_year_id)->where('is_current', true)->value('id');
+            ?? Term::where('is_current', true)->value('id');
         abort_unless($termId, 422, 'Choose the term of the report cards.');
         $term = Term::findOrFail($termId);
 

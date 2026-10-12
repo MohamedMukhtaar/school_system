@@ -54,7 +54,7 @@ class SchoolResourceController extends BaseController
         // The Teacher Portal needs these as private lookup data even when their administrative
         // pages are not granted. scopeForTeacher() limits people, classes and teaching records
         // to the signed-in teacher, so this does not expose the full administration modules.
-        $teacherLookups = ['staff', 'academic-years', 'terms', 'classes', 'subjects', 'students', 'student-enrollments', 'teacher-classes', 'timetable', 'grading-scales', 'exams', 'results'];
+        $teacherLookups = ['staff', 'staff-leaves', 'academic-years', 'terms', 'shifts', 'periods', 'rooms', 'classes', 'subjects', 'students', 'student-enrollments', 'teacher-classes', 'timetable', 'grading-scales', 'exams', 'results'];
         if ($action === 'view' && $request->user()?->can('view teacher portal') && in_array($this->slug, $teacherLookups, true)) {
             return;
         }
@@ -142,6 +142,9 @@ class SchoolResourceController extends BaseController
                 ->where('status', 'active')
                 ->first();
             abort_unless($period, 422, 'Select an active period configured in Academics → Periods.');
+            $class = \App\Models\SchoolClass::query()->find($data['class_id'] ?? $row->class_id ?? 0);
+            abort_unless($class, 422, 'Select a valid class.');
+            abort_unless((int) $period->shift_id === (int) $class->shift_id, 422, 'Select a period belonging to the class shift.');
             $data['start_time'] = $period->start_time;
             $data['end_time'] = $period->end_time;
             $assignment = \App\Models\TeacherClass::query()
@@ -170,19 +173,21 @@ class SchoolResourceController extends BaseController
                     "Weekly allocation reached ({$assignment->weekly_periods} periods). Increase Weekly Periods in Teacher Classes first.");
             }
         }
-        if ($this->slug === 'student-attendance' && ($staff = $request->user()->staff) && ! $request->user()->hasRole('admin')) {
-            $assigned = \App\Models\Timetable::query()
+        if ($this->slug === 'student-attendance' && ! $request->user()->hasRole('admin')) {
+            $staff = $request->user()->staff;
+            abort_unless($staff && $staff->status === 'active', 403, 'This account is not linked to an active teacher record.');
+            $attendanceDate = \Carbon\Carbon::parse($data['attendance_date'] ?? $row->attendance_date ?? now())->toDateString();
+            abort_unless($attendanceDate === now()->toDateString(), 403, 'Teachers can record attendance for today only. Ask an administrator to change an earlier date.');
+            $assigned = \App\Models\TeacherClass::query()
                 ->where('staff_id', $staff->id)
                 ->where('class_id', $data['class_id'] ?? 0)
-                ->where('subject_id', $data['subject_id'] ?? 0)
                 ->where('academic_year_id', $data['academic_year_id'] ?? $row->academic_year_id ?? 0)
-                ->where('term_id', $data['term_id'] ?? $row->term_id ?? 0)
-                ->where('period_no', $data['period_no'] ?? 0)
-                ->where('day_of_week', strtolower(\Carbon\Carbon::parse($data['attendance_date'] ?? now())->format('l')))
                 ->where('status', 'active')
                 ->exists();
-            abort_unless($assigned, 403, 'You can record attendance only for your assigned class, subject and period.');
+            abort_unless($assigned, 403, 'You can record attendance only for a class assigned to you in the current academic year.');
             $data['staff_id'] = $staff->id;
+            $data['subject_id'] = null;
+            $data['period_no'] = 0;
         }
         if ($this->slug === 'class-leaders') {
             $enrolled = \App\Models\StudentEnrollment::query()
@@ -418,8 +423,12 @@ class SchoolResourceController extends BaseController
     {
         $this->boot($request);
         $rows = $request->input('rows');
-        abort_unless(is_array($rows) && count($rows) <= 5000, 422, 'Send between 1 and 5000 rows.');
         $replace = $request->boolean('replace');
+        abort_unless(
+            is_array($rows) && count($rows) <= 5000 && ($replace || count($rows) > 0),
+            422,
+            $replace ? 'Send no more than 5000 rows.' : 'Send between 1 and 5000 rows.'
+        );
         $this->allow($request, 'create');
         $this->allow($request, 'edit');
         if ($replace) {

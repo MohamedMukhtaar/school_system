@@ -22,7 +22,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/', [OrganizationController::class, 'store'])->middleware('permission:edit organizations');
 
     // Organization profile specific routes
-    Route::get('/profile', [OrganizationController::class, 'getProfile'])->middleware('permission:view organizations');
+    // Branding is visible to every signed-in portal user; editing remains restricted below.
+    Route::get('/profile', [OrganizationController::class, 'getProfile']);
     Route::post('/profile', [OrganizationController::class, 'updateProfile'])->middleware('permission:edit organizations');
 
     // Logo management routes

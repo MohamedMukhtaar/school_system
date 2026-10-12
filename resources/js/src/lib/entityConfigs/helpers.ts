@@ -14,12 +14,9 @@ const byName = (rows: Rec[]) => rows.map(r => ({ value: String(r.name), label: S
 export const choice = {
     years: (db: Db) => db.academicYears.map(y => ({ value: y.id, label: y.id, hint: y.isCurrent === "Yes" ? "Current" : "" })),
     terms: (db: Db) => db.terms.map(t => ({ value: t.id, label: String(t.name), hint: String(t.academicYear) })),
-    // classes of other years carry their year, e.g. "Grade 7 - A (2027/28)"
-    classes: (db: Db) => db.classes.map(c => ({ value: c.id, label: c.academicYear && c.academicYear !== ACADEMIC_YEAR ? `${c.name} (${c.academicYear})` : c.name, hint: c.id })),
-    classesInYear: (db: Db, values: Record<string, string>) => choice.classes(db).filter(option => {
-        const schoolClass = db.classes.find(item => item.id === option.value);
-        return !values.academicYear || schoolClass?.academicYear === values.academicYear;
-    }),
+    classes: (db: Db) => db.classes.map(c => ({ value: c.id, label: c.name, hint: c.id })),
+    // Classes are permanent; the academic year is stored on the enrollment or assignment.
+    classesInYear: (db: Db) => choice.classes(db),
     // people are picked as "Name--phone" on one line; tables still show just the name
     students: (db: Db) => db.students.map(s => ({ value: s.id, label: s.name, pick: `${s.name}--${localPhone(s.phone)}`, hint: `${s.id} ${db.classes.find(c => c.id === s.classId)?.name || s.classId}` })),
     studentsInClass: (db: Db, values: Record<string, string>) => {
@@ -37,6 +34,7 @@ export const choice = {
         return { value: s.id, label: `${s.name}--${localPhone(s.phone)}--$${Number(balance.toFixed(2))}` };
     }),
     teachers: (db: Db) => db.teachers.map(t => ({ value: t.id, label: t.name, pick: `${t.name}--${localPhone(t.phone)}`, hint: `${t.id} ${t.subject}` })),
+    teacherClasses: (db: Db) => db.teachers.map(t => ({ value: t.id, label: t.name, pick: `${t.name}--${localPhone(t.phone)}--${t.subject}`, hint: t.id })),
     employees: (db: Db) => [
         ...db.teachers.map(t => ({ value: t.id, label: t.name, pick: `${t.name}--${localPhone(t.phone)}`, hint: `${t.id} Teacher ${t.subject}` })),
         ...db.staff.map(s => ({ value: s.id, label: String(s.name), pick: `${s.name}--${localPhone(s.phone)}`, hint: `${s.id} ${s.designation}` })),
@@ -44,6 +42,7 @@ export const choice = {
     people: (db: Db) => [...choice.students(db), ...choice.employees(db)],
     subjects: (db: Db) => byName(db.subjects),
     levels: (db: Db) => byName(db.levels),
+    stages: (db: Db) => byName(db.stages.filter(s => s.status !== "Inactive")),
     shifts: (db: Db) => byName(db.shifts),
     rooms: (db: Db) => db.rooms.map(r => ({ value: String(r.name), label: String(r.name), hint: String(r.type) })),
     exams: (db: Db) => db.exams.map(e => ({ value: e.id, label: e.name, hint: e.id })),

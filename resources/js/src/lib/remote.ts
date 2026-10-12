@@ -8,5 +8,5 @@ export { currentBranchId, setCurrentBranchId } from "./remoteStore/branch";
 export { apiId, cap, lower, editorName } from "./remoteStore/utils";
 export { RemoteStore } from "./remoteStore/RemoteStore";
 export { useRemote } from "./remoteStore/hooks";
-export { reloadAll } from "./remoteStore/registry";
+export { reloadAll, resetAll } from "./remoteStore/registry";
 export { loadSettings, useSetting, onSettings, readSetting, saveSetting } from "./remoteStore/settings";
