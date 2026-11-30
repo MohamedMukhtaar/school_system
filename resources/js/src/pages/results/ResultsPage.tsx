@@ -15,7 +15,6 @@ import ResultSlip from "./ResultSlip";
 import ResultImports from "./ResultImports";
 import MarksSheets from "./MarksSheets";
 import { Tab, TABS } from "./shared";
-import { usePermission } from "../../hooks/usePermission";
 
 export default function ResultsPage() {
     const [exams] = useCollection("exams");
@@ -27,9 +26,8 @@ export default function ResultsPage() {
     const [teachers] = useCollection("teachers");
     const [teacherClasses] = useCollection("subjectClasses");
     const user = useSelector((state: IRootState) => state.auth.user);
-    const { hasPermission } = usePermission();
     const linkedTeacher = teachers.find(person => String(person.userId || "") === String(user?.id || ""));
-    const isTeacherUser = hasPermission("view teacher portal") && !!linkedTeacher;
+    const isTeacherUser = !!user?.roles?.some(role => role.name.toLowerCase() === "teacher") && !!linkedTeacher;
     const assignments = teacherClasses.filter(item => item.academicYear === ACADEMIC_YEAR && item.status !== "Inactive" && item.teacherId === linkedTeacher?.id);
     const assignedClassIds = new Set(assignments.map(item => String(item.classId)));
     const [shiftId, setShiftId] = useState(() => shifts.find(shift => shift.status === "Active")?.id || "");

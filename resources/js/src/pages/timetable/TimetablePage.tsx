@@ -42,7 +42,7 @@ function TimetablePage({ pathname }: { pathname: string }) {
     const user = useSelector((state: IRootState) => state.auth.user);
     const linkedTeacher = teachers.find(person => String(person.userId || "") === String(user?.id || ""));
     const { hasPermission } = usePermission();
-    const isTeacherUser = hasPermission("view teacher portal") && !!linkedTeacher;
+    const isTeacherUser = !!user?.roles?.some(role => role.name.toLowerCase() === "teacher") && !!linkedTeacher;
     const canCreate = hasPermission("create timetable");
     const canEdit = hasPermission("edit timetable");
     const canDelete = hasPermission("delete timetable");
@@ -202,7 +202,9 @@ function TimetablePage({ pathname }: { pathname: string }) {
             {mode !== "teacher" && canCreate && <button className="btn btn-primary" onClick={() => openSlot()}><Icon name="plus" size={16}/> Add Period</button>}
             {mode === "teacher" && !!teacherId && <button className="btn btn-secondary" onClick={() => exportView("print")}><Icon name="printer" size={16}/> Print Teacher Schedule</button>}
         </PageHead>
-        <SettingsTabs tabs={isTeacherUser ? TABS.filter(tab => tab.id === "teacher") : TABS} active={isTeacherUser ? "teacher" : mode} onChange={next => { setMode(next); setSearch(""); setClassId(""); }}/>
+        {!isTeacherUser && (
+            <SettingsTabs tabs={TABS} active={mode} onChange={next => { setMode(next); setSearch(""); setClassId(""); }}/>
+        )}
 
         {mode === "workload" ? <>
             <DataTable rows={workload} columns={workloadColumns} title="Teacher Workload" selectable={false} initialSort={{ key: "periods", dir: "desc" }}/>

@@ -1,6 +1,6 @@
 import React from "react";
 
-type IconName = "dashboard" | "users" | "roles" | "settings" | "logs" | "trash" | "search" | "plus" | "edit" | "delete" | "menu" | "bell" | "school" | "chevron" | "close" | "shield" | "more" | "eye" | "key" | "lock" | "unlock" | "download" | "upload" | "printer" | "file" | "chart" | "calendar" | "filter" | "check" | "clock" | "award" | "refresh" | "book" | "sort" | "alert" | "money" | "arrowLeft" | "mail" | "building" | "store" | "wallet";
+type IconName = "dashboard" | "users" | "roles" | "settings" | "logs" | "trash" | "search" | "plus" | "edit" | "delete" | "menu" | "bell" | "school" | "chevron" | "close" | "shield" | "more" | "eye" | "key" | "lock" | "unlock" | "download" | "upload" | "printer" | "file" | "chart" | "calendar" | "filter" | "check" | "clock" | "award" | "refresh" | "book" | "sort" | "alert" | "money" | "receipt" | "calculator" | "arrowLeft" | "mail" | "building" | "store" | "wallet";
 
 const paths: Record<IconName, React.ReactNode> = {
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
@@ -34,6 +34,8 @@ const paths: Record<IconName, React.ReactNode> = {
     sort: <><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></>,
     alert: <><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></>,
     money: <><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></>,
+    receipt: <><path d="M5 3h14v18l-3-2-4 2-4-2-3 2Z"/><path d="M8 8h8M8 12h8M8 16h4"/></>,
+    calculator: <><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"/></>,
     arrowLeft: <path d="M19 12H5M12 19l-7-7 7-7"/>,
     mail: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></>,
     building: <><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/></>,

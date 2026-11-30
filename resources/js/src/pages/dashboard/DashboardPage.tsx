@@ -11,12 +11,12 @@ import { NeedsAttention, RecentAdmissions, TopStudents } from "./StudentLists";
 import RecentPayments from "./RecentPayments";
 import ClassPerformance from "./ClassPerformance";
 import TeacherDashboard from "../teacher/TeacherDashboard";
-import { usePermission } from "../../hooks/usePermission";
 
 export default function Home() {
     const user = useSelector((state: IRootState) => state.auth.user);
-    const { hasPermission } = usePermission();
-    const isTeacher = hasPermission("view teacher portal");
+    // The sidebar and dashboard use the same source of truth: role, not a permission
+    // that may have been granted to an administrator in an older installation.
+    const isTeacher = !!user?.roles?.some(role => role.name.toLowerCase() === "teacher");
     const { data, className, studentName } = useDashboardData();
     if (isTeacher) return <TeacherDashboard/>;
 

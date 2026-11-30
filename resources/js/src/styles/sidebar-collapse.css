@@ -4,13 +4,17 @@
 html[data-theme="dark"] .brand .logo-light:has(+ .logo-dark) { display: none; }
 html[data-theme="dark"] .brand .logo-dark { display: block; }
 .sidebar-nav { padding-top: 0; }
-.sidebar-nav > .menu-section:first-child { padding-top: 0; }
+.brand .brand-mark { display: grid; flex: none; }
+.sidebar-section:first-child > .menu-section { padding-top: 0; }
+.sidebar-section > .menu-section { width: 100%; }
+.sidebar-section.has-active-item > .menu-section { color: #fe9f43; }
+.sidebar-section > .section-items { display: grid; gap: 1px; }
+.brand-copy { min-width: 0; }
 .collapse-button { right: 14px; top: 14px; width: 36px; height: 36px; border: 1px solid #dfe3e7; border-radius: 6px; background: #fff; color: #52606d; display: grid; place-items: center; padding: 0; }
 .collapse-button:hover { border-color: #fe9f43; color: #fe9f43; background: #fff8f1; }
 .sidebar-collapsed .sidebar { width: 78px; }
 .sidebar-collapsed .brand { width: 78px; padding: 0; justify-content: center; }
-.sidebar-collapsed .brand-logo { display: none; }
-.sidebar-collapsed .brand-logo-small { display: block; width: 34px; }
+.sidebar-collapsed .brand-copy { display: none; }
 .sidebar-collapsed .collapse-button { left: 88px; right: auto; background: #fff; }
 .sidebar-collapsed .main-panel { margin-left: 78px; }
 .sidebar-collapsed .sidebar-nav { padding: 0 12px 18px; overflow: visible; }
@@ -30,8 +34,7 @@ html[data-theme="dark"] .brand .logo-dark { display: block; }
     .sidebar-collapsed .sidebar { width: 252px; }
     .sidebar-collapsed .main-panel { margin-left: 0; }
     .sidebar-collapsed .brand { width: 100%; padding: 0 24px; justify-content: flex-start; }
-    .sidebar-collapsed .brand-logo { display: block; }
-    .sidebar-collapsed .brand-logo-small { display: none; }
+    .sidebar-collapsed .brand-copy { display: block; }
     .sidebar-collapsed .sidebar-nav { padding: 0 24px 24px; overflow: auto; }
     .sidebar-collapsed .menu-section { height: auto; padding: 12px 0 8px; margin: 0; border: 0; font-size: 12px; }
     .sidebar-collapsed .menu-link,

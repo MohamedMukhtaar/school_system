@@ -5,6 +5,7 @@ import { Toaster } from "sonner";
 import "./styles/app.css";
 import "./styles/dreampos.css";
 import "./styles/sidebar-collapse.css";
+import "./styles/date-picker.css";
 import "./styles/form-clean.css";
 import "./styles/header-controls.css";
 import "./styles/login-reference.css";

@@ -1,4 +1,5 @@
 import SearchSelect, { Choice } from "../../components/SearchSelect";
+import DatePicker from "../../components/DatePicker";
 import type { Field } from "../../lib/entities";
 import { money } from "./helpers";
 
@@ -53,6 +54,8 @@ export default function EntityFormField({ field, value, options, tableChoices, e
                 </select>
             : field.type === "textarea"
                 ? <textarea rows={3} value={value} onChange={e => onChange(e.target.value)} placeholder={field.placeholder}/>
+                : field.type === "date"
+                    ? <DatePicker value={value} onChange={onChange} disabled={disabled} placeholder={field.placeholder || "Select date"} ariaLabel={field.label}/>
                 : <input
                     readOnly={readOnly}
                     type={inputType}

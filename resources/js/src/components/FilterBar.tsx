@@ -1,5 +1,6 @@
 import React from "react";
 import Icon from "./Icon";
+import DatePicker from "./DatePicker";
 
 export type FilterDef = { key: string; label: string; options: { value: string; label: string }[]; allLabel?: string };
 
@@ -24,9 +25,9 @@ export default function FilterBar({ filters, values, onChange, dateLabel, childr
             {f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>)}
         {dateLabel && <div className="filter-bar-dates" title={dateLabel}>
-            <input type="date" className={values.from ? "is-set" : ""} value={values.from || ""} max={values.to || undefined} onChange={e => onChange({ ...values, from: e.target.value })} aria-label={`${dateLabel} from`}/>
+            <DatePicker value={values.from || ""} max={values.to || undefined} onChange={from => onChange({ ...values, from })} ariaLabel={`${dateLabel} from`}/>
             <span>to</span>
-            <input type="date" className={values.to ? "is-set" : ""} value={values.to || ""} min={values.from || undefined} onChange={e => onChange({ ...values, to: e.target.value })} aria-label={`${dateLabel} to`}/>
+            <DatePicker value={values.to || ""} min={values.from || undefined} onChange={to => onChange({ ...values, to })} ariaLabel={`${dateLabel} to`}/>
         </div>}
         {children}
         <button className="filter-bar-reset" disabled={!active} onClick={() => onChange({})} title="Reset filters" aria-label="Reset filters"><Icon name="refresh" size={15}/>{active > 0 && <b>{active}</b>}</button>
