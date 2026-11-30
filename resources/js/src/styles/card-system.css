@@ -150,23 +150,59 @@
 .content-area .sale-widget.bg-teal { --school-card-cover: rgba(14, 147, 132, .16); }
 .content-area .sale-widget.bg-info { --school-card-cover: rgba(21, 94, 239, .13); }
 
-/* Every interactive tab carries its icon without breaking compact/mobile layouts. */
-.content-area .set-tabs button,
-.content-area .segmented button,
-.content-area .role-tabs button,
-.content-area .details-tabs button {
-    display: inline-flex;
+/* Tabs are always horizontal: their icon and label stay on one row. */
+.module-tabs,
+.set-tabs,
+.segmented,
+.role-tabs,
+.details-tabs,
+.school-tabs,
+.standalone-tabs,
+.status-tabs {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+}
+
+.module-tabs > a,
+.set-tabs > button,
+.segmented > button,
+.role-tabs > button,
+.details-tabs > button,
+.school-tabs > button,
+.standalone-tabs > button,
+.status-tabs > button {
+    display: inline-flex !important;
+    flex: 0 0 auto;
+    flex-direction: row !important;
     align-items: center;
     justify-content: center;
     gap: 7px;
     white-space: nowrap;
 }
 
-.content-area .set-tabs button .ui-icon,
-.content-area .segmented button .ui-icon,
-.content-area .role-tabs button .ui-icon,
-.content-area .details-tabs button .ui-icon {
-    flex: none;
+.module-tabs > a .ui-icon,
+.set-tabs > button .ui-icon,
+.segmented > button .ui-icon,
+.role-tabs > button .ui-icon,
+.details-tabs > button .ui-icon,
+.school-tabs > button .ui-icon,
+.standalone-tabs > button .ui-icon,
+.status-tabs > button .ui-icon {
+    display: block;
+    flex: 0 0 auto;
+}
+
+.module-tabs > a > span,
+.set-tabs > button > span,
+.segmented > button > span,
+.role-tabs > button > span,
+.details-tabs > button > span,
+.school-tabs > button > span,
+.standalone-tabs > button > span,
+.status-tabs > button > span {
+    display: inline !important;
+    min-width: 0;
 }
 
 /* The same hierarchy is preserved when the app is switched to dark mode. */
