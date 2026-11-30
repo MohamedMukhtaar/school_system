@@ -23,9 +23,9 @@ export default function UserDetails({ user, onBack }: { user: IUser; onBack: () 
         </section>
         <div className="details-tabs">
             <button className="active"><Icon name="users" size={15}/> Overview</button>
-            <button>Account Access</button>
-            <button>Activity</button>
-            <button>Documents</button>
+            <button><Icon name="lock" size={15}/> Account Access</button>
+            <button><Icon name="logs" size={15}/> Activity</button>
+            <button><Icon name="file" size={15}/> Documents</button>
         </div>
         <div className="details-grid">
             <section className="panel detail-card">

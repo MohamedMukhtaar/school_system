@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import { settle } from "../../lib/remote";
+import Icon from "../../components/Icon";
 import PageHead from "../../components/PageHead";
 import ModuleTabs from "../../components/ModuleTabs";
 import StatusBadge from "../../components/StatusBadge";
@@ -109,8 +110,8 @@ export default function StudentAttendance() {
                 </select>
             </label>
             <div className="segmented">
-                <button type="button" className={view === "mark" ? "active" : ""} onClick={() => setView("mark")}>Mark Attendance</button>
-                <button type="button" className={view === "register" ? "active" : ""} onClick={() => setView("register")}>Attendance Register</button>
+                <button type="button" className={view === "mark" ? "active" : ""} onClick={() => setView("mark")}><Icon name="check" size={15}/><span>Mark Attendance</span></button>
+                <button type="button" className={view === "register" ? "active" : ""} onClick={() => setView("register")}><Icon name="book" size={15}/><span>Attendance Register</span></button>
             </div>
             {view === "mark" && !!classId && <div className="filter-meta"><StatusBadge value={recorded ? "Recorded" : "Not recorded"}/></div>}
         </section>

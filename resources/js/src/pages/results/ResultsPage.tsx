@@ -74,7 +74,7 @@ export default function ResultsPage() {
             {!isTeacherUser && <button className="btn btn-primary" onClick={() => setTab("entry")}><Icon name="edit" size={16}/> Enter Marks</button>}
         </PageHead>
         {!isTeacherUser && <ModuleTabs group="exams"/>}
-        {!isTeacherUser && <div className="segmented no-print">{TABS.map(([k, label]) => <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{label}</button>)}</div>}
+        {!isTeacherUser && <div className="segmented no-print">{TABS.map(item => <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}><Icon name={item.icon} size={15}/><span>{item.label}</span></button>)}</div>}
 
         <section className="panel filter-card no-print">
             <label>Exam<select value={exam?.id || ""} onChange={e => setExamId(e.target.value)}><option value="">Select exam</option>{exams.map(e => <option key={e.id} value={e.id}>{e.name} ({e.status})</option>)}</select></label>

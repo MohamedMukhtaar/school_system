@@ -32,9 +32,7 @@ class AuthController extends Controller
         $this->locationService = $locationService;
     }
 
-    /**
-     * Login user and create token (only for user type 'user')
-     */
+    /** One school sign-in for administrators, teachers, staff, parents, and other active users. */
     public function login(Request $request)
     {
         $request->validate([
@@ -44,12 +42,13 @@ class AuthController extends Controller
 
         $locationData = $this->locationFor($request);
 
-        $user = $this->attemptLogin($request, $locationData, UserType::USER, 'login', 'Failed login attempt');
+        $user = $this->attemptLogin($request, $locationData, null, 'login', 'Failed login attempt');
         if ($user instanceof JsonResponse) {
             return $user;
         }
 
         $token = $this->issueToken($user, 'auth_token');
+        $user->load(['roles']);
 
         // Log successful login
         $this->logAuthActivity([
@@ -160,13 +159,13 @@ class AuthController extends Controller
     }
 
     /**
-     * Check credentials, user type and status. Returns the user, or the error
+     * Check credentials, optional user type and status. Returns the user, or the error
      * response to send (failed attempts are logged with $event / $failMessage).
      */
     private function attemptLogin(
         Request $request,
         array $locationData,
-        UserType $expectedType,
+        ?UserType $expectedType,
         string $event,
         string $failMessage,
         array $extra = []
@@ -194,7 +193,7 @@ class AuthController extends Controller
             return $this->unauthorizedResponse('Invalid credentials');
         }
 
-        if ($user->user_type !== $expectedType) {
+        if ($expectedType && $user->user_type !== $expectedType) {
             $logFailure('Wrong user type');
 
             return $this->unauthorizedResponse('Invalid credentials');

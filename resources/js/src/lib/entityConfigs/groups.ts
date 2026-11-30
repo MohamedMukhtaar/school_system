@@ -1,5 +1,6 @@
 /* Pages of each sidebar menu, shown as module tabs when the sidebar has no submenu for them.
    Labels are the page titles and the sidebar menu names (one name per page everywhere). */
+import type { IconName } from "../../components/Icon";
 export const PATHS = {
     students: "/students", parents: "/students/parents", addresses: "/students/addresses",
     academicYears: "/academics", terms: "/academics/terms", stages: "/academics/stages", levels: "/academics/levels", classes: "/academics/classes", subjects: "/academics/subjects", rooms: "/academics/rooms", shifts: "/academics/shifts", periods: "/academics/periods",
@@ -15,26 +16,26 @@ export const PATHS = {
     notices: "/notices",
 } as const;
 
-const tab = (label: string, path: string) => ({ label, path });
+const tab = (label: string, path: string, icon: IconName) => ({ label, path, icon });
 
-export const GROUPS: Record<string, { label: string; path: string }[]> = {
-    students: [tab("Students", PATHS.students), tab("Parents", PATHS.parents), tab("Addresses", PATHS.addresses)],
+export const GROUPS: Record<string, { label: string; path: string; icon: IconName }[]> = {
+    students: [tab("Students", PATHS.students, "users"), tab("Parents", PATHS.parents, "roles"), tab("Addresses", PATHS.addresses, "building")],
     academics: [
-        tab("Academic Years", PATHS.academicYears), tab("Terms", PATHS.terms), tab("Stages", PATHS.stages), tab("Levels", PATHS.levels), tab("Classes", PATHS.classes),
-        tab("Subjects", PATHS.subjects), tab("Rooms", PATHS.rooms), tab("Shifts", PATHS.shifts), tab("Periods", PATHS.periods),
+        tab("Academic Years", PATHS.academicYears, "calendar"), tab("Terms", PATHS.terms, "book"), tab("Stages", PATHS.stages, "school"), tab("Levels", PATHS.levels, "chart"), tab("Classes", PATHS.classes, "users"),
+        tab("Subjects", PATHS.subjects, "book"), tab("Rooms", PATHS.rooms, "building"), tab("Shifts", PATHS.shifts, "clock"), tab("Periods", PATHS.periods, "calendar"),
     ],
-    enrollments: [tab("Student Enrollments", PATHS.studentEnrollments), tab("Teacher Classes", PATHS.teacherClasses), tab("Form Masters", PATHS.formMasters), tab("Class Leaders", PATHS.classLeaders), tab("Class Changes", PATHS.classChanges)],
-    timetable: [tab("Class Timetable", PATHS.classTimetable), tab("Teacher Timetable", PATHS.teacherTimetable)],
-    staff: [tab("Teachers", PATHS.teachers), tab("Staff", PATHS.staff), tab("Leave Requests", PATHS.leaveRequests)],
-    attendance: [tab("Student Attendance", PATHS.studentAttendance), tab("Staff Attendance", PATHS.staffAttendance)],
+    enrollments: [tab("Student Enrollments", PATHS.studentEnrollments, "users"), tab("Teacher Classes", PATHS.teacherClasses, "school"), tab("Form Masters", PATHS.formMasters, "roles"), tab("Class Leaders", PATHS.classLeaders, "award"), tab("Class Changes", PATHS.classChanges, "refresh")],
+    timetable: [tab("Class Timetable", PATHS.classTimetable, "calendar"), tab("Teacher Timetable", PATHS.teacherTimetable, "clock")],
+    staff: [tab("Teachers", PATHS.teachers, "school"), tab("Staff", PATHS.staff, "roles"), tab("Leave Requests", PATHS.leaveRequests, "calendar")],
+    attendance: [tab("Student Attendance", PATHS.studentAttendance, "check"), tab("Staff Attendance", PATHS.staffAttendance, "clock")],
     exams: [
-        tab("1. Setup", PATHS.exams), tab("2. Schedule", PATHS.examSchedules), tab("3. Seating", PATHS.examSeating), tab("4. Attendance", PATHS.examAttendance),
-        tab("5. Marks & Results", PATHS.examResults), tab("6. Report Cards", PATHS.reportCards), tab("7. Certificates", PATHS.certificates),
+        tab("1. Setup", PATHS.exams, "settings"), tab("2. Schedule", PATHS.examSchedules, "calendar"), tab("3. Seating", PATHS.examSeating, "users"), tab("4. Attendance", PATHS.examAttendance, "check"),
+        tab("5. Marks & Results", PATHS.examResults, "edit"), tab("6. Report Cards", PATHS.reportCards, "file"), tab("7. Certificates", PATHS.certificates, "award"),
     ],
-    finance: [tab("Student Charges", PATHS.studentCharges), tab("Student Payments", PATHS.studentPayments)],
-    expenses: [tab("Expenses", PATHS.expenses), tab("Expense Categories", PATHS.expenseCategories), tab("Expense Payments", PATHS.expensePayments)],
-    payroll: [tab("Payroll", PATHS.payroll)],
-    notices: [tab("Notices", PATHS.notices)],
+    finance: [tab("Student Charges", PATHS.studentCharges, "receipt"), tab("Student Payments", PATHS.studentPayments, "money")],
+    expenses: [tab("Expenses", PATHS.expenses, "wallet"), tab("Expense Categories", PATHS.expenseCategories, "filter"), tab("Expense Payments", PATHS.expensePayments, "receipt")],
+    payroll: [tab("Payroll", PATHS.payroll, "money")],
+    notices: [tab("Notices", PATHS.notices, "bell")],
 };
 
 /** Permission controlling each table tab. Sidebar modules and their tabs use the same permission source. */
