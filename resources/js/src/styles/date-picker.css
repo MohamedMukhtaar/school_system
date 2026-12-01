@@ -1,1 +1,87 @@
-.school-date-picker{position:relative;width:100%}.school-date-input{width:100%;height:41px;border:1px solid #dfe2e6;border-radius:6px;padding:0 11px;background:#fff;color:#26374a;font:13px Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:space-between;text-align:left;cursor:pointer}.school-date-input:hover:not(:disabled),.school-date-input:focus-visible{border-color:#ff9a75;box-shadow:0 0 0 3px #fff0eb;outline:0}.school-date-input:disabled{cursor:not-allowed;background:#f4f6f8;color:#8a95a3}.school-date-input .placeholder{color:#9aa5b1}.school-date-input .ui-icon{color:#6d7b8d}.school-calendar{position:absolute;z-index:80;top:calc(100% + 6px);left:0;width:310px;padding:12px;background:#fff;border:1px solid #dfe4e9;border-radius:8px;box-shadow:0 14px 28px rgba(19,37,61,.16);color:#2b3644}.school-calendar-head{height:32px;display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.school-calendar-head b{font-size:14px;font-weight:600}.school-calendar-head button,.school-calendar-foot button{border:0;background:transparent;color:#34445a;cursor:pointer;display:grid;place-items:center}.school-calendar-head button{width:30px;height:30px;border-radius:5px}.school-calendar-head button:first-child .ui-icon{transform:rotate(180deg)}.school-calendar-head button:hover,.school-calendar-foot button:hover{background:#fff1e8;color:#ff8d3c}.school-calendar-weekdays,.school-calendar-days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.school-calendar-weekdays{margin-bottom:4px;color:#758090;font-size:11px;font-weight:700}.school-calendar-weekdays span{height:26px;display:grid;place-items:center}.school-calendar-days button{height:34px;border:0;border-radius:50%;background:transparent;color:#3b4655;font:13px Inter,system-ui,sans-serif;cursor:pointer;justify-self:center;aspect-ratio:1}.school-calendar-days button:hover:not(:disabled){background:#fff0e6;color:#ea792b}.school-calendar-days button.today{box-shadow:inset 0 0 0 1px #8391a1}.school-calendar-days button.selected{background:#ff9b45;color:#fff;box-shadow:none}.school-calendar-days button.outside{color:#b9c0c9}.school-calendar-days button:disabled{opacity:.35;cursor:not-allowed}.school-calendar-foot{display:flex;justify-content:space-between;border-top:1px solid #e9edf1;margin-top:9px;padding-top:9px}.school-calendar-foot button{padding:4px 7px;border-radius:4px;font:600 11px Inter,system-ui,sans-serif}.filter-inline .school-date-picker{width:132px;flex:none}.filter-inline .school-date-input{height:38px;min-width:132px;font-size:13px}.filter-inline .school-calendar{left:auto;right:0}.filter-bar-dates .school-date-picker:first-child .school-calendar{left:0;right:auto}@media(max-width:650px){.school-calendar{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(310px,calc(100vw - 28px))}.filter-inline .school-date-picker{width:132px}}html[data-theme="dark"] .school-date-input,html[data-theme="dark"] .school-calendar{background:#1d2735;border-color:#3a4759;color:#e5edf6}html[data-theme="dark"] .school-date-input .ui-icon,html[data-theme="dark"] .school-calendar-weekdays{color:#94a3b8}html[data-theme="dark"] .school-calendar-head button,html[data-theme="dark"] .school-calendar-foot button,html[data-theme="dark"] .school-calendar-days button{color:#d6e0eb}html[data-theme="dark"] .school-calendar-days button.outside{color:#637389}html[data-theme="dark"] .school-calendar-foot{border-color:#344152}html[data-theme="dark"] .school-date-input:hover:not(:disabled),html[data-theme="dark"] .school-date-input:focus-visible{border-color:#f0a75f;box-shadow:0 0 0 3px rgba(240,167,95,.16)}
+/* Shared date input and calendar. The calendar itself is portalled to <body>. */
+.school-date-picker { position: relative; width: 100%; }
+
+.school-date-input {
+    width: 100%;
+    height: 41px;
+    padding: 0 11px;
+    border: 1px solid #dfe2e6;
+    border-radius: 6px;
+    background: #fff;
+    color: #26374a;
+    font: 13px Inter, system-ui, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    cursor: pointer;
+}
+
+.school-date-input:hover:not(:disabled),
+.school-date-input:focus-visible { border-color: #ff9a75; box-shadow: 0 0 0 3px #fff0eb; outline: 0; }
+.school-date-input:disabled { cursor: not-allowed; background: #f4f6f8; color: #8a95a3; }
+.school-date-input .placeholder { color: #9aa5b1; }
+.school-date-input .ui-icon { color: #6d7b8d; }
+
+.school-calendar {
+    position: fixed;
+    z-index: 1000;
+    max-height: calc(100vh - 20px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px;
+    border: 1px solid #dfe4e9;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 14px 28px rgba(19, 37, 61, .16);
+    color: #2b3644;
+}
+
+.school-calendar-head { height: 32px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.school-calendar-head b { font-size: 14px; font-weight: 600; }
+.school-calendar-head button,
+.school-calendar-foot button { border: 0; background: transparent; color: #34445a; cursor: pointer; display: grid; place-items: center; }
+.school-calendar-head button { width: 30px; height: 30px; border-radius: 5px; }
+.school-calendar-head button:first-child .ui-icon { transform: rotate(180deg); }
+.school-calendar-head button:hover,
+.school-calendar-foot button:hover { background: #fff1e8; color: #ff8d3c; }
+
+.school-calendar-weekdays,
+.school-calendar-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.school-calendar-weekdays { margin-bottom: 4px; color: #758090; font-size: 11px; font-weight: 700; }
+.school-calendar-weekdays span { height: 26px; display: grid; place-items: center; }
+.school-calendar-days button { height: 34px; border: 0; border-radius: 50%; background: transparent; color: #3b4655; font: 13px Inter, system-ui, sans-serif; cursor: pointer; justify-self: center; aspect-ratio: 1; }
+.school-calendar-days button:hover:not(:disabled) { background: #fff0e6; color: #ea792b; }
+.school-calendar-days button.today { box-shadow: inset 0 0 0 1px #8391a1; }
+.school-calendar-days button.selected { background: #ff9b45; color: #fff; box-shadow: none; }
+.school-calendar-days button.outside { color: #b9c0c9; }
+.school-calendar-days button:disabled { opacity: .35; cursor: not-allowed; }
+.school-calendar-foot { display: flex; justify-content: space-between; border-top: 1px solid #e9edf1; margin-top: 9px; padding-top: 9px; }
+.school-calendar-foot button { padding: 4px 7px; border-radius: 4px; font: 600 11px Inter, system-ui, sans-serif; }
+
+/* Date ranges retain two full controls and wrap as a group before they can overlap. */
+.filter-inline .filter-bar-dates { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; min-width: max-content; }
+.filter-inline .school-date-picker { width: 148px; min-width: 148px; flex: 0 0 148px; }
+.filter-inline .school-date-input { min-width: 0; height: 38px; font-size: 13px; }
+
+@media (max-width: 1700px) {
+    .data-table .table-tools .filter-inline { flex-wrap: wrap; }
+    .data-table .table-tools .filter-inline .filter-bar-dates { flex: 1 0 100%; justify-content: flex-end; }
+}
+
+@media (max-width: 720px) {
+    .filter-inline .filter-bar-dates { width: 100%; min-width: 0; }
+    .filter-inline .school-date-picker { width: auto; min-width: 0; flex: 1 1 132px; }
+}
+
+html[data-theme="dark"] .school-date-input,
+html[data-theme="dark"] .school-calendar { background: #1d2735; border-color: #3a4759; color: #e5edf6; }
+html[data-theme="dark"] .school-date-input .ui-icon,
+html[data-theme="dark"] .school-calendar-weekdays { color: #94a3b8; }
+html[data-theme="dark"] .school-calendar-head button,
+html[data-theme="dark"] .school-calendar-foot button,
+html[data-theme="dark"] .school-calendar-days button { color: #d6e0eb; }
+html[data-theme="dark"] .school-calendar-days button.outside { color: #637389; }
+html[data-theme="dark"] .school-calendar-foot { border-color: #344152; }
+html[data-theme="dark"] .school-date-input:hover:not(:disabled),
+html[data-theme="dark"] .school-date-input:focus-visible { border-color: #f0a75f; box-shadow: 0 0 0 3px rgba(240, 167, 95, .16); }

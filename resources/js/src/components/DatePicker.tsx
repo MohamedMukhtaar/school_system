@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Icon from "./Icon";
 
 type Props = {
@@ -33,8 +34,10 @@ export default function DatePicker({ value, onChange, min, max, disabled, placeh
     const today = useMemo(() => new Date(), []);
     const [open, setOpen] = useState(false);
     const [month, setMonth] = useState(() => new Date((selected || today).getFullYear(), (selected || today).getMonth(), 1));
+    const [popupPosition, setPopupPosition] = useState<{ top: number; left: number; width: number } | null>(null);
     const pickerId = useId();
     const root = useRef<HTMLDivElement>(null);
+    const calendar = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         if (selected && !open) setMonth(new Date(selected.getFullYear(), selected.getMonth(), 1));
@@ -42,7 +45,8 @@ export default function DatePicker({ value, onChange, min, max, disabled, placeh
 
     useEffect(() => {
         const close = (event: MouseEvent) => {
-            if (root.current && !root.current.contains(event.target as Node)) setOpen(false);
+            const target = event.target as Node;
+            if (root.current && !root.current.contains(target) && !calendar.current?.contains(target)) setOpen(false);
         };
         const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
         document.addEventListener("mousedown", close);
@@ -52,6 +56,38 @@ export default function DatePicker({ value, onChange, min, max, disabled, placeh
             document.removeEventListener("keydown", escape);
         };
     }, []);
+
+    // The calendar is rendered in a portal, not inside a scrolling modal/table.
+    // That prevents it being clipped and lets it flip into the visible viewport.
+    useEffect(() => {
+        if (!open) {
+            setPopupPosition(null);
+            return;
+        }
+        const place = () => {
+            const anchor = root.current?.getBoundingClientRect();
+            if (!anchor) return;
+            const margin = 10;
+            const width = Math.min(310, Math.max(0, window.innerWidth - margin * 2));
+            const height = calendar.current?.offsetHeight || 338;
+            const spaceBelow = window.innerHeight - anchor.bottom - margin;
+            const spaceAbove = anchor.top - margin;
+            let top = anchor.bottom + 7;
+            if (spaceBelow < height && spaceAbove > spaceBelow) top = anchor.top - height - 7;
+            top = Math.min(Math.max(margin, top), Math.max(margin, window.innerHeight - height - margin));
+            const left = Math.min(Math.max(margin, anchor.left), Math.max(margin, window.innerWidth - width - margin));
+            setPopupPosition({ top, left, width });
+        };
+        place();
+        const frame = window.requestAnimationFrame(place);
+        window.addEventListener("resize", place);
+        window.addEventListener("scroll", place, true);
+        return () => {
+            window.cancelAnimationFrame(frame);
+            window.removeEventListener("resize", place);
+            window.removeEventListener("scroll", place, true);
+        };
+    }, [open]);
 
     const calendarDays = useMemo(() => {
         const first = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -79,7 +115,7 @@ export default function DatePicker({ value, onChange, min, max, disabled, placeh
             <span className={value ? "" : "placeholder"}>{displayDate(value) || placeholder}</span>
             <Icon name="calendar" size={17}/>
         </button>
-        {open && <div id={pickerId} className="school-calendar" role="dialog" aria-label={ariaLabel || "Choose date"}>
+        {open && popupPosition && createPortal(<div ref={calendar} id={pickerId} className="school-calendar school-calendar-portal" style={popupPosition} role="dialog" aria-label={ariaLabel || "Choose date"}>
             <div className="school-calendar-head">
                 <button type="button" onClick={previousMonth} aria-label="Previous month"><Icon name="chevron" size={17}/></button>
                 <b>{new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(month)}</b>
@@ -92,6 +128,6 @@ export default function DatePicker({ value, onChange, min, max, disabled, placeh
                 return <button key={isoDate(date)} type="button" disabled={!valid(date)} onClick={() => choose(date)} className={`${inMonth ? "" : "outside"} ${isSelected ? "selected" : ""} ${isToday ? "today" : ""}`.trim()} aria-pressed={isSelected}>{date.getDate()}</button>;
             })}</div>
             <div className="school-calendar-foot"><button type="button" onClick={() => choose(today)} disabled={!valid(today)}>Today</button>{value && <button type="button" onClick={() => { onChange(""); setOpen(false); }}>Clear</button>}</div>
-        </div>}
+        </div>, document.body)}
     </div>;
 }

@@ -5,7 +5,6 @@ import { Toaster } from "sonner";
 import "./styles/app.css";
 import "./styles/dreampos.css";
 import "./styles/sidebar-collapse.css";
-import "./styles/date-picker.css";
 import "./styles/form-clean.css";
 import "./styles/header-controls.css";
 import "./styles/login-reference.css";
@@ -28,6 +27,7 @@ import "./styles/password-modal.css";
 import "./styles/settings-reference.css";
 import "./styles/clean-readable.css";
 import "./styles/school-workflows.css";
+import "./styles/date-picker.css";
 import "./styles/card-system.css";
 import "./styles/auth-theme.css";
 
