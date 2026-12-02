@@ -1,5 +1,6 @@
 import { FormEvent, useRef, useState } from "react";
 import { useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { settle } from "../../lib/remote";
 import Icon from "../../components/Icon";
@@ -17,10 +18,13 @@ import { chargeColumns } from "./columns";
 import ChargeFiltersBar from "./ChargeFiltersBar";
 import ChargeFormModal from "./ChargeFormModal";
 import CancelChargeModal from "./CancelChargeModal";
+import { PATHS } from "../../lib/entityConfigs/groups";
+import { remainingChargeBalance } from "../../lib/studentAccount";
 
 /** Student Charges: post fees to all students, a level, a class or one student — once per period. */
 export default function StudentCharges() {
     const { db } = useDb();
+    const navigate = useNavigate();
     const user = useSelector((state: IRootState) => state.auth.user);
     const actor = user?.name || "Admin";
     const shown = useRef<Rec[]>([]);
@@ -113,34 +117,45 @@ export default function StudentCharges() {
         const d = String(c.date || "");
         return (!filters.year || d.startsWith(filters.year)) && (badRange || ((!filters.from || d >= filters.from) && (!filters.to || d <= filters.to)));
     };
-    const rows = db.studentCharges.filter(c => inDates(c)
+    const scopedRows = db.studentCharges.filter(c => inDates(c)
         && (!filters.fee || c.feeName === filters.fee)
-        && (!filters.classId || db.students.find(s => s.id === c.studentId)?.classId === filters.classId)
-        && (!filters.status || c.status === filters.status));
-    const active = rows.filter(c => c.status !== "Cancelled");
-    const columns = chargeColumns(studentName, className);
-    const exportAll = (format: ExportFormat) => exportSheet(format, "Student Charges", sheetFromColumns(columns, shown.current));
+        && (!filters.classId || db.students.find(s => s.id === c.studentId)?.classId === filters.classId));
+    const balanceOf = (charge: Rec) => remainingChargeBalance(charge, db.feePayments);
+    const isOutstanding = (charge: Rec) => charge.status !== "Cancelled" && balanceOf(charge) > 0.001;
+    const rows = scopedRows.filter(charge => !filters.status
+        || (filters.status === "Outstanding" ? isOutstanding(charge) : charge.status === filters.status));
+    const outstanding = scopedRows.filter(isOutstanding);
+    const collected = scopedRows.filter(charge => charge.status !== "Cancelled")
+        .reduce((sum, charge) => sum + Math.max(0, net(charge) - balanceOf(charge)), 0);
+    const columns = chargeColumns(studentName, className, balanceOf);
+    const exportAll = (format: ExportFormat) => exportSheet(format, "Charges", sheetFromColumns(columns, shown.current));
 
     return <>
-        <PageHead title="Student Charges" description="Fees posted to students. Payments are recorded against these charges." onExport={exportAll}>
+        <PageHead title="Charges" description="Fees posted to students. Payments are always recorded against these charges." onExport={exportAll}>
             <button className="btn btn-primary" onClick={openForm}><Icon name="plus" size={16}/> Charge Students</button>
         </PageHead>
         <ModuleTabs group="finance"/>
         <KpiRow items={[
-            { label: "Charges", value: active.length },
-            { label: "Total Charged", value: money(active.reduce((a, c) => a + Number(c.amount), 0)), tone: "blue" },
-            { label: "Discounts", value: money(active.reduce((a, c) => a + Number(c.discount || 0), 0)), tone: "green" },
-            { label: "Students Charged", value: new Set(active.map(c => c.studentId)).size, tone: "violet" },
+            { label: "Open Charges", value: outstanding.length },
+            { label: "Outstanding Balance", value: money(outstanding.reduce((sum, charge) => sum + balanceOf(charge), 0)), tone: "blue" },
+            { label: "Collected", value: money(collected), tone: "green" },
+            { label: "Students Owing", value: new Set(outstanding.map(charge => charge.studentId)).size, tone: "violet" },
         ]}/>
         <DataTable
             rows={rows}
             columns={columns}
-            title="Student Charges"
+            title="Charges"
             viewRef={shown}
             selectable={false}
             searchPlaceholder="Search student, reference or fee"
             initialSort={{ key: "date", dir: "desc" }}
             filters={<ChargeFiltersBar db={db} filters={filters} setFilters={setFilters} feeNames={feeNames} years={years}/>}
+            onRowClick={charge => {
+                if (charge.status === "Cancelled") return;
+                if (balanceOf(charge) <= 0) return;
+                const params = new URLSearchParams({ studentId: String(charge.studentId), feeType: String(charge.feeName) });
+                navigate(`${PATHS.studentPayments}?${params.toString()}`);
+            }}
             actions={r => r.status !== "Cancelled"
                 ? <button title="Cancel charge" className="danger" onClick={() => { setCancelling(r); setReason(""); }}><Icon name="close" size={15}/></button>
                 : null}

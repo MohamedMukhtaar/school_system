@@ -24,6 +24,7 @@ export const classes = new RemoteStore<RemoteRow>({
 });
 
 const localPhone = (value: unknown) => text(value).replace(/^\+?252/, "");
+const yesNo = (value: unknown) => value === true || value === 1 || value === "1" ? "Yes" : "No";
 const STUDENT_STATUS: Record<string, string> = { active: "Active", graduated: "Graduated", transferred: "Transferred", dropped: "Dropped" };
 export const students = new RemoteStore<RemoteRow>({
     resource: "students",
@@ -35,15 +36,27 @@ export const students = new RemoteStore<RemoteRow>({
             addressId: r.address_id ? String(r.address_id) : "", level: cls?.level || "", classId: cls?.id || "", guardian: parent?.name || "", guardianPhone: parent?.phone || "",
             dob: day(r.dob), bloodGroup: text(r.blood_group), phone: localPhone(r.phone), address: placeLabel(addresses.byApi(r.address_id)),
             motherName: text(r.mother_name), motherPhone: localPhone(r.mother_phone), busFee: num(r.bus_fee), admissionDate: day(r.admission_date),
+            admissionType: r.admission_type === "transfer" ? "Transfer" : "New", previousSchool: text(r.previous_school),
+            hasDisability: yesNo(r.has_disability), disabilityDetails: text(r.disability_details),
+            studentCategory: r.student_category === "refugee" ? "Refugee" : "Regular",
             status: STUDENT_STATUS[r.status] || "Inactive", photo: r.photo || undefined, statusReason: text(r.status_reason), statusDate: day(r.status_date), ...who(r),
         };
     },
-    toApi: u => ({
+    toApi: u => {
+        const newParent = u.parentMode === "New Parent";
+        const newAddress = u.addressMode === "New Address";
+        return {
         ...splitName(u.name), gender: lower(u.gender) || "male", dob: orNull(u.dob), pob: orNull(u.pob), phone: orNull(u.phone), photo: orNull(u.photo),
-        responsible_id: dbId(parents, u.parentId), address_id: dbId(addresses, u.addressId), blood_group: orNull(u.bloodGroup), mother_name: orNull(u.motherName),
+        responsible_id: newParent ? null : dbId(parents, u.parentId), address_id: newAddress ? null : dbId(addresses, u.addressId), blood_group: orNull(u.bloodGroup), mother_name: orNull(u.motherName),
+        ...(newParent ? { new_responsible: { name: u.newParentName, phone1: u.newParentPhone, phone2: orNull(u.newParentAltPhone) } } : {}),
+        ...(newAddress ? { new_address: { district: u.newAddressDistrict, village: u.newAddressVillage, area: u.newAddressArea } } : {}),
         mother_phone: orNull(u.motherPhone), bus_fee: num(u.busFee), admission_date: orNull(u.admissionDate), status: lower(u.status) || "active",
+        admission_type: u.admissionType === "Transfer" ? "transfer" : "new", previous_school: u.admissionType === "Transfer" ? orNull(u.previousSchool) : null,
+        has_disability: u.hasDisability === "Yes", disability_details: u.hasDisability === "Yes" ? orNull(u.disabilityDetails) : null,
+        student_category: u.studentCategory === "Refugee" ? "refugee" : "regular",
         status_reason: orNull(u.statusReason), status_date: orNull(u.statusDate), class_id: dbId(classes, u.classId),
-    }),
+        };
+    },
 });
 
 /** Table student_enrollments (screen: Student Enrollments). */
@@ -119,12 +132,12 @@ export const timetable = new RemoteStore<RemoteRow>({
 /** Table transfers: class changes inside a year (type class) and promotions to the next year (type academic). */
 export const classChanges = new RemoteStore<RemoteRow>({
     resource: "transfers",
-    query: "filter[transfer_type]=class,academic",
     deps: () => [students, classes, academicYears],
     toUi: r => ({
-        id: String(r.id), type: r.transfer_type === "academic" ? "Promotion" : "Class Change", studentId: ui(students, r.student_id),
-        studentName: fullName(r.student || {}), fromClass: ui(classes, r.from_class_id), toClass: ui(classes, r.to_class_id),
-        fromYear: yearUi(r.from_academic_year_id), toYear: yearUi(r.to_academic_year_id), date: day(r.transfer_date), reason: text(r.reason),
+        id: String(r.id), type: r.transfer_type === "academic" ? "Academic Transfer" : r.transfer_type === "branch" ? "Branch Transfer" : "Class Transfer", studentId: ui(students, r.student_id) || text(r.student?.admission_no),
+        studentName: fullName(r.student || {}), fromClass: ui(classes, r.from_class_id) || text(r.from_class?.name), toClass: ui(classes, r.to_class_id) || text(r.to_class?.name),
+        fromBranch: text(r.from_branch?.name), toBranch: text(r.to_branch?.name),
+        fromYear: yearUi(r.from_academic_year_id) || text(r.from_academic_year?.name), toYear: yearUi(r.to_academic_year_id) || text(r.to_academic_year?.name), date: day(r.transfer_date), reason: text(r.reason),
         status: r.status === "approved" ? "Done" : r.status === "rejected" ? "Undone" : "Pending", by: text(r.approved_by_user?.name),
     }),
     toApi: () => ({}),

@@ -26,10 +26,18 @@ export function buildEntityRow(
 ): BuildResult {
     const problems: string[] = [];
     const row: Rec = { ...(base || {}), id: "" };
+    // Visibility rules apply to validation too. A required field that is hidden by
+    // a choice (for example "New Parent" versus "Existing Parent") must not block saving.
+    const fieldValues = Object.fromEntries(formFields.map(field => [field.key,
+        (input[field.key] ?? "").trim() || String((typeof field.default === "function" ? field.default(db) : field.default) ?? ""),
+    ]));
     formFields.forEach(f => {
+        if (f.visibleWhen && !f.visibleWhen(fieldValues)) {
+            row[f.key] = "";
+            return;
+        }
         // blank cells (e.g. in imports) fall back to the field's default
-        const value = (input[f.key] ?? "").trim()
-            || String((typeof f.default === "function" ? f.default(db) : f.default) ?? "");
+        const value = fieldValues[f.key];
         if (!value) {
             if (f.required) problems.push(`${f.label} is required`);
             row[f.key] = f.type === "number" || f.type === "money" ? (f.required ? 0 : "") : "";
@@ -53,6 +61,12 @@ export function buildEntityRow(
                 || options.find(c => c.hint && norm(c.hint.split(" · ")[0]) === norm(value));
             if (!match) problems.push(`${f.label} "${value}" is not a valid option`);
             row[f.key] = match?.value ?? value;
+            return;
+        }
+        if (f.options) {
+            const match = f.options.find(option => norm(option) === norm(value));
+            if (!match) problems.push(`${f.label} "${value}" is not a valid option`);
+            row[f.key] = match ?? value;
             return;
         }
         row[f.key] = value;

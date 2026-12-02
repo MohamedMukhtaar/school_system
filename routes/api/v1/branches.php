@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Route;
 | Branches (multi-branch). Send the working branch on every request with the header  X-Branch-Id: <id>
 | (or "all" for users with "view all branches"); without it the user's default branch is used.
 */
-Route::middleware(['auth:sanctum', 'branch'])->group(function () {
+Route::middleware(['auth:sanctum', 'active.user', 'unlocked.session', 'branch'])->group(function () {
     Route::get('/', [BranchController::class, 'index']);
     Route::get('/current', [BranchController::class, 'current']);
     Route::post('/', [BranchController::class, 'store'])->middleware('permission:manage branches');

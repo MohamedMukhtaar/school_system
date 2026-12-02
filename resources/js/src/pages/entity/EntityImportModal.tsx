@@ -29,7 +29,7 @@ export default function EntityImportModal({ open, onClose, config, db, rows, api
         ...(config.idMode === "auto"
             ? [{ key: "id", label: config.idLabel, aliases: ["id"], hint: "Leave empty to create a new record; an existing ID updates that record" }]
             : []),
-        ...formFields.map(f => ({
+        ...formFields.filter(f => f.import !== false).map(f => ({
             key: f.key,
             label: f.label,
             required: f.required,

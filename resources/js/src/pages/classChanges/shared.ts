@@ -4,7 +4,7 @@ import type { Rec, SchoolClass } from "../../lib/schoolData";
 
 export type ClassChange = {
     id: string; type: string; studentId: string; studentName: string; fromClass: string; toClass: string;
-    fromYear: string; toYear: string; date: string; reason: string; status: string; by: string;
+    fromBranch: string; toBranch: string; fromYear: string; toYear: string; date: string; reason: string; status: string; by: string;
 };
 
 /** After a move: the students' classes, enrollments, class counts and the history come back from the server. */

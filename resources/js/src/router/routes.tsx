@@ -1,13 +1,13 @@
 import React, { lazy, Suspense } from "react";
 import { Navigate } from "react-router-dom";
 import { ENTITIES, MOVED_PATHS, PATHS } from "../lib/entities";
+import Unauthorized from "../pages/Unauthorized";
 
 // every page is loaded when it is first opened (smaller first download)
 const Home = lazy(() => import("../pages/Home"));
 const Login = lazy(() => import("../pages/Login"));
 const LockScreen = lazy(() => import("../pages/LockScreen"));
 const NotFound = lazy(() => import("../pages/NotFound"));
-const Unauthorized = lazy(() => import("../pages/Unauthorized"));
 const Users = lazy(() => import("../pages/Users"));
 const Roles = lazy(() => import("../pages/Roles"));
 const Settings = lazy(() => import("../pages/Settings"));
@@ -22,7 +22,15 @@ const Results = lazy(() => import("../pages/Results"));
 const Reports = lazy(() => import("../pages/Reports"));
 const PricingEngine = lazy(() => import("../pages/PricingEngine"));
 const StudentCharges = lazy(() => import("../pages/StudentCharges"));
+const ResponsibleFinance = lazy(() => import("../pages/ResponsibleFinance"));
+const OnlineExams = lazy(() => import("../pages/OnlineExams"));
+const OnlineExamCreate = lazy(() => import("../pages/OnlineExamCreate"));
+const OnlineExamEdit = lazy(() => import("../pages/OnlineExamEdit"));
+const OnlineExamQuestions = lazy(() => import("../pages/OnlineExamQuestions"));
+const OnlineExamRoom = lazy(() => import("../pages/OnlineExamRoom"));
+const StudentModulePage = lazy(() => import("../pages/students/StudentModulePage"));
 const TeacherClasses = lazy(() => import("../pages/teacher/TeacherClasses"));
+const TeacherLessonSetup = lazy(() => import("../pages/teacher/TeacherLessonSetup"));
 const Profile = lazy(() => import("../pages/Profile"));
 
 const page = (element: React.ReactNode) => <Suspense fallback={<div className="page-loading">Loading…</div>}>{element}</Suspense>;
@@ -55,6 +63,8 @@ export const publicRoutes: RouteConfig[] = [
 const schoolFeatureRoutes: RouteConfig[] = [
     // record-based modules (students, parents, classes, subjects, exams, certificates, expenses …)
     ...ENTITIES.filter(entity => entity.key !== "feeStructure").map(entity => ({ path: entity.path, element: page(<EntityPage />), layout: "default" as const })),
+    { path: PATHS.studentStatus, element: page(<StudentModulePage mode="status"/>), layout: "default", permissions: ["view students"] },
+    { path: PATHS.studentOverview, element: page(<StudentModulePage mode="overview"/>), layout: "default", permissions: ["view students"] },
     { path: "/academics/class-timetable", element: page(<Timetable />), layout: "default" },
     { path: "/academics/teacher-timetable", element: page(<Timetable />), layout: "default" },
     { path: "/attendance/students", element: page(<Attendance />), layout: "default" },
@@ -63,18 +73,30 @@ const schoolFeatureRoutes: RouteConfig[] = [
     { path: PATHS.examAttendance, element: page(<Attendance />), layout: "default" },
     { path: PATHS.examResults, element: page(<Results />), layout: "default" },
     { path: PATHS.reportCards, element: page(<ReportCards />), layout: "default" },
-    { path: PATHS.classChanges, element: page(<ClassChanges />), layout: "default" },
+    { path: PATHS.academicTransfers, element: page(<ClassChanges mode="academic" />), layout: "default", permissions: ["view transfers"] },
+    { path: PATHS.branchTransfers, element: page(<ClassChanges mode="branch" />), layout: "default", permissions: ["view transfers"] },
+    { path: PATHS.classTransfers, element: page(<ClassChanges mode="class" />), layout: "default", permissions: ["view transfers"] },
     { path: PATHS.examSeating, element: page(<ExamSeating />), layout: "default" },
+    { path: PATHS.onlineExamCreate, element: page(<OnlineExamCreate />), layout: "default", permissions: ["manage online exams"] },
+    { path: "/exams/online/:id/edit", element: page(<OnlineExamEdit />), layout: "default", permissions: ["manage online exams"] },
+    { path: "/exams/online/:id/questions", element: page(<OnlineExamQuestions />), layout: "default", permissions: ["manage online exams"] },
+    { path: PATHS.onlineExams, element: page(<OnlineExams mode="manage" />), layout: "default", permissions: ["manage online exams"] },
+    { path: "/student/online-exams/:id/take", element: page(<OnlineExamRoom />), layout: "blank", permissions: ["take online exams"] },
+    { path: PATHS.myOnlineExams, element: page(<OnlineExams mode="student" />), layout: "default", permissions: ["take online exams", "view own results"] },
     // renamed pages: old addresses open the new page
     ...Object.entries(MOVED_PATHS).map(([from, to]) => ({ path: from, element: <Navigate to={to} replace />, layout: "default" as const })),
     // grades now live in Settings
     { path: "/exams/grades", element: <Navigate to="/settings?section=grading" replace />, layout: "default" },
     { path: "/finance/charges", element: page(<StudentCharges />), layout: "default" },
+    { path: PATHS.responsibleCharges, element: page(<ResponsibleFinance mode="charges" />), layout: "default", permissions: ["view charges"] },
+    { path: PATHS.responsiblePayments, element: page(<ResponsibleFinance mode="payments" />), layout: "default", permissions: ["view receipts"] },
+    { path: PATHS.paymentPlans, element: page(<ResponsibleFinance mode="plans" />), layout: "default", permissions: ["view charges"] },
     // fees are now managed in the Pricing Engine
     { path: "/finance/structure", element: <Navigate to="/pricing-engine?tab=fees" replace />, layout: "default" },
     { path: "/reports", element: page(<Reports />), layout: "default" },
     { path: "/reports/:slug", element: page(<Reports />), layout: "default" },
     { path: "/teacher/classes", element: page(<TeacherClasses />), layout: "default" },
+    { path: PATHS.teacherLessons, element: page(<TeacherLessonSetup />), layout: "default", permissions: ["view teacher portal"] },
 ];
 
 export const protectedRoutes: RouteConfig[] = [

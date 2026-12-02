@@ -1,9 +1,14 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useLogin } from "../hooks/useAuth";
 import Icon from "../components/Icon";
 
 const REMEMBERED_EMAIL = "remembered_email";
+const resolveLoginTheme = (): "light" | "dark" => {
+    const saved = localStorage.getItem("school-theme");
+    if (saved === "light" || saved === "dark") return saved;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+};
 
 /** A single school account entry point; the server resolves each user's actual role. */
 export default function Login() {
@@ -14,6 +19,13 @@ export default function Login() {
     const [remember, setRemember] = useState(() => !!localStorage.getItem(REMEMBERED_EMAIL));
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
+    const [theme, setTheme] = useState<"light" | "dark">(resolveLoginTheme);
+
+    // Login is outside AppShell, so it owns a visible appearance control too.
+    useEffect(() => {
+        document.documentElement.dataset.theme = theme;
+        localStorage.setItem("school-theme", theme);
+    }, [theme]);
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -25,6 +37,9 @@ export default function Login() {
     };
 
     return <main className="login-screen">
+        <button className="login-theme-toggle" type="button" onClick={() => setTheme(current => current === "dark" ? "light" : "dark")} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}>
+            <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span><span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+        </button>
         <section className="login-card" aria-labelledby="login-title">
             <div className="login-brand">
                 <span className="login-brand-mark"><Icon name="school" size={26}/></span>
@@ -34,10 +49,11 @@ export default function Login() {
                 <h1 id="login-title">Welcome Back!</h1>
                 <p>Sign in to your Al Masal School account</p>
             </header>
+            {login.error && <div className="login-alert" role="alert"><Icon name="alert" size={18}/><div><b>Unable to sign in</b><span>{(login.error as Error).message || "Sign in failed. Please check your details."}</span></div></div>}
             <form className="login-form" onSubmit={handleSubmit}>
                 <label>
-                    <span>Email Address</span>
-                    <div><Icon name="mail" size={18}/><input type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" required placeholder="you@example.com"/></div>
+                    <span>Email or Username</span>
+                    <div><Icon name="mail" size={18}/><input type="text" value={email} onChange={event => setEmail(event.target.value)} autoComplete="username" required placeholder="you@example.com or student username"/></div>
                 </label>
                 <label>
                     <span>Password</span>
@@ -48,10 +64,9 @@ export default function Login() {
                     </div>
                 </label>
                 <label className="remember-check"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)}/><span>Remember me on this device</span></label>
-                {login.error && <p className="auth-error">{(login.error as Error).message || "Sign in failed. Please check your details."}</p>}
                 <button className="login-submit" type="submit" disabled={login.isPending}>{login.isPending ? "Signing in…" : "Sign In"}</button>
             </form>
-            <p className="login-help">Use the same email and password assigned to your school account.</p>
+            <p className="login-help">Use the email or username and password assigned to your school account.</p>
         </section>
     </main>;
 }

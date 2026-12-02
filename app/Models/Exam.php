@@ -72,4 +72,9 @@ class Exam extends Model
     {
         return $this->hasMany(Result::class, 'exam_id');
     }
+
+    public function onlineExams(): HasMany
+    {
+        return $this->hasMany(OnlineExam::class, 'exam_id');
+    }
 }

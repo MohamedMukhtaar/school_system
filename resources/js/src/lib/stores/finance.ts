@@ -46,7 +46,7 @@ export const studentCharges = new RemoteStore<RemoteRow>({
         return {
             id: text(r.charge_no) || String(r.id), apiId: r.id, studentId: student?.id || "", feeName: text(r.fee_type?.name), level: student?.level || "", academicYear: yearUi(r.academic_year_id),
             amount: num(r.amount), discount: num(r.discount), discountNote: text(r.discount_note), tax: num(r.tax), period: text(r.period), date: day(r.issue_date), note: text(r.notes),
-            status: r.status === "cancelled" ? "Cancelled" : "Active", paid: num(r.paid_amount), balance: num(r.balance), cancelReason: text(r.cancel_reason), ...who(r),
+            status: cap(text(r.status)) || "Unpaid", paid: num(r.paid_amount), balance: num(r.balance), cancelReason: text(r.cancel_reason), ...who(r),
         };
     },
     toApi: (u, creating) => creating
@@ -71,10 +71,16 @@ export const feePayments = new RemoteStore<RemoteRow>({
         cancel_reason: orNull(u.cancelReason),
     }),
     // the server spreads the amount over the student's open charges for that fee (one receipt per charge)
-    create: async u => (await axiosInstance.post("/school/payments", {
-        student_id: dbId(students, u.studentId), fee_name: u.feeType, amount: num(u.amount), payment_date: u.date || today(), method: METHOD_KIND[text(u.method)] || "cash",
-        account_id: accountFor(u.method), transaction_id: orNull(u.reference),
-    })).data.data,
+    create: async u => {
+        const response = await axiosInstance.post("/school/payments", {
+            student_id: dbId(students, u.studentId), fee_name: u.feeType, amount: num(u.amount), payment_date: u.date || today(), method: METHOD_KIND[text(u.method)] || "cash",
+            account_id: accountFor(u.method), transaction_id: orNull(u.reference),
+        });
+        // Receipts change charges.paid_amount/balance on the server. Reload that table so every
+        // open charge and the next payment modal show the remaining amount immediately.
+        await studentCharges.load(true);
+        return response.data.data;
+    },
 });
 
 export const expenses = new RemoteStore<RemoteRow>({

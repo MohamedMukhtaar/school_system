@@ -58,6 +58,8 @@ export interface CheckLockResponse {
         is_locked: boolean;
         locked_at?: number;
         user?: IUser;
+        lock_method?: "pin" | "login_password" | "setup";
+        lock_timeout_minutes?: number;
     };
 }
 

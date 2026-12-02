@@ -10,7 +10,6 @@ type Props = {
     isError: boolean;
     page: number;
     lastPage: number;
-    lockedUsers: Set<number>;
     canEdit: boolean;
     canDelete: boolean;
     search: string;
@@ -26,7 +25,7 @@ type Props = {
 const stateRow = (content: ReactNode) => <tr><td colSpan={7}>{content}</td></tr>;
 
 /** Server-paginated users table with search toolbar and pager. */
-export default function UsersTable({ records, isLoading, isError, page, lastPage, lockedUsers, canEdit, canDelete, search, onSearchChange, onSearch, onPage, ...actions }: Props) {
+export default function UsersTable({ records, isLoading, isError, page, lastPage, canEdit, canDelete, search, onSearchChange, onSearch, onPage, ...actions }: Props) {
     return <section className="panel template-datatable">
         <div className="panel-toolbar">
             <form className="table-search" onSubmit={e => { e.preventDefault(); onSearch(search); }}>
@@ -36,13 +35,13 @@ export default function UsersTable({ records, isLoading, isError, page, lastPage
             <div className="table-tools"><select><option>Status</option><option>Active</option><option>Inactive</option></select></div>
         </div>
         <div className="table-wrap"><table>
-            <thead><tr><th><input type="checkbox" {...selectAllProps}/></th><th>User Name</th><th>Phone</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th><input type="checkbox" {...selectAllProps}/></th><th>User Name</th><th>Phone</th><th>Login</th><th>Role</th><th>Status</th><th></th></tr></thead>
             <tbody>
                 {isLoading ? stateRow(<div className="table-state"><span className="spinner"/>Loading users...</div>)
                     : isError ? stateRow(<div className="table-state error">Unable to load users. Check the API connection.</div>)
                     : records.length === 0 ? stateRow(<div className="table-state">No users found.</div>)
                     : records.map((user, index) => <UserRow key={user.id} user={user} index={index}
-                        locked={lockedUsers.has(user.id) || user.status === "inactive"}
+                        accessStatus={user.status || "active"}
                         canEdit={canEdit} canDelete={canDelete} {...actions}/>)}
             </tbody>
         </table></div>

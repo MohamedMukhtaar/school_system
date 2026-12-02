@@ -38,6 +38,11 @@ class Student extends Model
         'mother_phone',
         'bus_fee',
         'admission_date',
+        'admission_type',
+        'previous_school',
+        'has_disability',
+        'disability_details',
+        'student_category',
         'status',
     ];
 
@@ -45,6 +50,7 @@ class Student extends Model
         'dob' => 'date:Y-m-d',
         'bus_fee' => 'decimal:2',
         'admission_date' => 'date:Y-m-d',
+        'has_disability' => 'boolean',
     ];
 
     public function address(): BelongsTo
@@ -95,6 +101,16 @@ class Student extends Model
     public function receipts(): HasMany
     {
         return $this->hasMany(Receipt::class, 'student_id');
+    }
+
+    public function paymentPlans(): HasMany
+    {
+        return $this->hasMany(PaymentPlan::class, 'student_id');
+    }
+
+    public function onlineExamAttempts(): HasMany
+    {
+        return $this->hasMany(OnlineExamAttempt::class, 'student_id');
     }
 
     public function reportCards(): HasMany

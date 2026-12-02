@@ -39,4 +39,14 @@ class Responsible extends Model
     {
         return $this->hasMany(Student::class, 'responsible_id');
     }
+
+    public function paymentPlans(): HasMany
+    {
+        return $this->hasMany(PaymentPlan::class, 'responsible_id');
+    }
+
+    public function receipts(): HasMany
+    {
+        return $this->hasMany(Receipt::class, 'responsible_id');
+    }
 }

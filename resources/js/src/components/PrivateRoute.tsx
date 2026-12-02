@@ -6,6 +6,7 @@ import { usePermission } from "../hooks/usePermission";
 import { useCurrentUser, useCheckLock } from "../hooks/useAuth";
 import { storageUtil } from "../utils/storage";
 import { hydrateAuth } from "../store/authSlice";
+import Unauthorized from "../pages/Unauthorized";
 
 interface PrivateRouteProps {
     children: React.ReactNode;
@@ -61,7 +62,9 @@ const PrivateRoute: React.FC<PrivateRouteProps> = ({
     }
 
     if (permissions && permissions.length > 0 && !hasAllPermissions(permissions)) {
-        return <Navigate to="/unauthorized" replace />;
+        // Keep the requested URL. Do not redirect a signed-in user to
+        // /unauthorized and lose the page they attempted to open.
+        return <Unauthorized />;
     }
 
     return <>{children}</>;

@@ -164,6 +164,56 @@
     align-items: center;
 }
 
+/* User access categories use the same compact, horizontal tab treatment as the other modules. */
+.user-account-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0 0 14px;
+    padding: 13px 16px;
+    border: 1px solid var(--school-card-border, #e4e8ee);
+    border-radius: 12px;
+    background: linear-gradient(100deg, rgba(255, 159, 67, .11), transparent 52%), var(--school-card-surface, #fff);
+}
+.user-account-tools > div { display: grid; gap: 3px; }
+.user-account-tools b { color: var(--school-card-ink, #13213a); font-size: 14px; }
+.user-account-tools span { color: var(--school-card-muted, #68758a); font-size: 12px; }
+.user-account-tools .btn { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; }
+.user-category-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 14px;
+}
+.user-category-tabs button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 38px;
+    padding: 0 13px;
+    border: 1px solid #dfe5ec;
+    border-radius: 9px;
+    background: #fff;
+    color: #536277;
+    font: 600 13px inherit;
+    cursor: pointer;
+}
+.user-category-tabs button:hover { border-color: #fe9f43; color: #d87923; }
+.user-category-tabs button.active { border-color: #fe9f43; background: #fff2e6; color: #d87923; }
+.user-login { display: grid; gap: 2px; }
+.user-login small { color: #7b8798; font-size: 11px; }
+html[data-theme="dark"] .user-account-tools,
+html[data-theme="dark"] .user-category-tabs button { background: #1d2938; border-color: #3c4d61; }
+html[data-theme="dark"] .user-category-tabs button { color: #c5d0df; }
+html[data-theme="dark"] .user-category-tabs button.active { background: #332c25; border-color: #f0a75f; color: #ffc278; }
+html[data-theme="dark"] .user-login small { color: #aab7c7; }
+@media (max-width: 700px) {
+    .user-account-tools { align-items: flex-start; flex-direction: column; }
+    .user-category-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+}
+
 .module-tabs > a,
 .set-tabs > button,
 .segmented > button,

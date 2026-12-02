@@ -20,6 +20,8 @@ class Receipt extends Model
         'receipt_no',
         'charge_id',
         'student_id',
+        'responsible_id',
+        'payment_plan_id',
         'branch_id',
         'account_id',
         'amount_paid',
@@ -54,6 +56,16 @@ class Receipt extends Model
     public function receivedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'received_by');
+    }
+
+    public function responsible(): BelongsTo
+    {
+        return $this->belongsTo(Responsible::class, 'responsible_id');
+    }
+
+    public function paymentPlan(): BelongsTo
+    {
+        return $this->belongsTo(PaymentPlan::class, 'payment_plan_id');
     }
 
     public function student(): BelongsTo

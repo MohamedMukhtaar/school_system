@@ -30,5 +30,6 @@ export function useApplyTheme(theme: string) {
     useEffect(() => {
         const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
         document.documentElement.dataset.theme = theme === "system" ? (systemDark ? "dark" : "light") : theme;
+        localStorage.setItem("school-theme", theme);
     }, [theme]);
 }

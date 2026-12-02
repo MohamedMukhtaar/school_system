@@ -118,6 +118,11 @@ class Staff extends Model
         return $this->hasMany(TeacherClass::class, 'staff_id');
     }
 
+    public function onlineExams(): HasMany
+    {
+        return $this->hasMany(OnlineExam::class, 'staff_id');
+    }
+
     public function timetable(): HasMany
     {
         return $this->hasMany(Timetable::class, 'staff_id');

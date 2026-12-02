@@ -1,20 +1,22 @@
-/* Finance: Student Payments (receipts), Fee Structure (Pricing Engine), Expenses, Expense Categories, Expense Payments, Payroll.
-   Student Charges has its own page. */
+/* Finance: Payments (receipts), Fee Structure (Pricing Engine), Expenses, Expense Categories, Expense Payments, Payroll.
+   Charges has its own page. */
 import { Rec, todayIso } from "../schoolData";
 import { choice, methods, money, PAYMENT_LOCK, ref, status, unique, year } from "./helpers";
 import { PATHS } from "./groups";
 import type { EntityConfig } from "./types";
+import { accountFor, paymentMethodOptions } from "../stores/money";
 
 export const studentPaymentsModule: EntityConfig = {
-    dateFilter: "date", key: "feePayments", path: PATHS.studentPayments, group: "finance", title: "Student Payments", singular: "Student Payment",
-    description: "Payments received from students against their charges.",
+    dateFilter: "date", key: "feePayments", path: PATHS.studentPayments, group: "finance", title: "Payments", singular: "Payment",
+    description: "Payments received against student charges.",
+    permissions: { create: "create receipts", edit: "edit receipts", delete: "delete receipts" },
     idMode: "auto", idPrefix: "RCPT-", idSize: 4, idGenerator: ref("Receipt", "date"), idLabel: "Receipt No",
     fields: [
         { key: "studentId", label: "Student", required: true, type: "select", choices: choice.students, formChoices: choice.payers, lockOnEdit: PAYMENT_LOCK },
         { key: "feeType", label: "Fee Type", required: true, type: "select", choices: choice.feeTypes, filter: true, lockOnEdit: PAYMENT_LOCK },
         { key: "amount", label: "Amount", required: true, type: "money", min: 0, lockOnEdit: PAYMENT_LOCK },
         { key: "date", label: "Payment Date", required: true, type: "date", default: () => todayIso() },
-        { key: "method", label: "Payment Method", required: true, type: "select", options: methods, default: "Cash", filter: true },
+        { key: "method", label: "Payment Method", required: true, type: "select", options: methods, default: () => paymentMethodOptions()[0]?.value || "", filter: true },
         { key: "reference", label: "Reference Number" },
         status(["Paid", "Cancelled"]),
     ],
@@ -25,6 +27,7 @@ export const studentPaymentsModule: EntityConfig = {
     // a payment settles charges: it can never be more than the student still owes for that fee
     validate: (row, db, editingId) => {
         if (String(row.status) === "Cancelled") return [];
+        if (!accountFor(row.method)) return ["Set up an active matching Finance Account for this payment method before recording a payment."];
         const charged = db.studentCharges
             .filter(c => c.studentId === row.studentId && c.feeName === row.feeType && c.status !== "Cancelled")
             .reduce((a, c) => a + Number(c.amount) - Number(c.discount || 0) + Number(c.tax || 0), 0);

@@ -19,9 +19,28 @@ type Props = {
 
 const INPUT_TYPES = ["date", "month", "time", "email", "number"];
 
+/** A meaningful prompt for every config-driven form, even when its field has no custom copy. */
+const placeholderFor = (field: Field) => {
+    if (field.placeholder) return field.placeholder;
+    const label = field.label.toLowerCase();
+    if (field.type === "date") return `Select ${label}`;
+    if (field.type === "month") return "Select month";
+    if (field.type === "time") return "e.g. 08:30";
+    if (field.type === "money") return "e.g. 0.00";
+    if (field.type === "number") return "Enter a number";
+    if (field.type === "email" || label.includes("email")) return "e.g. name@example.com";
+    if (label.includes("phone")) return "e.g. 61 234 5678";
+    if (label.includes("blood")) return "e.g. O+";
+    if (label.includes("place of birth")) return "e.g. Hargeisa";
+    if (label.includes("name")) return "e.g. Ahmed Ali";
+    if (label.includes("address line")) return "e.g. House 12, Road 4";
+    return `Enter ${label}`;
+};
+
 /** One labelled input of the add / edit form. */
 export default function EntityFormField({ field, value, options, tableChoices, editing, firstLocked, disabled, onChange }: Props) {
     const readOnly = field.key === "id" && editing;
+    const placeholder = placeholderFor(field);
 
     if (editing && field.lockOnEdit) {
         // the value is fixed once saved: show it, but it cannot be changed here
@@ -49,20 +68,21 @@ export default function EntityFormField({ field, value, options, tableChoices, e
                     disabled={disabled}
                     placeholder={disabled && field.dependsOn ? `Select ${field.dependsOn.replace(/Id$/, "").toLowerCase()} first` : `Select ${field.label.toLowerCase()}`}/>
                 : <select value={value} disabled={disabled} onChange={e => onChange(e.target.value)}>
-                    <option value="">{disabled && field.dependsOn ? `Select ${field.dependsOn.replace(/Id$/, "").toLowerCase()} first` : "Select"}</option>
+                    <option value="">{disabled && field.dependsOn ? `Select ${field.dependsOn.replace(/Id$/, "").toLowerCase()} first` : `Select ${field.label.toLowerCase()}`}</option>
                     {options.map(o => <option key={o.value} value={o.value}>{o.pick || o.label}</option>)}
                 </select>
             : field.type === "textarea"
-                ? <textarea rows={3} value={value} onChange={e => onChange(e.target.value)} placeholder={field.placeholder}/>
+                ? <textarea rows={3} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}/>
                 : field.type === "date"
-                    ? <DatePicker value={value} onChange={onChange} disabled={disabled} placeholder={field.placeholder || "Select date"} ariaLabel={field.label}/>
+                    ? <DatePicker value={value} onChange={onChange} disabled={disabled} placeholder={placeholder} ariaLabel={field.label}/>
                 : <input
                     readOnly={readOnly}
+                    disabled={disabled}
                     type={inputType}
                     step={field.type === "money" ? "0.01" : undefined}
                     min={field.min}
                     max={field.max}
-                    placeholder={field.placeholder}
+                    placeholder={placeholder}
                     value={value}
                     onChange={e => onChange(e.target.value)}/>}
         {field.fixed && <small className="field-hint">Filled automatically from the current academic context.</small>}

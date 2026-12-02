@@ -84,6 +84,29 @@ class SchoolRecordHooks
     public static function after(string $resource, Model $row, array $input): void
     {
         switch ($resource) {
+            case 'staff':
+                app(AutoUserProvisioner::class)->forStaff($row);
+                break;
+
+            case 'responsibles':
+                app(AutoUserProvisioner::class)->forResponsible($row);
+                break;
+
+            case 'receipts':
+                // Receipts can be cancelled from the generic Student Payments form. Keep the
+                // linked charge authoritative even on installations without database triggers.
+                $charge = \App\Models\Charge::query()->find($row->charge_id);
+                if ($charge && $charge->status !== 'cancelled') {
+                    $paidAmount = round((float) \App\Models\Receipt::query()
+                        ->where('charge_id', $charge->id)->where('status', 'active')->sum('amount_paid'), 2);
+                    $total = round((float) $charge->amount - (float) $charge->discount + (float) $charge->tax + (float) $charge->fine, 2);
+                    $status = $paidAmount >= $total ? 'paid' : ($paidAmount > 0 ? 'partial' : (
+                        $charge->due_date && $charge->due_date->isPast() ? 'overdue' : 'unpaid'
+                    ));
+                    $charge->forceFill(['paid_amount' => $paidAmount, 'status' => $status])->save();
+                }
+                break;
+
             case 'students':
                 if (array_key_exists('class_id', $input) && $input['class_id']) {
                     $class = SchoolClass::withoutBranchScope()->find($input['class_id']);
@@ -100,6 +123,7 @@ class SchoolRecordHooks
                         $enrollment->fill(['class_id' => $class->id, 'status' => $status])->save();
                     }
                 }
+                app(AutoUserProvisioner::class)->forStudent($row);
                 break;
 
             case 'exams':

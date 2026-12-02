@@ -96,4 +96,9 @@ class Charge extends Model
     {
         return $this->hasMany(Receipt::class, 'charge_id');
     }
+
+    public function paymentPlans(): HasMany
+    {
+        return $this->hasMany(PaymentPlan::class, 'charge_id');
+    }
 }

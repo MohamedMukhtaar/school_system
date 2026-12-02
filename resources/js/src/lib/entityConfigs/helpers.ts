@@ -72,7 +72,8 @@ export const currentTerm: Field = {
     default: db => String(db.terms.find(item => item.academicYear === ACADEMIC_YEAR && item.isCurrent === "Yes")?.id || ""),
 };
 export const genders = ["Male", "Female"];
-export const methods = ["Cash", "EVC Plus", "Bank Transfer"];
+/** Legacy EVC Plus values remain readable; new student payments only show methods with active Finance Accounts. */
+export const methods = ["Cash", "Bank Transfer", "Mobile Wallet", "WAAFI", "EVC Plus"];
 /** A saved payment is already spread over the student's charges: it is corrected by cancelling it and recording a new one. */
 export const PAYMENT_LOCK = "A saved payment cannot be changed. Set its status to Cancelled and record a new payment.";
 

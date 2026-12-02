@@ -21,6 +21,7 @@ export default function UserFormModal({ state, roles }: { state: UserFormState; 
             linked_staff_id: staffId,
             name: teacher?.name || "",
             email: teacher?.email || "",
+            username: "",
             phone: teacher?.phone || "",
             profile_image: teacher?.photo || "",
         });
@@ -52,12 +53,13 @@ export default function UserFormModal({ state, roles }: { state: UserFormState; 
                 <small className="field-hint">Name, email, phone and image come from the selected teacher record.</small>
             </label>}
 
-            <label className="field full"><span>Full Name <i>*</i></span><input required disabled={isTeacherRole && teacherHasName} value={form.name} onChange={event => update("name", event.target.value)}/></label>
-            <label className="field full"><span>Email / Login <i>*</i></span><input required disabled={isTeacherRole && teacherHasEmail} type="email" value={form.email} onChange={event => update("email", event.target.value)}/></label>
+            <label className="field full"><span>Full Name <i>*</i></span><input required placeholder="Enter full name" disabled={isTeacherRole && teacherHasName} value={form.name} onChange={event => update("name", event.target.value)}/></label>
+            <label className="field"><span>Username / Login {!isTeacherRole && <i>*</i>}</span><input required={!isTeacherRole && !form.email} disabled={isTeacherRole && !!form.username} type="text" autoComplete="username" placeholder="e.g. abshir.maxamuud" value={form.username} onChange={event => update("username", event.target.value.toLowerCase())}/><small className="field-hint">Use a username, email, or both.</small></label>
+            <label className="field"><span>Email Address {isTeacherRole && <i>*</i>}</span><input required={isTeacherRole || !form.username} disabled={isTeacherRole && teacherHasEmail} type="email" autoComplete="email" placeholder="name@example.com" value={form.email} onChange={event => update("email", event.target.value)}/><small className="field-hint">A system email is generated for username-only accounts.</small></label>
             <label className="field full"><span>Phone {isTeacherRole && <i>*</i>}</span><input required={isTeacherRole} disabled={isTeacherRole && teacherHasPhone} value={form.phone} onChange={event => update("phone", event.target.value)}/></label>
             <label className="field">
                 <span>Status</span>
-                <select value={form.status} onChange={event => update("status", event.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option></select>
+                <select value={form.status} onChange={event => update("status", event.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option></select>
             </label>
             <label className="field user-image-field">
                 <span>Profile Image</span>

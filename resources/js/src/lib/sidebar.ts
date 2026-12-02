@@ -1,5 +1,10 @@
 import { GROUPS, PATHS, TAB_VIEW_PERMISSIONS } from "./entityConfigs/groups";
-import type { MenuItem, MenuSection, SidebarAccess, SidebarAccessChecker } from "../types/sidebar";
+import type {
+    MenuItem,
+    MenuSection,
+    SidebarAccess,
+    SidebarAccessChecker,
+} from "../types/sidebar";
 import type { IconName } from "../components/Icon";
 
 /** One module link whose active state covers all of its existing tabs. */
@@ -11,8 +16,16 @@ const module = (
     permissions: string[],
     access: SidebarAccess = {},
 ): MenuItem => {
-    const routes = GROUPS[group].map(tab => tab.path);
-    return { id, label, icon, route: routes[0], matchRoutes: routes, permissions, ...access };
+    const routes = GROUPS[group].map((tab) => tab.path);
+    return {
+        id,
+        label,
+        icon,
+        route: routes[0],
+        matchRoutes: routes,
+        permissions,
+        ...access,
+    };
 };
 
 const link = (
@@ -22,7 +35,15 @@ const link = (
     route: string,
     permissions: string[],
     access: SidebarAccess = {},
-): MenuItem => ({ id, label, icon, route, matchRoutes: [route], permissions, ...access });
+): MenuItem => ({
+    id,
+    label,
+    icon,
+    route,
+    matchRoutes: [route],
+    permissions,
+    ...access,
+});
 
 const adminStaffOnly: SidebarAccess = { excludeRoles: ["teacher"] };
 
@@ -37,42 +58,127 @@ export const sidebarSections: MenuSection[] = [
         roles: ["teacher"],
         permissions: ["view teacher portal"],
         items: [
-            link("teacher-dashboard", "Teacher Dashboard", "dashboard", "/dashboard", ["view dashboard"]),
-            link("my-classes", "My Classes", "school", "/teacher/classes", ["view teacher classes"]),
-            link("my-timetable", "My Timetable", "clock", PATHS.teacherTimetable, ["view timetable"]),
-            link("take-attendance", "Take Attendance", "check", PATHS.studentAttendance, ["view student attendance"]),
-            link("marks-entry", "Marks Entry", "edit", PATHS.examResults, ["view results"]),
-            link("my-leave-requests", "My Leave Requests", "calendar", PATHS.leaveRequests, ["view staff leaves"]),
+            link(
+                "teacher-dashboard",
+                "Teacher Dashboard",
+                "dashboard",
+                "/dashboard",
+                ["view dashboard"],
+            ),
+            link("my-classes", "My Classes", "school", "/teacher/classes", [
+                "view teacher classes",
+            ]),
+            link("lesson-setup", "Lesson Setup", "book", PATHS.teacherLessons, [
+                "view teacher portal",
+            ]),
+            link(
+                "my-timetable",
+                "My Timetable",
+                "clock",
+                PATHS.teacherTimetable,
+                ["view timetable"],
+            ),
+            link(
+                "take-attendance",
+                "Take Attendance",
+                "check",
+                PATHS.studentAttendance,
+                ["view student attendance"],
+            ),
+            link("marks-entry", "Marks Entry", "edit", PATHS.examResults, [
+                "view results",
+            ]),
+            link("online-exams", "Online Exams", "book", PATHS.onlineExams, [
+                "manage online exams",
+            ]),
+            link(
+                "my-leave-requests",
+                "My Leave Requests",
+                "calendar",
+                PATHS.leaveRequests,
+                ["view staff leaves"],
+            ),
+        ],
+    },
+    {
+        id: "student-portal",
+        label: "Student Portal",
+        roles: ["student"],
+        permissions: ["take online exams"],
+        items: [
+            link("my-online-exams", "My Online Exams", "book", PATHS.myOnlineExams, [
+                "take online exams",
+            ]),
         ],
     },
     {
         id: "dashboard",
         label: "Dashboard",
         ...adminStaffOnly,
-        items: [link("dashboard", "Dashboard", "dashboard", "/dashboard", ["view dashboard"])],
+        items: [
+            link("dashboard", "Dashboard", "dashboard", "/dashboard", [
+                "view dashboard",
+            ]),
+        ],
     },
     {
         id: "academics",
         label: "Academics",
         ...adminStaffOnly,
         items: [
-            module("academics", "Academics", "school", "academics", ["view academic years", "view terms", "view stages", "view levels", "view classes", "view subjects", "view rooms", "view shifts", "view periods"]),
-            module("timetable", "Timetable", "clock", "timetable", ["view timetable"]),
+            module("academics", "Academics", "school", "academics", [
+                "view academic years",
+                "view terms",
+                "view stages",
+                "view levels",
+                "view classes",
+                "view subjects",
+                "view rooms",
+                "view shifts",
+                "view periods",
+            ]),
+            module("timetable", "Timetable", "clock", "timetable", [
+                "view timetable",
+            ]),
+        ],
+    },
+
+    {
+        id: "student-management",
+        label: "Student Management",
+        ...adminStaffOnly,
+        items: [
+            module("students", "Students", "users", "students", [
+                "view students",
+                "view responsibles",
+                "view addresses",
+            ]),
+            module("enrollments", "Enrollments", "book", "enrollments", [
+                "view student enrollments",
+                "view teacher classes",
+                "view class form masters",
+                "view class leaders",
+            ]),
+            module("academic-transfers", "Academic Transfers", "refresh", "transfers", [
+                "view transfers",
+            ]),
         ],
     },
     {
         id: "examinations",
         label: "Examinations",
         ...adminStaffOnly,
-        items: [module("examinations", "Examinations", "award", "exams", ["view exams", "view exam schedules", "view exam seating", "view exam attendance", "view results", "view report cards", "view certificates"])],
-    },
-    {
-        id: "student-management",
-        label: "Student Management",
-        ...adminStaffOnly,
         items: [
-            module("students", "Students", "users", "students", ["view students", "view responsibles", "view addresses"]),
-            module("enrollments", "Enrollments", "book", "enrollments", ["view student enrollments", "view transfers", "view teacher classes", "view class form masters", "view class leaders"]),
+            module("examinations", "Examinations", "award", "exams", [
+                "view exams",
+                "view exam schedules",
+                "view exam seating",
+                "view exam attendance",
+                "view results",
+                "view report cards",
+                "view certificates",
+                "manage online exams",
+            ]),
         ],
     },
     {
@@ -81,11 +187,23 @@ export const sidebarSections: MenuSection[] = [
         ...adminStaffOnly,
         items: [
             {
-                ...module("teachers-staff", "Teachers & Staff", "roles", "staff", ["view staff"]),
+                ...module(
+                    "teachers-staff",
+                    "Teachers & Staff",
+                    "roles",
+                    "staff",
+                    ["view staff"],
+                ),
                 // Leave requests have their own item below, so it cannot also activate this one.
                 matchRoutes: [PATHS.teachers, PATHS.staff],
             },
-            link("leave-requests", "Leave Requests", "calendar", PATHS.leaveRequests, ["view staff leaves"]),
+            link(
+                "leave-requests",
+                "Leave Requests",
+                "calendar",
+                PATHS.leaveRequests,
+                ["view staff leaves"],
+            ),
         ],
     },
     {
@@ -93,7 +211,10 @@ export const sidebarSections: MenuSection[] = [
         label: "Daily",
         ...adminStaffOnly,
         items: [
-            module("attendance", "Attendance", "check", "attendance", ["view student attendance", "view staff attendance"]),
+            module("attendance", "Attendance", "check", "attendance", [
+                "view student attendance",
+                "view staff attendance",
+            ]),
             module("notices", "Notices", "bell", "notices", ["view notices"]),
         ],
     },
@@ -102,53 +223,109 @@ export const sidebarSections: MenuSection[] = [
         label: "Finance",
         ...adminStaffOnly,
         items: [
-            module("student-fees", "Student Fees", "receipt", "finance", ["view charges", "view receipts"]),
-            module("expenses", "Expenses", "wallet", "expenses", ["view expenses", "view expense categories", "view expense payments"]),
-            module("payroll", "Payroll", "calendar", "payroll", ["view payroll"]),
-            link("pricing-engine", "Pricing Engine", "calculator", "/pricing-engine", ["view pricing"]),
+            module("charges", "Charges", "receipt", "finance", [
+                "view charges",
+                "view receipts",
+            ]),
+            module("expenses", "Expenses", "wallet", "expenses", [
+                "view expenses",
+                "view expense categories",
+                "view expense payments",
+            ]),
+            module("payroll", "Payroll", "calendar", "payroll", [
+                "view payroll",
+            ]),
+            link(
+                "pricing-engine",
+                "Pricing Engine",
+                "calculator",
+                "/pricing-engine",
+                ["view pricing"],
+            ),
         ],
     },
-    {
-        id: "reports",
-        label: "Reports",
-        ...adminStaffOnly,
-        items: [{ ...link("reports", "Reports", "chart", "/reports", ["view reports"]), matchRoutes: ["/reports", "/reports/:slug"] }],
-    },
+
     {
         id: "system",
         label: "System",
         ...adminStaffOnly,
         items: [
             link("users", "Users", "users", "/users", ["view users"]),
-            link("settings", "Settings", "settings", "/settings", ["manage settings"]),
-            link("activity-logs", "Activity Logs", "logs", "/logs", ["view logs"]),
+            link("settings", "Settings", "settings", "/settings", [
+                "manage settings",
+            ]),
+            link("activity-logs", "Activity Logs", "logs", "/logs", [
+                "view logs",
+            ]),
             link("trash", "Trash", "trash", "/trash", ["view trash items"]),
+        ],
+    },
+    {
+        id: "reports",
+        label: "Reports",
+        ...adminStaffOnly,
+        items: [
+            {
+                ...link("reports", "Reports", "chart", "/reports", [
+                    "view reports",
+                ]),
+                matchRoutes: ["/reports", "/reports/:slug"],
+            },
         ],
     },
 ];
 
-const canSee = (entry: SidebarAccess, access: SidebarAccessChecker): boolean => {
-    if (entry.permissions?.length && !access.hasAnyPermission(entry.permissions)) return false;
+const canSee = (
+    entry: SidebarAccess,
+    access: SidebarAccessChecker,
+): boolean => {
+    if (
+        entry.permissions?.length &&
+        !access.hasAnyPermission(entry.permissions)
+    )
+        return false;
     if (entry.roles?.length && !access.hasAnyRole(entry.roles)) return false;
-    return !entry.excludeRoles?.length || !access.hasAnyRole(entry.excludeRoles);
+    return (
+        !entry.excludeRoles?.length || !access.hasAnyRole(entry.excludeRoles)
+    );
 };
 
-const visibleItem = (item: MenuItem, access: SidebarAccessChecker): MenuItem | null => {
+const visibleItem = (
+    item: MenuItem,
+    access: SidebarAccessChecker,
+): MenuItem | null => {
     if (!canSee(item, access)) return null;
-    const children = item.children?.map(child => visibleItem(child, access)).filter((child): child is MenuItem => !!child);
+    const children = item.children
+        ?.map((child) => visibleItem(child, access))
+        .filter((child): child is MenuItem => !!child);
     if (item.children && !children?.length && !item.route) return null;
     return children ? { ...item, children } : item;
 };
 
 /** Sections vanish automatically when role/permission filtering leaves no items. */
-export const visibleSidebarSections = (access: SidebarAccessChecker): MenuSection[] => sidebarSections
-    .filter(section => canSee(section, access))
-    .map(section => ({ ...section, items: section.items.map(item => visibleItem(item, access)).filter((item): item is MenuItem => !!item) }))
-    .filter(section => section.items.length > 0);
+export const visibleSidebarSections = (
+    access: SidebarAccessChecker,
+): MenuSection[] =>
+    sidebarSections
+        .filter((section) => canSee(section, access))
+        .map((section) => ({
+            ...section,
+            items: section.items
+                .map((item) => visibleItem(item, access))
+                .filter((item): item is MenuItem => !!item),
+        }))
+        .filter((section) => section.items.length > 0);
 
 /** A module may begin on any allowed tab; retain the current convenience without hard-coded menu rules. */
-export const resolvedItemRoute = (item: MenuItem, hasPermission: (permission: string) => boolean): string | undefined =>
-    item.matchRoutes?.find(route => !TAB_VIEW_PERMISSIONS[route] || hasPermission(TAB_VIEW_PERMISSIONS[route])) || item.route;
+export const resolvedItemRoute = (
+    item: MenuItem,
+    hasPermission: (permission: string) => boolean,
+): string | undefined =>
+    item.matchRoutes?.find(
+        (route) =>
+            !TAB_VIEW_PERMISSIONS[route] ||
+            hasPermission(TAB_VIEW_PERMISSIONS[route]),
+    ) || item.route;
 
 export const sidebarPaths = (): Set<string> => {
     const paths = new Set<string>();
@@ -156,32 +333,52 @@ export const sidebarPaths = (): Set<string> => {
         if (item.route) paths.add(item.route);
         item.children?.forEach(collect);
     };
-    sidebarSections.forEach(section => section.items.forEach(collect));
+    sidebarSections.forEach((section) => section.items.forEach(collect));
     return paths;
 };
 
 const patternMatchesPath = (pattern: string, pathname: string): boolean => {
     if (pattern === pathname) return true;
-    const expression = "^" + pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/:[^/]+/g, "[^/]+") + "$";
+    const expression =
+        "^" +
+        pattern
+            .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+            .replace(/:[^/]+/g, "[^/]+") +
+        "$";
     return new RegExp(expression).test(pathname);
 };
 
 /** Exactly one deepest, longest route match wins. Index routes therefore never match by prefix. */
-export const activeMenuItemId = (sections: MenuSection[], pathname: string): string | undefined => {
+export const activeMenuItemId = (
+    sections: MenuSection[],
+    pathname: string,
+): string | undefined => {
     let active: { id: string; length: number; depth: number } | undefined;
     const visit = (item: MenuItem, depth: number) => {
-        for (const route of item.matchRoutes || (item.route ? [item.route] : [])) {
-            if (patternMatchesPath(route, pathname) && (!active || route.length > active.length || (route.length === active.length && depth > active.depth))) {
+        for (const route of item.matchRoutes ||
+            (item.route ? [item.route] : [])) {
+            if (
+                patternMatchesPath(route, pathname) &&
+                (!active ||
+                    route.length > active.length ||
+                    (route.length === active.length && depth > active.depth))
+            ) {
                 active = { id: item.id, length: route.length, depth };
             }
         }
-        item.children?.forEach(child => visit(child, depth + 1));
+        item.children?.forEach((child) => visit(child, depth + 1));
     };
-    sections.forEach(section => section.items.forEach(item => visit(item, 0)));
+    sections.forEach((section) =>
+        section.items.forEach((item) => visit(item, 0)),
+    );
     return active?.id;
 };
 
-export const sectionContainsItem = (section: MenuSection, itemId: string | undefined): boolean => {
-    const contains = (item: MenuItem): boolean => item.id === itemId || !!item.children?.some(contains);
+export const sectionContainsItem = (
+    section: MenuSection,
+    itemId: string | undefined,
+): boolean => {
+    const contains = (item: MenuItem): boolean =>
+        item.id === itemId || !!item.children?.some(contains);
     return !!itemId && section.items.some(contains);
 };

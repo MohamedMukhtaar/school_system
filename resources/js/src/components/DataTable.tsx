@@ -33,6 +33,8 @@ type Props<T extends { id: string }> = {
     /** Enables vertical scrolling with a sticky header. */
     maxHeight?: number;
     rowClassName?: (row: T) => string;
+    /** Optional row action. Clicks on controls inside the row are left to those controls. */
+    onRowClick?: (row: T) => void;
     footer?: React.ReactNode;
     initialSort?: { key: string; dir: "asc" | "desc" };
 };
@@ -60,7 +62,7 @@ const pageList =(current: number, total: number): (number | "…")[] => {
     return pages;
 };
 
-export default function DataTable<T extends { id: string }>({ rows, columns, title, searchPlaceholder = "Search", filters, actions, selectable = true, bulkActions, viewRef, pageSize = 10, emptyText = "No records found.", maxHeight, rowClassName, footer, initialSort }: Props<T>) {
+export default function DataTable<T extends { id: string }>({ rows, columns, title, searchPlaceholder = "Search", filters, actions, selectable = true, bulkActions, viewRef, pageSize = 10, emptyText = "No records found.", maxHeight, rowClassName, onRowClick, footer, initialSort }: Props<T>) {
     const [search, setSearch] = useState("");
     const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(initialSort || null);
     const [page, setPage] = useState(1);
@@ -116,7 +118,21 @@ export default function DataTable<T extends { id: string }>({ rows, columns, tit
                     {actions && <th className="dt-actions-head">Action</th>}
                 </tr></thead>
                 <tbody>
-                    {visible.map((row, index) => <tr key={row.id} className={`${selected.has(row.id) ? "is-selected" : ""} ${rowClassName?.(row) || ""}`}>
+                    {visible.map((row, index) => <tr
+                        key={row.id}
+                        className={`${selected.has(row.id) ? "is-selected" : ""} ${onRowClick ? "is-clickable" : ""} ${rowClassName?.(row) || ""}`}
+                        onClick={onRowClick ? event => {
+                            const target = event.target as HTMLElement;
+                            if (!target.closest("button, a, input, select, textarea, label")) onRowClick(row);
+                        } : undefined}
+                        onKeyDown={onRowClick ? event => {
+                            if ((event.key === "Enter" || event.key === " ") && !(event.target as HTMLElement).closest("button, a, input, select, textarea, label")) {
+                                event.preventDefault();
+                                onRowClick(row);
+                            }
+                        } : undefined}
+                        tabIndex={onRowClick ? 0 : undefined}
+                    >
                         {selectable && <td className="dt-check"><input type="checkbox" checked={selected.has(row.id)} onChange={() => toggle(row.id)} aria-label={`Select ${row.id}`}/></td>}
                         {columns.map(column => <td key={column.key} className={`${column.className || ""} ${column.align ? `align-${column.align}` : ""}`}>{column.render ? column.render(row, index) : plain(column, row)}</td>)}
                         {actions && <td><div className="row-actions">{actions(row)}</div></td>}

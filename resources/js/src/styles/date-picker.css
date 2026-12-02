@@ -64,14 +64,23 @@
 .filter-inline .school-date-picker { width: 148px; min-width: 148px; flex: 0 0 148px; }
 .filter-inline .school-date-input { min-width: 0; height: 38px; font-size: 13px; }
 
+/* Student Charges uses the same safe date picker rather than native date inputs. */
+.charge-date-range { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; min-width: max-content; }
+.charge-date-range > span { color: #7b8794; font-size: 12px; }
+.charge-date-range .school-date-picker { width: 148px; min-width: 148px; flex: 0 0 148px; }
+.charge-date-range .school-date-input { height: 38px; font-size: 13px; }
+
 @media (max-width: 1700px) {
     .data-table .table-tools .filter-inline { flex-wrap: wrap; }
     .data-table .table-tools .filter-inline .filter-bar-dates { flex: 1 0 100%; justify-content: flex-end; }
+    .data-table .table-tools .charge-date-range { flex: 1 0 100%; justify-content: flex-end; }
 }
 
 @media (max-width: 720px) {
     .filter-inline .filter-bar-dates { width: 100%; min-width: 0; }
     .filter-inline .school-date-picker { width: auto; min-width: 0; flex: 1 1 132px; }
+    .charge-date-range { width: 100%; min-width: 0; }
+    .charge-date-range .school-date-picker { width: auto; min-width: 0; flex: 1 1 132px; }
 }
 
 html[data-theme="dark"] .school-date-input,

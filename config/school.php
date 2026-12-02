@@ -34,7 +34,7 @@ return [
         'students' => ['model' => Models\Student::class, 'permission' => 'students', 'search' => ['admission_no', 'first_name', 'last_name', 'phone'], 'with' => ['currentEnrollment'], 'reference' => ['admission_no', 'Student']],
         'student-enrollments' => ['model' => Models\StudentEnrollment::class, 'permission' => 'students', 'upsert_by' => ['student_id', 'academic_year_id']],
         'class-leaders' => ['model' => Models\ClassLeader::class, 'permission' => 'students', 'with' => ['student:id,first_name,last_name', 'schoolClass:id,name']],
-        'transfers' => ['model' => Models\StudentTransfer::class, 'permission' => 'students', 'with' => ['student:id,first_name,last_name,admission_no', 'approvedByUser:id,name']],
+        'transfers' => ['model' => Models\StudentTransfer::class, 'permission' => 'transfers', 'with' => ['student:id,first_name,last_name,admission_no', 'fromBranch:id,name,code', 'toBranch:id,name,code', 'fromClass:id,name', 'toClass:id,name', 'fromAcademicYear:id,name,start_date,end_date', 'toAcademicYear:id,name,start_date,end_date', 'approvedByUser:id,name']],
         'certificates' => ['model' => Models\Certificate::class, 'permission' => 'students', 'search' => ['certificate_no', 'title'], 'with' => ['student:id,first_name,last_name'], 'reference' => ['certificate_no', 'Certificate']],
 
         // staff / HR

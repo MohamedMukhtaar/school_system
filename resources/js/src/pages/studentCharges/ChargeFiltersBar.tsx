@@ -1,4 +1,5 @@
 import Icon from "../../components/Icon";
+import DatePicker from "../../components/DatePicker";
 import { ChargeFilters, Db } from "./helpers";
 
 type Props = {
@@ -22,21 +23,22 @@ export default function ChargeFiltersBar({ db, filters, setFilters, feeNames, ye
         </select>
         <select value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })} aria-label="Status">
             <option value="">All statuses</option>
-            <option>Active</option>
+            <option>Outstanding</option>
+            <option>Unpaid</option>
+            <option>Partial</option>
+            <option>Paid</option>
+            <option>Overdue</option>
             <option>Cancelled</option>
         </select>
         <select value={filters.year} onChange={e => setFilters({ ...filters, year: e.target.value })} aria-label="Year">
             <option value="">All years</option>
             {years.map(y => <option key={y}>{y}</option>)}
         </select>
-        <label className="charge-date">
-            <span>From</span>
-            <input type="date" value={filters.from} max={filters.to || undefined} onChange={e => setFilters({ ...filters, from: e.target.value })} aria-label="From date"/>
-        </label>
-        <label className="charge-date">
-            <span>To</span>
-            <input type="date" value={filters.to} min={filters.from || undefined} onChange={e => setFilters({ ...filters, to: e.target.value })} aria-label="To date"/>
-        </label>
+        <div className="charge-date-range" aria-label="Charge date range">
+            <DatePicker value={filters.from} max={filters.to || undefined} onChange={from => setFilters({ ...filters, from })} placeholder="From date" ariaLabel="From date"/>
+            <span>to</span>
+            <DatePicker value={filters.to} min={filters.from || undefined} onChange={to => setFilters({ ...filters, to })} placeholder="To date" ariaLabel="To date"/>
+        </div>
         {(filters.from || filters.to) && <button
             type="button"
             className="btn btn-light charge-clear"

@@ -44,7 +44,7 @@ export type ChargeFilters = { fee: string; classId: string; status: string; year
 export const initialChargeFilters = (): ChargeFilters => ({
     fee: "",
     classId: "",
-    status: "Active",
+    status: "Outstanding",
     year: String(new Date().getFullYear()),
     from: "",
     to: "",

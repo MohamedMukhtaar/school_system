@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import Icon from "../../components/Icon";
 import DeleteDialog from "../../components/DeleteDialog";
 import PageHead from "../../components/PageHead";
@@ -29,6 +30,7 @@ export default function EntityView({ config: sourceConfig }: { config: EntityCon
     const [usesSchoolBus] = useSetting<boolean>("school.uses_bus", false);
     const user = useSelector((state: IRootState) => state.auth.user);
     const { hasPermission } = usePermission();
+    const [searchParams, setSearchParams] = useSearchParams();
     const canApproveLeave = hasPermission("edit staff leaves");
     const config = useMemo<EntityConfig>(() => ({
         ...sourceConfig,
@@ -52,15 +54,28 @@ export default function EntityView({ config: sourceConfig }: { config: EntityCon
     const viewPermission = TAB_VIEW_PERMISSIONS[config.path];
     const resource = viewPermission?.replace(/^view /, "") || "";
     const canView = !viewPermission || hasPermission(viewPermission);
-    const canCreate = !config.readOnly && (!resource || hasPermission(`create ${resource}`));
-    const canEdit = !config.readOnly && (!resource || hasPermission(`edit ${resource}`));
-    const canDelete = !config.readOnly && (!resource || hasPermission(`delete ${resource}`));
+    const actionPermission = (action: "create" | "edit" | "delete") => config.permissions?.[action] || (resource ? `${action} ${resource}` : "");
+    const canCreate = !config.readOnly && (!actionPermission("create") || hasPermission(actionPermission("create")));
+    const canEdit = !config.readOnly && (!actionPermission("edit") || hasPermission(actionPermission("edit")));
+    const canDelete = !config.readOnly && (!actionPermission("delete") || hasPermission(actionPermission("delete")));
 
     const { choices, label } = useEntityChoices(config, db, version);
     const columns = useEntityColumns(config, db, version, choices, label, statusField);
     const { filters, setFilters, filterDefs, dateField, visible } = useEntityFilters(config, rows, choices);
     const form = useEntityForm({ config, db, rows, api, choices });
     const del = useEntityDelete({ config, db, api, viewing, setViewing });
+
+    // A charge-row selection opens Student Payments with its student and fee already matched.
+    const selectedStudentId = searchParams.get("studentId");
+    const selectedFeeType = searchParams.get("feeType");
+    useEffect(() => {
+        if (config.key !== "feePayments" || !canCreate || form.formOpen || !selectedStudentId || !selectedFeeType) return;
+        const exists = db.studentCharges.some(charge => String(charge.studentId) === selectedStudentId
+            && String(charge.feeName) === selectedFeeType && charge.status !== "Cancelled");
+        if (!exists) return;
+        form.openCreate({ studentId: selectedStudentId, feeType: selectedFeeType });
+        setSearchParams({}, { replace: true });
+    }, [canCreate, config.key, db.studentCharges, form, selectedFeeType, selectedStudentId, setSearchParams]);
 
     // exports follow the table: filters, search text, sort order and any ticked rows
     const shown = useRef<Rec[]>(visible);

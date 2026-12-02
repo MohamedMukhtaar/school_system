@@ -1,6 +1,6 @@
 import { ChangeEvent, FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { CollectionApi, Collections, Rec } from "../../lib/schoolData";
+import { CollectionApi, Collections, Rec, reloadCollection } from "../../lib/schoolData";
 import { apiError } from "../../lib/remote";
 import type { EntityConfig } from "../../lib/entities";
 import { ChoiceMap, uploadPhotoFile } from "./helpers";
@@ -29,18 +29,23 @@ export function useEntityForm({ config, db, rows, api, choices }: Options) {
         f.key,
         f.fixed
             ? (typeof f.default === "function" ? f.default(db) : f.default ?? "")
-            : f.type === "select" && f.required ? ""
+            : f.type === "select" && f.required && f.default === undefined ? ""
                 : typeof f.default === "function" ? f.default(db) : f.default ?? "",
     ]));
 
-    const openCreate = () => {
+    const openCreate = (preset: Record<string, string> = {}) => {
         setEditing(null);
         setErrors([]);
-        setValues(defaults());
+        setValues({ ...defaults(), ...preset });
+        setInitialValues({});
         setFormOpen(true);
     };
     const openEdit = (row: Rec) => {
         const current = Object.fromEntries(Object.entries(row).map(([k, v]) => [k, String(v ?? "")]));
+        if (config.key === "students") {
+            current.parentMode = current.parentId ? "Existing Parent" : "New Parent";
+            current.addressMode = current.addressId ? "Existing Address" : "New Address";
+        }
         setEditing(row);
         setErrors([]);
         setValues(current);
@@ -71,6 +76,14 @@ export function useEntityForm({ config, db, rows, api, choices }: Options) {
             setBusy(true);
             try {
                 row = (await result) as Rec || row;
+                const linkedParent = config.key === "students" && values.parentMode === "New Parent";
+                const linkedAddress = config.key === "students" && values.addressMode === "New Address";
+                if (linkedParent) await reloadCollection("parents");
+                if (linkedAddress) await reloadCollection("addresses");
+                if (linkedParent || linkedAddress) await reloadCollection("students");
+                // A receipt cancellation re-opens the related charge. Reload it before the
+                // modal closes so Student Charges and its outstanding cards change at once.
+                if (config.key === "feePayments") await reloadCollection("studentCharges");
             } catch (error) {
                 setErrors([apiError(error)]);
                 return;

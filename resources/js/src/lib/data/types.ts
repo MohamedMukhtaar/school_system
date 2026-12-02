@@ -7,6 +7,8 @@ export type Student = {
     level?: string; guardianPhone?: string; classId: string; dob: string; guardian: string; phone: string;
     address: string; admissionDate: string; status: Status | "Graduated" | "Transferred" | "Dropped"; photo?: string;
     motherName?: string; motherPhone?: string; busFee?: number;
+    admissionType?: "New" | "Transfer"; previousSchool?: string; hasDisability?: "Yes" | "No"; disabilityDetails?: string;
+    studentCategory?: "Regular" | "Refugee";
     statusReason?: string; statusDate?: string; updatedBy?: string;
 };
 

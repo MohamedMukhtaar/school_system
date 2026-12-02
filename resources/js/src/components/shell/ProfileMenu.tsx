@@ -14,7 +14,7 @@ export default function ProfileMenu() {
     // locks the session on the server; the app then shows the lock screen until the password is entered
     const lockScreen = () => {
         setProfileOpen(false);
-        lock.mutate("", { onSuccess: () => navigate("/auth/lock-screen", { replace: true }) });
+        lock.mutate(undefined, { onSuccess: () => navigate("/auth/lock-screen", { replace: true }) });
     };
     const handleLogout = async () => {
         await logout.mutateAsync();

@@ -1,10 +1,14 @@
 import React from "react";
 
-type IconName = "dashboard" | "users" | "roles" | "settings" | "logs" | "trash" | "search" | "plus" | "edit" | "delete" | "menu" | "bell" | "school" | "chevron" | "close" | "shield" | "more" | "eye" | "key" | "lock" | "unlock" | "download" | "upload" | "printer" | "file" | "chart" | "calendar" | "filter" | "check" | "clock" | "award" | "refresh" | "book" | "sort" | "alert" | "money" | "receipt" | "calculator" | "arrowLeft" | "mail" | "building" | "store" | "wallet";
+type IconName = "dashboard" | "users" | "user" | "teacher" | "student" | "parent" | "roles" | "settings" | "logs" | "trash" | "search" | "plus" | "edit" | "delete" | "menu" | "bell" | "school" | "chevron" | "close" | "shield" | "more" | "eye" | "key" | "lock" | "unlock" | "download" | "upload" | "printer" | "file" | "chart" | "calendar" | "filter" | "check" | "clock" | "award" | "refresh" | "book" | "sort" | "alert" | "money" | "receipt" | "calculator" | "arrowLeft" | "mail" | "building" | "store" | "wallet";
 
 const paths: Record<IconName, React.ReactNode> = {
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
     users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,
+    user: <><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></>,
+    teacher: <><path d="m3 10 9-5 9 5-9 5Z"/><path d="M7 12.2V16c2.8 2 7.2 2 10 0v-3.8M21 10v6"/></>,
+    student: <><circle cx="12" cy="7" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2M8 12.2l4 3 4-3"/></>,
+    parent: <><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 21v-1.5a5.5 5.5 0 0 1 11 0V21M14 21v-1a4.5 4.5 0 0 1 7.5-3.35"/></>,
     roles: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></>,
     settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.94 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15 1.7 1.7 0 0 0 3 14H3v-4h.08A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06L7.03 4.2l.06.06A1.7 1.7 0 0 0 9 4.6 1.7 1.7 0 0 0 10 3V3h4v.08A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9 1.7 1.7 0 0 0 21 10h.08v4H21a1.7 1.7 0 0 0-1.6 1Z"/></>,
     logs: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8M8 9h2"/></>,
