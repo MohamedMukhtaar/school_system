@@ -46,8 +46,9 @@ const link = (
 });
 
 // Finance users can have lookup permissions (for example, students when recording
-// a receipt), but that does not make them academic administrators. Keep their
-// navigation and dashboard focused on finance work.
+// a receipt), but that does not make them academic administrators. They do use the
+// normal Dashboard entry; the page itself selects the finance dashboard by role.
+const dashboardUsers: SidebarAccess = { excludeRoles: ["teacher", "student"] };
 const operationalAdminOnly: SidebarAccess = { excludeRoles: ["teacher", "student", "accountant", "finance"] };
 const financeStaffOnly: SidebarAccess = { excludeRoles: ["teacher", "student"] };
 
@@ -118,10 +119,15 @@ export const sidebarSections: MenuSection[] = [
     {
         id: "dashboard",
         label: "Dashboard",
-        ...operationalAdminOnly,
+        ...dashboardUsers,
         items: [
             link("dashboard", "Dashboard", "dashboard", "/dashboard", [
                 "view dashboard",
+                "view charges",
+                "view receipts",
+                "view expenses",
+                "view payroll",
+                "view pricing",
             ]),
         ],
     },
@@ -227,9 +233,6 @@ export const sidebarSections: MenuSection[] = [
         label: "Finance",
         ...financeStaffOnly,
         items: [
-            link("finance-dashboard", "Finance Dashboard", "dashboard", "/dashboard", [
-                "view dashboard", "view charges", "view receipts", "view expenses", "view payroll",
-            ]),
             module("charges", "Charges", "receipt", "finance", [
                 "view charges",
                 "view receipts",
