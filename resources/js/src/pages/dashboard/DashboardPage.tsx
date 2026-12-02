@@ -11,14 +11,17 @@ import { NeedsAttention, RecentAdmissions, TopStudents } from "./StudentLists";
 import RecentPayments from "./RecentPayments";
 import ClassPerformance from "./ClassPerformance";
 import TeacherDashboard from "../teacher/TeacherDashboard";
+import FinanceDashboard from "./FinanceDashboard";
 
 export default function Home() {
     const user = useSelector((state: IRootState) => state.auth.user);
     // The sidebar and dashboard use the same source of truth: role, not a permission
     // that may have been granted to an administrator in an older installation.
     const isTeacher = !!user?.roles?.some(role => role.name.toLowerCase() === "teacher");
+    const isFinanceUser = !!user?.roles?.some(role => ["accountant", "finance"].includes(role.name.toLowerCase()));
     const { data, className, studentName } = useDashboardData();
     if (isTeacher) return <TeacherDashboard/>;
+    if (isFinanceUser) return <FinanceDashboard/>;
 
     return <div className="dashboard">
         <div className="welcome-row">

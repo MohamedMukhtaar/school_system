@@ -56,6 +56,9 @@ const DashboardLanding = () => {
     const user = useSelector((state: IRootState) => state.auth.user);
     const isStudent = user?.roles?.some(role => role.name.toLowerCase() === "student");
     if (isStudent) return <Navigate to={PATHS.myOnlineExams} replace />;
+    const isFinanceUser = user?.roles?.some(role => ["accountant", "finance"].includes(role.name.toLowerCase()));
+    const hasFinanceAccess = user?.permissions?.some(permission => ["view charges", "view receipts", "view expenses", "view payroll", "view pricing"].includes(permission.name));
+    if (isFinanceUser && hasFinanceAccess) return page(<Home />);
     const canViewDashboard = user?.permissions?.some(permission => permission.name === "view dashboard");
     return canViewDashboard ? page(<Home />) : <Unauthorized />;
 };

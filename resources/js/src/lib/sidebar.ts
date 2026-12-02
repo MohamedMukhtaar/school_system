@@ -45,7 +45,11 @@ const link = (
     ...access,
 });
 
-const adminStaffOnly: SidebarAccess = { excludeRoles: ["teacher"] };
+// Finance users can have lookup permissions (for example, students when recording
+// a receipt), but that does not make them academic administrators. Keep their
+// navigation and dashboard focused on finance work.
+const operationalAdminOnly: SidebarAccess = { excludeRoles: ["teacher", "student", "accountant", "finance"] };
+const financeStaffOnly: SidebarAccess = { excludeRoles: ["teacher", "student"] };
 
 /**
  * The complete navigation model. Visibility is decided from this structure only;
@@ -114,7 +118,7 @@ export const sidebarSections: MenuSection[] = [
     {
         id: "dashboard",
         label: "Dashboard",
-        ...adminStaffOnly,
+        ...operationalAdminOnly,
         items: [
             link("dashboard", "Dashboard", "dashboard", "/dashboard", [
                 "view dashboard",
@@ -124,7 +128,7 @@ export const sidebarSections: MenuSection[] = [
     {
         id: "academics",
         label: "Academics",
-        ...adminStaffOnly,
+        ...operationalAdminOnly,
         items: [
             module("academics", "Academics", "school", "academics", [
                 "view academic years",
@@ -146,7 +150,7 @@ export const sidebarSections: MenuSection[] = [
     {
         id: "student-management",
         label: "Student Management",
-        ...adminStaffOnly,
+        ...operationalAdminOnly,
         items: [
             module("students", "Students", "users", "students", [
                 "view students",
@@ -167,7 +171,7 @@ export const sidebarSections: MenuSection[] = [
     {
         id: "examinations",
         label: "Examinations",
-        ...adminStaffOnly,
+        ...operationalAdminOnly,
         items: [
             module("examinations", "Examinations", "award", "exams", [
                 "view exams",
@@ -184,7 +188,7 @@ export const sidebarSections: MenuSection[] = [
     {
         id: "employee-management",
         label: "Employee Management",
-        ...adminStaffOnly,
+        ...operationalAdminOnly,
         items: [
             {
                 ...module(
@@ -209,7 +213,7 @@ export const sidebarSections: MenuSection[] = [
     {
         id: "daily",
         label: "Daily",
-        ...adminStaffOnly,
+        ...operationalAdminOnly,
         items: [
             module("attendance", "Attendance", "check", "attendance", [
                 "view student attendance",
@@ -221,8 +225,11 @@ export const sidebarSections: MenuSection[] = [
     {
         id: "finance",
         label: "Finance",
-        ...adminStaffOnly,
+        ...financeStaffOnly,
         items: [
+            link("finance-dashboard", "Finance Dashboard", "dashboard", "/dashboard", [
+                "view dashboard", "view charges", "view receipts", "view expenses", "view payroll",
+            ]),
             module("charges", "Charges", "receipt", "finance", [
                 "view charges",
                 "view receipts",
@@ -248,7 +255,7 @@ export const sidebarSections: MenuSection[] = [
     {
         id: "system",
         label: "System",
-        ...adminStaffOnly,
+        ...operationalAdminOnly,
         items: [
             link("users", "Users", "users", "/users", ["view users"]),
             link("settings", "Settings", "settings", "/settings", [
@@ -263,7 +270,7 @@ export const sidebarSections: MenuSection[] = [
     {
         id: "reports",
         label: "Reports",
-        ...adminStaffOnly,
+        ...financeStaffOnly,
         items: [
             {
                 ...link("reports", "Reports", "chart", "/reports", [
