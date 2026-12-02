@@ -4,6 +4,7 @@ import Icon from "../../components/Icon";
 import Modal from "../../components/Modal";
 import DeleteDialog from "../../components/DeleteDialog";
 import DataTable, { Column, sheetFromColumns } from "../../components/DataTable";
+import SearchSelect from "../../components/SearchSelect";
 import axiosInstance from "../../utils/axios";
 import { apiError, attempt, currentBranchId, setCurrentBranchId } from "../../lib/remote";
 import { SettingsHead, Tag, longDate } from "./settingsKit";
@@ -115,8 +116,8 @@ function BranchAccess({ branch, onClose }: { branch: Branch; onClose: () => void
 
     return <Modal open onClose={onClose} title={`Users of ${branch.name}`} subtitle="Only these users can open this branch" size="wide" footer={<button className="btn btn-cancel" onClick={onClose}>Close</button>}>
         <form className="form-grid clean-form branch-access-form" onSubmit={add}>
-            <label className="field"><span>User</span><select value={form.userId} onChange={e => setForm({ ...form, userId: e.target.value })}><option value="">Select user</option>{free.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
-            <label className="field"><span>Role in this branch</span><select value={form.roleId} onChange={e => setForm({ ...form, roleId: e.target.value })}><option value="">Same as the user's role</option>{roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+            <div className="field"><span>User</span><SearchSelect value={form.userId} onChange={userId => setForm({ ...form, userId })} choices={free.map(u => ({ value: u.id, label: u.name }))} placeholder="Select user"/></div>
+            <div className="field"><span>Role in this branch</span><SearchSelect value={form.roleId} onChange={roleId => setForm({ ...form, roleId })} choices={roles.map(r => ({ value: r.id, label: r.name }))} placeholder="Same as the user's role"/></div>
             <div className="branch-access-actions full">
                 <label className="branch-check"><input type="checkbox" checked={form.primary} onChange={e => setForm({ ...form, primary: e.target.checked })}/> Open this branch after login</label>
                 <button className="btn btn-primary" disabled={!form.userId || busy}><Icon name="plus" size={15}/> Give Access</button>

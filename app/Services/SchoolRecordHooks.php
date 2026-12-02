@@ -69,10 +69,61 @@ class SchoolRecordHooks
             $row->ended_by = auth()->id();
             $row->ended_at = now();
         }
-        // paying a salary needs the account it is paid from and the date
+        // paying an expense needs an active Finance Account with sufficient balance
+        if ($resource === 'expense-payments' && ($data['status'] ?? $row->status ?? 'paid') === 'paid') {
+            $accountId = $data['account_id'] ?? $row->account_id;
+            $account = $accountId ? \App\Models\Account::where('status', 'active')->lockForUpdate()->find($accountId) : null;
+            abort_unless($account, 422, 'Select an active Finance Account to pay this expense from.');
+            $data['method'] ??= match ($account->account_type) {
+                'bank' => 'Bank Transfer',
+                'mobile' => 'Mobile Wallet',
+                default => 'Cash',
+            };
+            \App\Models\Account::recalculateBalances($account->id);
+            $account->refresh();
+            $amount = (float) ($data['amount'] ?? $row->amount ?? 0);
+            $prevSameAccount = ($row->exists && $row->status === 'paid' && (int) $row->account_id === (int) $account->id) ? (float) $row->amount : 0.0;
+            $label = $account->institution ?: $account->account_name;
+            abort_if(
+                $amount - $prevSameAccount > (float) $account->current_balance + 0.001,
+                422,
+                "Insufficient balance in {$label}: available \$" . number_format((float) $account->current_balance, 2) . '.'
+            );
+        }
+        // transferring money checks source account has sufficient balance
+        if ($resource === 'account-transfers' && ($data['status'] ?? $row->status ?? 'active') === 'active') {
+            $fromId = $data['from_account_id'] ?? $row->from_account_id;
+            $fromAccount = $fromId ? \App\Models\Account::where('status', 'active')->lockForUpdate()->find($fromId) : null;
+            abort_unless($fromAccount, 422, 'Select an active source Finance Account.');
+            \App\Models\Account::recalculateBalances($fromAccount->id);
+            $fromAccount->refresh();
+            $amount = (float) ($data['amount'] ?? $row->amount ?? 0);
+            $prevSame = ($row->exists && $row->status === 'active' && (int) $row->from_account_id === (int) $fromAccount->id) ? (float) $row->amount : 0.0;
+            $label = $fromAccount->institution ?: $fromAccount->account_name;
+            abort_if(
+                $amount - $prevSame > (float) $fromAccount->current_balance + 0.001,
+                422,
+                "Insufficient balance in {$label}: available \$" . number_format((float) $fromAccount->current_balance, 2) . '.'
+            );
+        }
+        // paying a salary needs the account it is paid from, the date, and sufficient balance
         if ($resource === 'payroll' && ($data['status'] ?? $row->status) === 'paid') {
             $data['payment_date'] ??= $row->payment_date ?? now()->toDateString();
             $data['account_id'] ??= $row->account_id ?? \App\Models\Account::where('status', 'active')->orderBy('id')->value('id');
+            $account = $data['account_id'] ? \App\Models\Account::where('status', 'active')->lockForUpdate()->find($data['account_id']) : null;
+            abort_unless($account, 422, 'Select an active Finance Account to pay this salary from.');
+            \App\Models\Account::recalculateBalances($account->id);
+            $account->refresh();
+            $net = (float) ($data['basic_salary'] ?? $row->basic_salary ?? 0)
+                + (float) ($data['allowances'] ?? $row->allowances ?? 0)
+                - (float) ($data['deductions'] ?? $row->deductions ?? 0);
+            $prevSame = ($row->exists && $row->status === 'paid' && (int) $row->account_id === (int) $account->id) ? (float) $row->net_salary : 0.0;
+            $label = $account->institution ?: $account->account_name;
+            abort_if(
+                $net - $prevSame > (float) $account->current_balance + 0.001,
+                422,
+                "Insufficient balance in {$label}: available \$" . number_format((float) $account->current_balance, 2) . '.'
+            );
         }
         if (in_array($resource, ['student-attendance'], true) && empty($data['period_no'])) {
             $data['period_no'] = 0;   // daily attendance
@@ -81,7 +132,7 @@ class SchoolRecordHooks
     }
 
     /** After save: keep the related rows in step. */
-    public static function after(string $resource, Model $row, array $input): void
+    public static function after(string $resource, Model $row, array $input, ?array $old = null): void
     {
         switch ($resource) {
             case 'staff':
@@ -140,6 +191,20 @@ class SchoolRecordHooks
                 }
                 break;
 
+        }
+        if (in_array($resource, ['accounts', 'receipts', 'other-income', 'account-transfers', 'expenses', 'expense-payments', 'payroll'], true)) {
+            $accountIds = array_filter([
+                $resource === 'accounts' ? $row->id : null,
+                $row->getAttribute('account_id'),
+                $row->getAttribute('from_account_id'),
+                $row->getAttribute('to_account_id'),
+                $old['account_id'] ?? null,
+                $old['from_account_id'] ?? null,
+                $old['to_account_id'] ?? null,
+            ], fn ($v) => $v !== null && $v !== '');
+            if ($accountIds) {
+                \App\Models\Account::recalculateBalances(...array_map('intval', $accountIds));
+            }
         }
     }
 

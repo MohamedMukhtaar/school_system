@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { settle } from "../../lib/remote";
 import Icon from "../../components/Icon";
+import DatePicker from "../../components/DatePicker";
 import PageHead from "../../components/PageHead";
 import ModuleTabs from "../../components/ModuleTabs";
 import { collectionApi, formatDate, StaffAttendance as StaffAttendanceRecord, useDb } from "../../lib/schoolData";
@@ -37,7 +38,7 @@ export default function StaffAttendance() {
         <PageHead title="Staff Attendance" description="Check-in, check-out and daily status for teachers and staff."/>
         <ModuleTabs group="attendance"/>
         <section className="panel filter-card">
-            <label>Date<input type="date" value={date} onChange={e => setDate(e.target.value)}/></label>
+            <div className="field"><span>Date</span><DatePicker value={date} onChange={setDate} ariaLabel="Date"/></div>
             <label>
                 Type
                 <select value={kind} onChange={e => setKind(e.target.value)}>

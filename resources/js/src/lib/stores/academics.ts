@@ -25,7 +25,7 @@ export const classes = new RemoteStore<RemoteRow>({
 
 const localPhone = (value: unknown) => text(value).replace(/^\+?252/, "");
 const yesNo = (value: unknown) => value === true || value === 1 || value === "1" ? "Yes" : "No";
-const STUDENT_STATUS: Record<string, string> = { active: "Active", graduated: "Graduated", transferred: "Transferred", dropped: "Dropped" };
+const STUDENT_STATUS: Record<string, string> = { active: "Active", inactive: "Inactive", graduated: "Graduated", transferred: "Transferred", dropped: "Dropped" };
 export const students = new RemoteStore<RemoteRow>({
     resource: "students",
     deps: () => [classes, parents, addresses],
@@ -43,6 +43,15 @@ export const students = new RemoteStore<RemoteRow>({
         };
     },
     toApi: u => {
+        if (u.statusOnly) {
+            return {
+                status: lower(u.status) || "active",
+                status_reason: lower(u.status) === "active" ? null : orNull(u.statusReason),
+                status_date: orNull(u.statusDate),
+                status_only: true,
+                ...(u.classId ? { class_id: dbId(classes, u.classId) } : {}),
+            };
+        }
         const newParent = u.parentMode === "New Parent";
         const newAddress = u.addressMode === "New Address";
         return {

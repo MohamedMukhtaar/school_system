@@ -32,6 +32,8 @@ export type Field = {
     import?: boolean;
     /** Dropdown fields are filters automatically; set false to leave one out of the filter bar. */
     filter?: boolean;
+    /** Always render as a searchable combobox (SearchSelect), regardless of option count. */
+    searchable?: boolean;
     aliases?: string[];
     /** Choices shown only in the form dropdown; the table and filters keep using `choices`. */
     formChoices?: (db: Db, values: Record<string, string>) => Choice[];

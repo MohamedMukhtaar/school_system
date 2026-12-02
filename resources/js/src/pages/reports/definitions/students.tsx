@@ -13,7 +13,7 @@ export const STUDENTS_REPORTS: ReportDef[] = [
         description: "Complete list of students with class, guardian and contact details.",
         filters: ["class", "level", "gender", "status"],
         build: (ctx, f) => {
-            const rows = filterStudents(ctx, f);
+            const rows = filterStudents(ctx, f, !f.status);
             return {
                 kpis: [
                     { label: "Students", value: rows.length },
@@ -192,7 +192,8 @@ export const STUDENTS_REPORTS: ReportDef[] = [
         description: `Students admitted during academic year ${ACADEMIC_YEAR}.`,
         filters: ["class", "level", "gender"],
         build: (ctx, f) => {
-            const rows = filterStudents(ctx, f).filter(s => s.admissionDate >= "2026-08-01");
+            const rows = filterStudents(ctx, f, true).filter(s => s.admissionDate >= "2026-08-01");
+            const activeTotal = ctx.students.filter(s => s.status === "Active").length;
             const byMonth = ["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map(m => ({
                 label: new Date(m + "-01T00:00:00").toLocaleString("en-US", { month: "short" }),
                 value: rows.filter(s => s.admissionDate.startsWith(m)).length,
@@ -204,7 +205,7 @@ export const STUDENTS_REPORTS: ReportDef[] = [
                     { label: "Female", value: rows.filter(s => s.gender === "Female").length, tone: "violet" },
                     {
                         label: "Share of School",
-                        value: pct((rows.length / Math.max(1, ctx.students.length)) * 100, 0),
+                        value: pct((rows.length / Math.max(1, activeTotal)) * 100, 0),
                         tone: "green",
                     },
                 ],

@@ -13,7 +13,7 @@ export const PATHS = {
     certificates: "/exams/certificates", onlineExams: "/exams/online", onlineExamCreate: "/exams/online/create", myOnlineExams: "/student/online-exams",
     studentCharges: "/finance/charges", studentPayments: "/finance/fees", responsibleCharges: "/finance/responsible-charges", responsiblePayments: "/finance/responsible-payments", paymentPlans: "/finance/payment-plans",
     expenses: "/expenses", expenseCategories: "/expenses/categories", expensePayments: "/expenses/payments",
-    payroll: "/payroll",
+    payroll: "/payroll", payrollPayments: "/payroll/payments",
     notices: "/notices",
 } as const;
 
@@ -47,8 +47,8 @@ export const GROUPS: Record<string, { label: string; path: string; icon: IconNam
         tab("Responsible Payments", PATHS.responsiblePayments, "wallet"),
         tab("Payment Plans", PATHS.paymentPlans, "calendar"),
     ],
-    expenses: [tab("Expenses", PATHS.expenses, "wallet"), tab("Expense Categories", PATHS.expenseCategories, "filter"), tab("Expense Payments", PATHS.expensePayments, "receipt")],
-    payroll: [tab("Payroll", PATHS.payroll, "money")],
+    expenses: [tab("Expense Charges", PATHS.expenses, "wallet"), tab("Expense Categories", PATHS.expenseCategories, "filter"), tab("Expense Payments", PATHS.expensePayments, "receipt")],
+    payroll: [tab("Payroll Charges", PATHS.payroll, "receipt"), tab("Payroll Payments", PATHS.payrollPayments, "money")],
     notices: [tab("Notices", PATHS.notices, "bell")],
 };
 
@@ -67,7 +67,7 @@ export const TAB_VIEW_PERMISSIONS: Record<string, string> = {
     [PATHS.examAttendance]: "view exam attendance", [PATHS.onlineExams]: "manage online exams", [PATHS.myOnlineExams]: "take online exams", [PATHS.examResults]: "view results", [PATHS.reportCards]: "view report cards", [PATHS.certificates]: "view certificates",
     [PATHS.studentCharges]: "view charges", [PATHS.studentPayments]: "view receipts", [PATHS.responsibleCharges]: "view charges", [PATHS.responsiblePayments]: "view receipts", [PATHS.paymentPlans]: "view charges",
     [PATHS.expenses]: "view expenses", [PATHS.expenseCategories]: "view expense categories", [PATHS.expensePayments]: "view expense payments",
-    [PATHS.payroll]: "view payroll", [PATHS.notices]: "view notices",
+    [PATHS.payroll]: "view payroll", [PATHS.payrollPayments]: "view payroll", [PATHS.notices]: "view notices",
 };
 
 /** Old addresses of renamed pages → their new address (bookmarks keep working). */

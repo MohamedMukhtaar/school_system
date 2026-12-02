@@ -1,6 +1,7 @@
 import { FormEvent } from "react";
 import Icon from "../../components/Icon";
 import Modal from "../../components/Modal";
+import SearchSelect from "../../components/SearchSelect";
 import { DAYS, PERIODS, Rec, SchoolClass, Slot, Teacher } from "../../lib/schoolData";
 import { teachable } from "./helpers";
 
@@ -69,11 +70,11 @@ function SlotForm({ form, setForm, conflicts, warnings, onSave, teacherClasses, 
     });
 
     return <form id="slot-form" className="form-grid clean-form" onSubmit={onSave}>
-        <label className="field">
+        <div className="field">
             <span>Class <i>*</i></span>
-            <select required value={form.classId} onChange={e => {
-                const classId = e.target.value;
-                setForm({
+            <SearchSelect
+                value={form.classId}
+                onChange={classId => setForm({
                     ...form,
                     classId,
                     subject: "",
@@ -82,19 +83,21 @@ function SlotForm({ form, setForm, conflicts, warnings, onSave, teacherClasses, 
                     endTime: "",
                     teacherId: "",
                     room: activeClasses.find(item => item.id === classId)?.room || "",
-                });
-            }}>
-                <option value="" disabled>Select class</option>
-                {activeClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-        </label>
-        <label className="field">
+                })}
+                choices={activeClasses.map(c => ({ value: c.id, label: c.name }))}
+                placeholder="Select class"
+            />
+        </div>
+        <div className="field">
             <span>Subject <i>*</i></span>
-            <select required disabled={!form.classId} value={form.subject} onChange={e => changeSubject(e.target.value)}>
-                <option value="" disabled>{!form.classId ? "Select class first" : assignedSubjects.length ? "Select assigned subject" : "No subjects assigned in Teacher Classes"}</option>
-                {assignedSubjects.map(s => <option key={s}>{s}</option>)}
-            </select>
-        </label>
+            <SearchSelect
+                value={form.subject}
+                disabled={!form.classId}
+                onChange={changeSubject}
+                choices={assignedSubjects.map(s => ({ value: s, label: s }))}
+                placeholder={!form.classId ? "Select class first" : assignedSubjects.length ? "Select assigned subject" : "No subjects assigned in Teacher Classes"}
+            />
+        </div>
         <label className="field">
             <span>Day <i>*</i></span>
             <select required value={form.day} onChange={e => setForm({ ...form, day: e.target.value })}>
@@ -122,20 +125,25 @@ function SlotForm({ form, setForm, conflicts, warnings, onSave, teacherClasses, 
             <span>End Time <i>*</i></span>
             <input required readOnly type="time" value={form.endTime || ""}/>
         </label>
-        <label className="field">
+        <div className="field">
             <span>Teacher <i>*</i></span>
-            <select required disabled={!form.classId || !form.subject} value={form.teacherId} onChange={e => setForm({ ...form, teacherId: e.target.value })}>
-                <option value="">{!form.classId || !form.subject ? "Select class and subject first" : assignedTeachers.length ? "Select assigned teacher" : "No teacher assigned in Teacher Classes"}</option>
-                {assignedTeachers.map(t => <option key={t.id} value={t.id}>{t.name} · {t.subject}</option>)}
-            </select>
-        </label>
-        <label className="field">
+            <SearchSelect
+                value={form.teacherId}
+                disabled={!form.classId || !form.subject}
+                onChange={teacherId => setForm({ ...form, teacherId })}
+                choices={assignedTeachers.map(t => ({ value: t.id, label: `${t.name} · ${t.subject}` }))}
+                placeholder={!form.classId || !form.subject ? "Select class and subject first" : assignedTeachers.length ? "Select assigned teacher" : "No teacher assigned in Teacher Classes"}
+            />
+        </div>
+        <div className="field">
             <span>Room</span>
-            <select value={form.room} onChange={e => setForm({ ...form, room: e.target.value })}>
-                <option value="">Select room</option>
-                {rooms.map(r => <option key={r}>{r}</option>)}
-            </select>
-        </label>
+            <SearchSelect
+                value={form.room}
+                onChange={room => setForm({ ...form, room })}
+                choices={rooms.map(r => ({ value: r, label: r }))}
+                placeholder="Select room"
+            />
+        </div>
         <div className="full slot-checks">
             {conflicts.map(c => <div key={c} className="conflict-alert"><Icon name="alert" size={15}/> {c}</div>)}
             {!!form.classId && !!form.day && form.period >= 0 && !!form.subject && !!form.teacherId && !conflicts.length && <div className="conflict-ok">

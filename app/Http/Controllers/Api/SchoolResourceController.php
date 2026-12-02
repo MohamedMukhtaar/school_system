@@ -112,6 +112,15 @@ class SchoolResourceController extends BaseController
             abort_unless($email && filter_var($email, FILTER_VALIDATE_EMAIL), 422, 'A valid teacher or staff email address is required.');
         }
         if ($this->slug === 'students') {
+            if (! $creating && filter_var($input['status_only'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                $status = strtolower((string) ($data['status'] ?? $row->status ?? 'active'));
+                abort_unless(in_array($status, ['active', 'inactive', 'graduated', 'transferred', 'dropped'], true), 422, 'Invalid student status.');
+                $data = [
+                    'status' => $status,
+                    'status_reason' => $status === 'active' ? null : ($data['status_reason'] ?? null),
+                    'status_date' => $data['status_date'] ?? now()->toDateString(),
+                ];
+            } else {
             $newResponsible = $input['new_responsible'] ?? null;
             if ($newResponsible !== null) {
                 abort_unless(is_array($newResponsible), 422, 'New Parent information is invalid.');
@@ -173,6 +182,7 @@ class SchoolResourceController extends BaseController
             $category = strtolower((string) ($data['student_category'] ?? $row->student_category ?? 'regular'));
             abort_unless(in_array($category, ['regular', 'refugee'], true), 422, 'Student Category must be Regular or Refugee.');
             $data['student_category'] = $category;
+            }
         }
         // Operational records always belong to the branch's current academic context.
         // Academic setup/planning screens remain free to manage future and historical years.
@@ -300,7 +310,7 @@ class SchoolResourceController extends BaseController
                 ->where('period_no', $row->period_no)
                 ->update(['start_time' => $row->start_time, 'end_time' => $row->end_time]);
         }
-        SchoolRecordHooks::after($this->slug, $row, $input);
+        SchoolRecordHooks::after($this->slug, $row, $input, $old);
         $row->refresh();   // generated columns and trigger results
         $this->logActivity(class_basename($row) . ($creating ? ' was created' : ' was updated'), $row, array_filter(['old' => $old, 'attributes' => $row->getAttributes()]), $creating ? 'created' : 'updated');
     }
@@ -309,6 +319,9 @@ class SchoolResourceController extends BaseController
     {
         $this->boot($request);
         $this->allow($request, 'view');
+        if ($this->slug === 'accounts') {
+            \App\Models\Account::recalculateBalances();
+        }
 
         $query = $this->scopeForTeacher($this->model::query(), $request);
         // simple equality filters: ?class_id=3&status=active
@@ -351,6 +364,9 @@ class SchoolResourceController extends BaseController
                 if (! config("school.resources.{$slug}")) { $out[$key] = null; continue; }
                 $worker->boot($sub, $slug);
                 $worker->allow($sub, 'view');
+                if ($slug === 'accounts') {
+                    \App\Models\Account::recalculateBalances();
+                }
                 $out[$key] = $worker->listQuery($sub)->limit(50000)->get();
             } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
                 $out[$key] = null;   // no permission
@@ -541,7 +557,15 @@ class SchoolResourceController extends BaseController
         }
         $reason = $request->input('reason');
         return $this->guard(function () use ($row, $reason) {
+            $accountIds = array_filter([
+                $row->getAttribute('account_id'),
+                $row->getAttribute('from_account_id'),
+                $row->getAttribute('to_account_id'),
+            ], fn ($v) => $v !== null && $v !== '');
             $row->delete();
+            if ($accountIds) {
+                \App\Models\Account::recalculateBalances(...array_map('intval', $accountIds));
+            }
             $this->logActivity(class_basename($row) . ' was deleted', $row, ['old' => $row->getOriginal(), 'reason' => $reason], 'deleted');
             return $this->noContentResponse('Record deleted successfully');
         });

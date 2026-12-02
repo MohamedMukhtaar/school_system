@@ -4,6 +4,7 @@ import { settle } from "../../lib/remote";
 import Icon from "../../components/Icon";
 import DataTable, { Column, sheetFromColumns } from "../../components/DataTable";
 import DeleteDialog from "../../components/DeleteDialog";
+import SearchSelect from "../../components/SearchSelect";
 import { ACADEMIC_YEAR, collectionApi, useDb } from "../../lib/schoolData";
 import { Actor } from "../../lib/pricing";
 import { SettingsHead, Tag, money } from "../settings/settingsKit";
@@ -102,10 +103,7 @@ export default function FeeStructureTab({ actor }: { actor: Actor }) {
             searchPlaceholder="Search fees"
             initialSort={{ key: "level", dir: "asc" }}
             filters={
-                <select value={level} onChange={e => setLevel(e.target.value)} aria-label="Level">
-                    <option value="">All levels</option>
-                    {levels.map(l => <option key={l}>{l}</option>)}
-                </select>
+                <SearchSelect value={level} onChange={setLevel} choices={levels.map(l => ({ value: l, label: l }))} placeholder="All levels"/>
             }
             actions={r => actor.canConfigure ? <>
                 <button title="Edit" onClick={() => openForm(r)}><Icon name="edit" size={15}/></button>

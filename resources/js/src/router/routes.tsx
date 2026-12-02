@@ -33,6 +33,13 @@ const OnlineExamRoom = lazy(() => import("../pages/OnlineExamRoom"));
 const StudentModulePage = lazy(() => import("../pages/students/StudentModulePage"));
 const TeacherClasses = lazy(() => import("../pages/teacher/TeacherClasses"));
 const TeacherLessonSetup = lazy(() => import("../pages/teacher/TeacherLessonSetup"));
+const ParentChildren = lazy(() => import("../pages/parent/ParentChildren"));
+const ParentAttendance = lazy(() => import("../pages/parent/ParentAttendance"));
+const ParentResults = lazy(() => import("../pages/parent/ParentResults"));
+const ParentFees = lazy(() => import("../pages/parent/ParentFees"));
+const ParentReports = lazy(() => import("../pages/parent/ParentReports"));
+const ParentNotices = lazy(() => import("../pages/parent/ParentNotices"));
+const PayrollPage = lazy(() => import("../pages/payroll/PayrollPage"));
 const Profile = lazy(() => import("../pages/Profile"));
 
 const page = (element: React.ReactNode) => <Suspense fallback={<div className="page-loading">Loading…</div>}>{element}</Suspense>;
@@ -57,6 +64,8 @@ const DashboardLanding = () => {
     const roleNames = user?.roles?.map(role => role.name.toLowerCase()) ?? [];
     const isStudent = roleNames.includes("student");
     if (isStudent) return <Navigate to={PATHS.myOnlineExams} replace />;
+    const isParent = roleNames.includes("parent");
+    if (isParent) return page(<Home />);
     const isTeacher = roleNames.includes("teacher");
     const isAdmin = roleNames.includes("admin");
     const isFinanceUser = roleNames.some(role => ["accountant", "finance"].includes(role));
@@ -64,6 +73,13 @@ const DashboardLanding = () => {
     if (isFinanceUser && hasFinanceAccess) return page(<Home />);
     const canViewDashboard = user?.permissions?.some(permission => permission.name === "view dashboard");
     return (isAdmin || isTeacher) && canViewDashboard ? page(<Home />) : <Unauthorized />;
+};
+
+/** Only parent accounts may open the dedicated guardian portal routes. */
+const ParentOnly = ({ element }: { element: React.ReactNode }) => {
+    const user = useSelector((state: IRootState) => state.auth.user);
+    const isParent = !!user?.roles?.some(role => role.name.toLowerCase() === "parent");
+    return isParent ? page(element) : <Unauthorized />;
 };
 
 export const publicRoutes: RouteConfig[] = [
@@ -83,7 +99,9 @@ export const publicRoutes: RouteConfig[] = [
 
 const schoolFeatureRoutes: RouteConfig[] = [
     // record-based modules (students, parents, classes, subjects, exams, certificates, expenses …)
-    ...ENTITIES.filter(entity => entity.key !== "feeStructure").map(entity => ({ path: entity.path, element: page(<EntityPage />), layout: "default" as const })),
+    ...ENTITIES.filter(entity => entity.key !== "feeStructure" && entity.key !== "payroll").map(entity => ({ path: entity.path, element: page(<EntityPage />), layout: "default" as const })),
+    { path: PATHS.payroll, element: page(<PayrollPage mode="charges" />), layout: "default", permissions: ["view payroll"] },
+    { path: PATHS.payrollPayments, element: page(<PayrollPage mode="payments" />), layout: "default", permissions: ["view payroll"] },
     { path: PATHS.studentStatus, element: page(<StudentModulePage mode="status"/>), layout: "default", permissions: ["view students"] },
     { path: PATHS.studentOverview, element: page(<StudentModulePage mode="overview"/>), layout: "default", permissions: ["view students"] },
     { path: "/academics/class-timetable", element: page(<Timetable />), layout: "default" },
@@ -120,6 +138,12 @@ const schoolFeatureRoutes: RouteConfig[] = [
     { path: "/reports/:slug", element: page(<Reports />), layout: "default" },
     { path: "/teacher/classes", element: page(<TeacherClasses />), layout: "default" },
     { path: PATHS.teacherLessons, element: page(<TeacherLessonSetup />), layout: "default", permissions: ["view teacher portal"] },
+    { path: "/parent/children", element: <ParentOnly element={<ParentChildren />} />, layout: "default" },
+    { path: "/parent/attendance", element: <ParentOnly element={<ParentAttendance />} />, layout: "default" },
+    { path: "/parent/results", element: <ParentOnly element={<ParentResults />} />, layout: "default" },
+    { path: "/parent/fees", element: <ParentOnly element={<ParentFees />} />, layout: "default" },
+    { path: "/parent/reports", element: <ParentOnly element={<ParentReports />} />, layout: "default" },
+    { path: "/parent/notices", element: <ParentOnly element={<ParentNotices />} />, layout: "default" },
 ];
 
 export const protectedRoutes: RouteConfig[] = [

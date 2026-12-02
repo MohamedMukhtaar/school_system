@@ -2,13 +2,15 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import DataTable, { Column } from "../components/DataTable";
+import DatePicker from "../components/DatePicker";
 import Icon from "../components/Icon";
 import Modal from "../components/Modal";
 import ModuleTabs from "../components/ModuleTabs";
 import PageHead from "../components/PageHead";
+import SearchSelect from "../components/SearchSelect";
 import { KpiRow } from "../components/Charts";
 import { usePermission } from "../hooks/usePermission";
-import { useDb } from "../lib/schoolData";
+import { reloadCollection, useDb } from "../lib/schoolData";
 import axiosInstance from "../utils/axios";
 
 type Mode = "charges" | "payments" | "plans";
@@ -121,7 +123,7 @@ export default function ResponsibleFinance({ mode }: { mode: Mode }) {
             });
             toast.success("Responsible payment recorded.");
             setPaymentOpen(false);
-            await load();
+            await Promise.all([load(), reloadCollection("accounts")]);
         } catch (error) {
             toast.error(messageOf(error));
         } finally {
@@ -220,22 +222,22 @@ export default function ResponsibleFinance({ mode }: { mode: Mode }) {
 
         <Modal open={paymentOpen} onClose={() => setPaymentOpen(false)} title="Record Responsible Payment" subtitle={selectedCharge ? selectedCharge.responsible + " • " + selectedCharge.student + " • Remaining " + money(selectedCharge.balance) : "Select the charge the responsible person is paying."} size="wide" footer={<><button className="btn btn-cancel" onClick={() => setPaymentOpen(false)} disabled={saving}>Cancel</button><button className="btn btn-primary" type="submit" form="responsible-payment-form" disabled={saving || !selectedCharge}>{saving ? "Saving…" : "Record Payment"}</button></>}>
             <form id="responsible-payment-form" className="form-grid clean-form" onSubmit={savePayment}>
-                <label className="field full"><span>Responsible Charge <i>*</i></span><select required value={selectedChargeId} onChange={event => chooseCharge(event.target.value, "payment")}><option value="">Select charge to pay</option>{charges.map(row => <option key={row.id} value={row.charge_id}>{row.responsible} — {row.student} — {row.fee} — Due {money(row.balance)}</option>)}</select></label>
+                <div className="field full"><span>Responsible Charge <i>*</i></span><SearchSelect value={selectedChargeId} onChange={v => chooseCharge(v, "payment")} choices={charges.map(row => ({ value: String(row.charge_id), label: `${row.responsible} — ${row.student} — ${row.fee} — Due ${money(row.balance)}` }))} placeholder="Select charge to pay"/></div>
                 <label className="field"><span>Amount <i>*</i></span><input required type="number" min="0.01" max={selectedCharge?.balance || undefined} step="0.01" value={payment.amount} onChange={event => setPayment(current => ({ ...current, amount: event.target.value }))} placeholder="Amount received"/></label>
-                <label className="field"><span>Payment Date <i>*</i></span><input required type="date" value={payment.payment_date} onChange={event => setPayment(current => ({ ...current, payment_date: event.target.value }))}/></label>
-                <label className="field"><span>Finance Account <i>*</i></span><select required value={payment.account_id} onChange={event => setPayment(current => ({ ...current, account_id: event.target.value }))}><option value="">Select Finance Account</option>{activeAccounts.map(account => <option key={account.id} value={account.id}>{String(account.institution || account.type || account.id)} — {title(String(account.kind || "cash"))}</option>)}</select><small className="field-hint">Cash, Bank, or Wallet account receiving this payment.</small></label>
-                <label className="field"><span>Payment Plan</span><select value={payment.payment_plan_id} onChange={event => setPayment(current => ({ ...current, payment_plan_id: event.target.value }))}><option value="">No payment plan</option>{activePlansForCharge.map(row => <option key={row.id} value={row.id}>Plan #{row.id} — Remaining {money(row.remaining)}</option>)}</select></label>
+                <div className="field"><span>Payment Date <i>*</i></span><DatePicker value={payment.payment_date} onChange={payment_date => setPayment(current => ({ ...current, payment_date }))} ariaLabel="Payment Date"/></div>
+                <div className="field"><span>Finance Account <i>*</i></span><SearchSelect value={payment.account_id} onChange={account_id => setPayment(current => ({ ...current, account_id }))} choices={activeAccounts.map((account: { id: string | number; institution?: unknown; type?: unknown; kind?: unknown }) => ({ value: String(account.id), label: `${String(account.institution || account.type || account.id)} — ${title(String(account.kind || "cash"))}` }))} placeholder="Select Finance Account"/><small className="field-hint">Cash, Bank, or Wallet account receiving this payment.</small></div>
+                <div className="field"><span>Payment Plan</span><SearchSelect value={payment.payment_plan_id} onChange={payment_plan_id => setPayment(current => ({ ...current, payment_plan_id }))} choices={activePlansForCharge.map(row => ({ value: String(row.id), label: `Plan #${row.id} — Remaining ${money(row.remaining)}` }))} placeholder="No payment plan"/></div>
                 <label className="field"><span>Reference Number</span><input value={payment.transaction_id} onChange={event => setPayment(current => ({ ...current, transaction_id: event.target.value }))} placeholder="Bank, wallet, or receipt reference"/></label>
                 <label className="field"><span>Remarks</span><input value={payment.remarks} onChange={event => setPayment(current => ({ ...current, remarks: event.target.value }))} placeholder="Optional payment note"/></label>
             </form>
         </Modal>
         <Modal open={planOpen} onClose={() => setPlanOpen(false)} title="Create Payment Plan" subtitle={selectedCharge ? selectedCharge.responsible + " agrees to settle " + money(selectedCharge.balance) + " for " + selectedCharge.student + "." : "Choose the remaining charge the responsible person will pay later."} size="wide" footer={<><button className="btn btn-cancel" onClick={() => setPlanOpen(false)} disabled={saving}>Cancel</button><button className="btn btn-primary" type="submit" form="payment-plan-form" disabled={saving || !selectedCharge}>{saving ? "Saving…" : "Create Payment Plan"}</button></>}>
             <form id="payment-plan-form" className="form-grid clean-form" onSubmit={savePlan}>
-                <label className="field full"><span>Responsible Charge <i>*</i></span><select required value={selectedChargeId} onChange={event => chooseCharge(event.target.value, "plan")}><option value="">Select charge for payment plan</option>{charges.map(row => <option key={row.id} value={row.charge_id}>{row.responsible} — {row.student} — {row.fee} — Remaining {money(row.balance)}</option>)}</select></label>
+                <div className="field full"><span>Responsible Charge <i>*</i></span><SearchSelect value={selectedChargeId} onChange={v => chooseCharge(v, "plan")} choices={charges.map(row => ({ value: String(row.charge_id), label: `${row.responsible} — ${row.student} — ${row.fee} — Remaining ${money(row.balance)}` }))} placeholder="Select charge for payment plan"/></div>
                 <label className="field"><span>Agreement Amount</span><input readOnly value={selectedCharge ? money(selectedCharge.balance) : ""} placeholder="Select a charge first"/><small className="field-hint">A plan covers the exact remaining balance.</small></label>
                 <label className="field"><span>Each Installment <i>*</i></span><input required type="number" min="0.01" max={selectedCharge?.balance || undefined} step="0.01" value={plan.installment_amount} onChange={event => setPlan(current => ({ ...current, installment_amount: event.target.value }))} placeholder="Amount per installment"/></label>
                 <label className="field"><span>Frequency <i>*</i></span><select value={plan.frequency} onChange={event => setPlan(current => ({ ...current, frequency: event.target.value }))}><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
-                <label className="field"><span>First Payment Due <i>*</i></span><input required type="date" value={plan.start_date} onChange={event => setPlan(current => ({ ...current, start_date: event.target.value }))}/></label>
+                <div className="field"><span>First Payment Due <i>*</i></span><DatePicker value={plan.start_date} onChange={start_date => setPlan(current => ({ ...current, start_date }))} ariaLabel="First Payment Due"/></div>
                 <label className="field full"><span>Agreement Note</span><textarea value={plan.notes} onChange={event => setPlan(current => ({ ...current, notes: event.target.value }))} placeholder="Reason, agreed date, or payment arrangement details"/></label>
             </form>
         </Modal>

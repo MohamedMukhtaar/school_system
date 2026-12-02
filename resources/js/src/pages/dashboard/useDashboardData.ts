@@ -66,7 +66,7 @@ export function computeDashboard(db: Db) {
     return {
         active, teachers: teachers.filter(t => t.status === "Active"), staff: staff.filter(s => s.status === "Active"), classes,
         male: active.filter(s => s.gender === "Male").length, female: active.filter(s => s.gender === "Female").length,
-        newAdmissions: students.filter(s => s.admissionDate >= yearStart).length,
+        newAdmissions: active.filter(s => s.admissionDate >= yearStart).length,
         latest,
         today: latest ? byDate.get(latest)! : { present: 0, absent: 0, late: 0, excused: 0 },
         rate: rateOn(latest),
@@ -78,7 +78,7 @@ export function computeDashboard(db: Db) {
         payable: { total: payables.reduce((a, b) => a + b, 0), count: payables.length },
         exam, ranked, classPerf,
         chronic: metrics.filter(x => x.m.schoolDays && x.m.rate < 85).sort((a, b) => a.m.rate - b.m.rate),
-        recentAdmissions: [...students].sort((a, b) => b.admissionDate.localeCompare(a.admissionDate)).slice(0, 5),
+        recentAdmissions: [...active].sort((a, b) => b.admissionDate.localeCompare(a.admissionDate)).slice(0, 5),
         recentPayments: paid.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 6),
     };
 }

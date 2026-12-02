@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import DatePicker from "../../components/DatePicker";
 import Modal from "../../components/Modal";
+import SearchSelect from "../../components/SearchSelect";
 import axiosInstance from "../../utils/axios";
 import { apiError } from "../../lib/remote";
 import { examSchedules, exams as examStore } from "../../lib/remoteCollections";
@@ -78,11 +80,13 @@ export default function GenerateScheduleModal({ open, onClose }: Props) {
     return <Modal open={open} onClose={onClose} size="wide" title="Generate Exam Schedule" subtitle="Every class gets each of its subjects once, with no clashes. The papers already scheduled for these classes are replaced."
         footer={<><button className="btn btn-cancel" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy || !exam || !!sessionProblem} onClick={() => void generate()}>{busy ? "Generating…" : "Generate Schedule"}</button></>}>
         <div className="gen-grid">
-            <label className="field"><span>Exam <i>*</i></span>
-                <select required value={examId} onChange={e => setExamId(e.target.value)}><option value="" disabled>Select exam</option>{exams.map(e => <option key={e.id} value={e.id}>{e.name} · {e.termName}</option>)}</select>
-            </label>
-            <label className="field"><span>First Exam Day</span><input type="date" value={startDate} onChange={e => setStartDate(e.target.value)}/></label>
-            <label className="field"><span>Shift <i>*</i></span><select required value={shiftId} onChange={e => setShiftId(e.target.value)}><option value="" disabled>Select shift</option>{shifts.filter(shift => shift.status === "Active").map(shift => <option key={shift.id} value={shift.id}>{shift.name} · {shift.startTime}–{shift.endTime}</option>)}</select></label>
+            <div className="field"><span>Exam <i>*</i></span>
+                <SearchSelect value={examId} onChange={setExamId} choices={exams.map(e => ({ value: e.id, label: `${e.name} · ${e.termName}` }))} placeholder="Select exam"/>
+            </div>
+            <div className="field"><span>First Exam Day</span><DatePicker value={startDate} onChange={setStartDate} ariaLabel="First Exam Day"/></div>
+            <div className="field"><span>Shift <i>*</i></span>
+                <SearchSelect value={shiftId} onChange={setShiftId} choices={shifts.filter(shift => shift.status === "Active").map(shift => ({ value: shift.id, label: `${shift.name} · ${shift.startTime}–${shift.endTime}` }))} placeholder="Select shift"/>
+            </div>
         </div>
         <div className="field"><span>Sessions per day</span>
             <div className="gen-sessions">

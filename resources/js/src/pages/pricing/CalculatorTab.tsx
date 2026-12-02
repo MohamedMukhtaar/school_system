@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import DatePicker from "../../components/DatePicker";
 import SearchSelect from "../../components/SearchSelect";
 import { useDb } from "../../lib/schoolData";
 import { feeItemsFor, priceFor, usePricing } from "../../lib/pricing";
@@ -10,7 +11,7 @@ export default function CalculatorTab() {
     const { db } = useDb();
     const [studentId, setStudentId] = useState("");
     const [on, setOn] = useState(todayIso());
-    const choices = useMemo(() => db.students.map(s => ({
+    const choices = useMemo(() => db.students.filter(s => s.status === "Active").map(s => ({
         value: s.id,
         label: s.name,
         hint: `${s.id} · ${db.classes.find(c => c.id === s.classId)?.name || s.classId}`,
@@ -25,10 +26,10 @@ export default function CalculatorTab() {
                     <span>Student</span>
                     <SearchSelect value={studentId} onChange={setStudentId} choices={choices} placeholder="Select student"/>
                 </div>
-                <label className="field">
+                <div className="field">
                     <span>Date</span>
-                    <input type="date" value={on} onChange={e => setOn(e.target.value)}/>
-                </label>
+                    <DatePicker value={on} onChange={setOn} ariaLabel="Date"/>
+                </div>
             </div>
         </section>
         {studentId && <section className="panel template-datatable pe-calc">

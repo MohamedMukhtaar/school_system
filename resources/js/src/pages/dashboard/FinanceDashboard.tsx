@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import Icon, { IconName } from "../../components/Icon";
 import type { IRootState } from "../../store";
 import { money } from "../../lib/analytics";
+import { useT } from "../../lib/i18n";
 import { ACADEMIC_YEAR, formatDate, todayIso, useDb } from "../../lib/schoolData";
 
 type MoneyRow = { amount?: number | string; date?: string; status?: string; id: string; [key: string]: unknown };
@@ -15,6 +16,7 @@ const inMonth = (value: unknown, month: string) => String(value || "").startsWit
 export default function FinanceDashboard() {
     const user = useSelector((state: IRootState) => state.auth.user);
     const { db, version } = useDb();
+    const { tr } = useT();
     const metrics = useMemo(() => {
         const today = todayIso();
         const month = today.slice(0, 7);
@@ -48,13 +50,13 @@ export default function FinanceDashboard() {
 
     return <div className="dashboard finance-dashboard">
         <div className="welcome-row">
-            <div><span className="finance-eyebrow"><Icon name="money" size={14}/> Finance workspace</span><h1>Welcome, {user?.name?.split(" ")[0] || "Accountant"}</h1><p>Track collections, outstanding balances, expenses and payroll for your branch.</p></div>
-            <div className="welcome-chip"><Icon name="calendar" size={15}/> Academic Year <b>{ACADEMIC_YEAR}</b></div>
+            <div><span className="finance-eyebrow"><Icon name="money" size={14}/> {tr("Finance workspace")}</span><h1>{tr(`Welcome, ${user?.name?.split(" ")[0] || "Accountant"}`)}</h1><p>{tr("Track collections, outstanding balances, expenses and payroll for your branch.")}</p></div>
+            <div className="welcome-chip"><Icon name="calendar" size={15}/> {tr("Academic Year")} <b>{ACADEMIC_YEAR}</b></div>
         </div>
-        <div className="finance-dashboard-grid">{cards.map(card => <Link key={card.label} to={card.link} className={`finance-dashboard-card finance-${card.tone}`}><span><Icon name={card.icon} size={21}/></span><div><p>{card.label}</p><b>{money(card.value)}</b><small>{card.helper}</small></div><Icon name="chevron" size={16}/></Link>)}</div>
+        <div className="finance-dashboard-grid">{cards.map(card => <Link key={card.label} to={card.link} className={`finance-dashboard-card finance-${card.tone}`}><span><Icon name={card.icon} size={21}/></span><div><p>{tr(card.label)}</p><b>{money(card.value)}</b><small>{tr(card.helper)}</small></div><Icon name="chevron" size={16}/></Link>)}</div>
         <div className="dash-grid halves finance-dashboard-lists">
-            <section className="card"><header className="finance-card-header"><div><span className="title-icon bg-success-transparent"><Icon name="money" size={16}/></span><div><h5>Recent Collections</h5><p>Latest paid student receipts</p></div></div><Link to="/finance/fees">View payments</Link></header><div className="finance-rows">{metrics.recentReceipts.length ? metrics.recentReceipts.map(row => <div key={row.id}><div><b>{String(row.id)}</b><small>{formatDate(String(row.date || metrics.today))}</small></div><strong>{money(Number(row.amount || 0))}</strong></div>) : <p className="empty-note">No paid receipts recorded yet.</p>}</div></section>
-            <section className="card"><header className="finance-card-header"><div><span className="title-icon bg-danger-transparent"><Icon name="wallet" size={16}/></span><div><h5>Recent Expenses</h5><p>Latest approved expense records</p></div></div><Link to="/expenses">View expenses</Link></header><div className="finance-rows">{metrics.recentExpenses.length ? metrics.recentExpenses.map(row => <div key={row.id}><div><b>{String(row.title || row.id)}</b><small>{formatDate(String(row.date || metrics.today))}</small></div><strong>{money(Number(row.amount || 0))}</strong></div>) : <p className="empty-note">No approved expenses recorded yet.</p>}</div></section>
+            <section className="card"><header className="finance-card-header"><div><span className="title-icon bg-success-transparent"><Icon name="money" size={16}/></span><div><h5>{tr("Recent Collections")}</h5><p>{tr("Latest paid student receipts")}</p></div></div><Link to="/finance/fees">{tr("View payments")}</Link></header><div className="finance-rows">{metrics.recentReceipts.length ? metrics.recentReceipts.map(row => <div key={row.id}><div><b>{String(row.id)}</b><small>{formatDate(String(row.date || metrics.today))}</small></div><strong>{money(Number(row.amount || 0))}</strong></div>) : <p className="empty-note">{tr("No paid receipts recorded yet.")}</p>}</div></section>
+            <section className="card"><header className="finance-card-header"><div><span className="title-icon bg-danger-transparent"><Icon name="wallet" size={16}/></span><div><h5>{tr("Recent Expenses")}</h5><p>{tr("Latest approved expense records")}</p></div></div><Link to="/expenses">{tr("View expenses")}</Link></header><div className="finance-rows">{metrics.recentExpenses.length ? metrics.recentExpenses.map(row => <div key={row.id}><div><b>{String(row.title || row.id)}</b><small>{formatDate(String(row.date || metrics.today))}</small></div><strong>{money(Number(row.amount || 0))}</strong></div>) : <p className="empty-note">{tr("No approved expenses recorded yet.")}</p>}</div></section>
         </div>
     </div>;
 }

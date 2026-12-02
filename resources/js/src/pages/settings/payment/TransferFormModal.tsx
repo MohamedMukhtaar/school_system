@@ -1,5 +1,7 @@
 import { FormEvent } from "react";
+import DatePicker from "../../../components/DatePicker";
 import Modal from "../../../components/Modal";
+import SearchSelect from "../../../components/SearchSelect";
 import { money, todayIso } from "../settingsKit";
 import { Account, accountLabel } from "../settingsData";
 
@@ -35,29 +37,23 @@ export default function TransferFormModal({ open, form, setForm, onClose, onSubm
         </>}
     >
         <form id="transfer-form" className="form-grid clean-form" onSubmit={onSubmit}>
-            <label className="field">
+            <div className="field">
                 <span>From Account <i>*</i></span>
-                <select required value={form.fromId} onChange={e => changeFrom(e.target.value)}>
-                    <option value="" disabled>Select source account</option>
-                    {active.map(a => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-                </select>
+                <SearchSelect value={form.fromId} onChange={changeFrom} choices={active.map(a => ({ value: a.id, label: accountLabel(a) }))} placeholder="Select source account"/>
                 <small className="field-hint">Available: {money(available)}</small>
-            </label>
-            <label className="field">
+            </div>
+            <div className="field">
                 <span>To Account <i>*</i></span>
-                <select required value={form.toId} onChange={e => setForm({ ...form, toId: e.target.value })}>
-                    <option value="" disabled>Select destination account</option>
-                    {active.filter(a => a.id !== form.fromId).map(a => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-                </select>
-            </label>
+                <SearchSelect value={form.toId} onChange={toId => setForm({ ...form, toId })} choices={active.filter(a => a.id !== form.fromId).map(a => ({ value: a.id, label: accountLabel(a) }))} placeholder="Select destination account"/>
+            </div>
             <label className="field">
                 <span>Amount <i>*</i></span>
                 <input required type="number" min="0.01" step="0.01" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })}/>
             </label>
-            <label className="field">
+            <div className="field">
                 <span>Date <i>*</i></span>
-                <input required type="date" max={todayIso()} value={form.date} onChange={e => setForm({ ...form, date: e.target.value })}/>
-            </label>
+                <DatePicker max={todayIso()} value={form.date} onChange={date => setForm({ ...form, date })} ariaLabel="Date"/>
+            </div>
             <label className="field full">
                 <span>Note</span>
                 <input value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} placeholder="Reason for the transfer"/>

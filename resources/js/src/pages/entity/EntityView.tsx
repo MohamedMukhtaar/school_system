@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import Icon from "../../components/Icon";
 import DeleteDialog from "../../components/DeleteDialog";
 import PageHead from "../../components/PageHead";
@@ -22,14 +22,20 @@ import { usePermission } from "../../hooks/usePermission";
 import { TAB_VIEW_PERMISSIONS } from "../../lib/entityConfigs/groups";
 import Unauthorized from "../Unauthorized";
 import { useSetting } from "../../lib/remote";
+import { useT } from "../../lib/i18n";
+import { expenseCategoryName, expenseRemaining } from "../../lib/entityConfigs/helpers";
+import { methodForAccount } from "../../lib/stores/money";
+import { money } from "./helpers";
 import { useSelector } from "react-redux";
 import type { IRootState } from "../../store";
 
 /** Record page of one module: table, filters, add / edit form, import, delete and (optional) details. */
 export default function EntityView({ config: sourceConfig }: { config: EntityConfig }) {
+    const { tr } = useT();
     const [usesSchoolBus] = useSetting<boolean>("school.uses_bus", false);
     const user = useSelector((state: IRootState) => state.auth.user);
     const { hasPermission } = usePermission();
+    const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const canApproveLeave = hasPermission("edit staff leaves");
     const config = useMemo<EntityConfig>(() => ({
@@ -46,7 +52,12 @@ export default function EntityView({ config: sourceConfig }: { config: EntityCon
                     : field),
     }), [sourceConfig, usesSchoolBus, canApproveLeave, user?.id]);
     const { db, version } = useDb();
-    const rows = db[config.key] as unknown as Rec[];
+    const allRows = db[config.key] as unknown as Rec[];
+    // Students tab lists Active students only; non-active students are managed in Student Status.
+    const rows = useMemo(
+        () => (config.key === "students" ? allRows.filter(r => String(r.status || "") === "Active") : allRows),
+        [allRows, config.key],
+    );
     const api = collectionApi(config.key) as unknown as CollectionApi<Rec>;
     const statusField = config.fields.find(f => f.key === "status" && f.options);
     const [importOpen, setImportOpen] = useState(false);
@@ -68,6 +79,29 @@ export default function EntityView({ config: sourceConfig }: { config: EntityCon
     // A charge-row selection opens Student Payments with its student and fee already matched.
     const selectedStudentId = searchParams.get("studentId");
     const selectedFeeType = searchParams.get("feeType");
+    const selectedExpenseId = searchParams.get("expenseId");
+    const openExpensePayModal = (expense: Rec) => {
+        const due = expenseRemaining(db, expense);
+        const activeAccounts = (db.accounts || []).filter(a => a.status !== false);
+        const preferred = activeAccounts.find(a => Number(a.balance ?? a.opening ?? 0) >= due)
+            || activeAccounts.find(a => Number(a.balance ?? a.opening ?? 0) > 0)
+            || activeAccounts[0];
+        const accountId = preferred ? String(preferred.id) : "";
+        form.openCreate({
+            expenseId: String(expense.id),
+            payee: expenseCategoryName(db, expense),
+            amount: String(due > 0 ? due : Number(expense.amount || 0)),
+            accountId,
+            method: accountId ? methodForAccount(accountId) : "Cash",
+            reference: String(expense.reference || ""),
+        });
+    };
+    const unpaidExpenses = useMemo(
+        () => config.key === "expensePayments"
+            ? db.expenses.filter(expense => expense.status !== "Rejected" && expenseRemaining(db, expense) > 0.001)
+            : [],
+        [config.key, db, version], // eslint-disable-line react-hooks/exhaustive-deps
+    );
     useEffect(() => {
         if (config.key !== "feePayments" || !canCreate || form.formOpen || !selectedStudentId || !selectedFeeType) return;
         const exists = db.studentCharges.some(charge => String(charge.studentId) === selectedStudentId
@@ -76,6 +110,13 @@ export default function EntityView({ config: sourceConfig }: { config: EntityCon
         form.openCreate({ studentId: selectedStudentId, feeType: selectedFeeType });
         setSearchParams({}, { replace: true });
     }, [canCreate, config.key, db.studentCharges, form, selectedFeeType, selectedStudentId, setSearchParams]);
+    useEffect(() => {
+        if (config.key !== "expensePayments" || !canCreate || form.formOpen || !selectedExpenseId) return;
+        const expense = db.expenses.find(e => String(e.id) === selectedExpenseId && e.status !== "Rejected");
+        if (!expense) return;
+        openExpensePayModal(expense);
+        setSearchParams({}, { replace: true });
+    }, [canCreate, config.key, db.expenses, form, selectedExpenseId, setSearchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // exports follow the table: filters, search text, sort order and any ticked rows
     const shown = useRef<Rec[]>(visible);
@@ -99,10 +140,31 @@ export default function EntityView({ config: sourceConfig }: { config: EntityCon
     return <>
         <PageHead title={config.title} description={config.description} onExport={exportAll} onRefresh={() => setFilters({})}>
             {(canCreate || config.readOnly) && config.headerActions?.()}
-            {canCreate && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><Icon name="upload" size={16}/> Import</button>}
-            {canCreate && <button className="btn btn-primary" onClick={form.openCreate}><Icon name="plus" size={16}/> Add {config.singular}</button>}
+            {canCreate && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><Icon name="upload" size={16}/> {tr("Import")}</button>}
+            {canCreate && <button className="btn btn-primary" onClick={form.openCreate}><Icon name="plus" size={16}/> {tr(`Add ${config.singular}`)}</button>}
         </PageHead>
         <ModuleTabs group={config.group}/>
+        {config.key === "expensePayments" && unpaidExpenses.length > 0 && canCreate && (
+            <section className="panel expense-pending-bar" aria-label={tr("Pending Expense Charges")}>
+                <div className="expense-pending-head">
+                    <Icon name="wallet" size={16}/>
+                    <b>{tr("Pending Expense Charges")}</b>
+                    <span className="muted">
+                        ({unpaidExpenses.length} · {money(unpaidExpenses.reduce((sum, e) => sum + expenseRemaining(db, e), 0))})
+                    </span>
+                </div>
+                <div className="expense-pending-list">
+                    {unpaidExpenses.map(expense => {
+                        const due = expenseRemaining(db, expense);
+                        return <button key={expense.id} type="button" className="expense-pending-chip" onClick={() => openExpensePayModal(expense)}>
+                            <span>{expenseCategoryName(db, expense)} · {expense.id}</span>
+                            <b>{money(due)}</b>
+                            <span className="expense-pay-cta"><Icon name="money" size={13}/> {tr("Pay Expense")}</span>
+                        </button>;
+                    })}
+                </div>
+            </section>
+        )}
         <DataTable
             rows={visible}
             columns={columns}
@@ -111,9 +173,12 @@ export default function EntityView({ config: sourceConfig }: { config: EntityCon
             viewRef={shown}
             filters={<FilterBar filters={filterDefs} values={filters} onChange={setFilters} dateLabel={dateField?.label}/>}
             actions={row => <>
-                {config.hasDetails && <button title="View" onClick={() => setViewing(row.id)}><Icon name="eye" size={14}/></button>}
-                {canEdit && <button title="Edit" onClick={() => form.openEdit(row)}><Icon name="edit" size={14}/></button>}
-                {canDelete && <button className="danger" title="Delete" onClick={() => del.setDeleting([row])}><Icon name="delete" size={14}/></button>}
+                {config.key === "expenses" && row.status !== "Rejected" && expenseRemaining(db, row) > 0.001 && hasPermission("create expense payments") && (
+                    <button title={tr("Pay Expense")} onClick={() => navigate(`/expenses/payments?expenseId=${encodeURIComponent(String(row.id))}`)}><Icon name="money" size={14}/></button>
+                )}
+                {config.hasDetails && <button title={tr("View")} onClick={() => setViewing(row.id)}><Icon name="eye" size={14}/></button>}
+                {canEdit && <button title={tr("Edit")} onClick={() => form.openEdit(row)}><Icon name="edit" size={14}/></button>}
+                {canDelete && <button className="danger" title={tr("Delete")} onClick={() => del.setDeleting([row])}><Icon name="delete" size={14}/></button>}
             </>}
             bulkActions={(selected, clear) => <>
                 {canEdit && statusField && <EntityBulkStatus statusField={statusField} api={api} selected={selected} clear={clear}/>}

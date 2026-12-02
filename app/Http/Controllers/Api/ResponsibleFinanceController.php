@@ -207,6 +207,7 @@ class ResponsibleFinanceController extends Controller
 
             return $receipt;
         });
+        Account::recalculateBalances($receipt->account_id);
 
         $receipt->load(['responsible:id,name,phone1', 'student:id,first_name,last_name,admission_no', 'charge:id,charge_no,fee_type_id', 'charge.feeType:id,name', 'account:id,account_name,account_type', 'paymentPlan:id,charge_id,status', 'receivedByUser:id,name']);
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useT } from "../lib/i18n";
 import Icon from "./Icon";
 import axiosInstance from "../utils/axios";
 import { currentBranchId, setCurrentBranchId } from "../lib/remote";
@@ -11,6 +12,7 @@ export default function BranchSwitcher() {
     const [branches, setBranches] = useState<Branch[]>([]);
     const [current, setCurrent] = useState(currentBranchId());
     const { hasPermission } = usePermission();
+    const { tr } = useT();
     const canViewAll = hasPermission("view all branches");
 
     useEffect(() => {
@@ -37,7 +39,7 @@ export default function BranchSwitcher() {
         {branches.length === 1 && !canViewAll
             ? <span>{branches[0].name}</span>
             : <select value={current} onChange={e => change(e.target.value)} aria-label="Branch">
-                {canViewAll && <option value="all">All Branches</option>}
+                {canViewAll && <option value="all">{tr("All Branches")}</option>}
                 {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>}
     </label>;

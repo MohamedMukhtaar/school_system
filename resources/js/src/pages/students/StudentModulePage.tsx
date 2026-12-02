@@ -6,7 +6,9 @@ import Icon from "../../components/Icon";
 import Modal from "../../components/Modal";
 import ModuleTabs from "../../components/ModuleTabs";
 import PageHead from "../../components/PageHead";
+import SearchSelect from "../../components/SearchSelect";
 import StatusBadge from "../../components/StatusBadge";
+import { useT } from "../../lib/i18n";
 import { PATHS } from "../../lib/entities";
 import { apiError } from "../../lib/remote";
 import { collectionApi, formatDate, studentMetrics, todayIso, useDb } from "../../lib/schoolData";
@@ -19,6 +21,13 @@ type Mode = "status" | "overview";
 type Status = Student["status"];
 
 const STATUSES: Status[] = ["Active", "Inactive", "Graduated", "Transferred", "Dropped"];
+const NON_ACTIVE_STATUSES: Status[] = ["Inactive", "Graduated", "Transferred", "Dropped"];
+const STATUS_CARD_META: Record<Exclude<Status, "Active">, { icon: "lock" | "award" | "refresh" | "alert"; tone: string; subtitle: string }> = {
+    Inactive: { icon: "lock", tone: "danger", subtitle: "Inactive students" },
+    Graduated: { icon: "award", tone: "info", subtitle: "Graduated students" },
+    Transferred: { icon: "refresh", tone: "violet", subtitle: "Transferred students" },
+    Dropped: { icon: "alert", tone: "warning", subtitle: "Dropped students" },
+};
 const money = (value: number) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const percent = (value: number) => `${Math.round(value)}%`;
 
@@ -36,16 +45,18 @@ function Kpi({ icon, label, value, detail, tone = "" }: { icon: "users" | "check
 }
 
 function StudentStatus({ db }: { db: ReturnType<typeof useDb>["db"] }) {
+    const { tr } = useT();
     const { hasPermission } = usePermission();
     const canEdit = hasPermission("edit students");
     const [filter, setFilter] = useState<Status | "">("");
-    const [changing, setChanging] = useState<Student | null>(null);
-    const [nextStatus, setNextStatus] = useState<Status>("Active");
+    const [modalOpen, setModalOpen] = useState(false);
+    const [selectedStudentId, setSelectedStudentId] = useState("");
+    const [nextStatus, setNextStatus] = useState<Status>("Inactive");
     const [reason, setReason] = useState("");
     const [saving, setSaving] = useState(false);
 
     const rows = useMemo<StudentRow[]>(() => db.students
-        .filter(student => !filter || student.status === filter)
+        .filter(student => student.status !== "Active" && (!filter || student.status === filter))
         .map(student => {
             const metric = studentMetrics(student);
             return {
@@ -56,30 +67,62 @@ function StudentStatus({ db }: { db: ReturnType<typeof useDb>["db"] }) {
             };
         }), [db.students, db.classes, db.attendance, db.studentCharges, db.feePayments, filter]);
 
-    const counts = useMemo(() => Object.fromEntries(STATUSES.map(status => [status, db.students.filter(student => student.status === status).length])) as Record<Status, number>, [db.students]);
-    const openChange = (student: Student) => {
-        setChanging(student);
-        setNextStatus(student.status);
-        setReason(student.statusReason || "");
+    const counts = useMemo(
+        () => Object.fromEntries(NON_ACTIVE_STATUSES.map(status => [status, db.students.filter(student => student.status === status).length])) as Record<Exclude<Status, "Active">, number>,
+        [db.students],
+    );
+    const studentChoices = useMemo(() => db.students.map(student => {
+        const cls = db.classes.find(item => item.id === student.classId)?.name || "Not assigned";
+        return {
+            value: student.id,
+            label: `${student.name} (${student.status})`,
+            hint: `${student.id} · ${cls}`,
+        };
+    }), [db.students, db.classes]);
+
+    const selectedStudent = db.students.find(student => student.id === selectedStudentId) || null;
+
+    const openModalFor = (student?: Student) => {
+        if (student) {
+            setSelectedStudentId(student.id);
+            setNextStatus(student.status === "Active" ? "Inactive" : "Active");
+            setReason(student.statusReason || "");
+        } else {
+            setSelectedStudentId("");
+            setNextStatus("Inactive");
+            setReason("");
+        }
+        setModalOpen(true);
     };
-    const close = () => { if (!saving) setChanging(null); };
+
+    const pickStudent = (studentId: string) => {
+        setSelectedStudentId(studentId);
+        const target = db.students.find(item => item.id === studentId);
+        if (target) {
+            setNextStatus(target.status === "Active" ? "Inactive" : "Active");
+            setReason(target.statusReason || "");
+        }
+    };
+
+    const close = () => { if (!saving) setModalOpen(false); };
     const submit = async (event: FormEvent) => {
         event.preventDefault();
-        if (!changing || saving) return;
+        if (!selectedStudent || saving) return;
         if (nextStatus !== "Active" && reason.trim().length < 3) {
-            toast.error("Add a short reason for this student status change.");
+            toast.error(tr("Add a short reason for this student status change."));
             return;
         }
         setSaving(true);
         try {
             await collectionApi("students").update({
-                ...changing,
+                ...selectedStudent,
                 status: nextStatus,
                 statusReason: nextStatus === "Active" ? "" : reason.trim(),
                 statusDate: todayIso(),
+                statusOnly: true,
             });
-            toast.success(`${changing.name} is now ${nextStatus}`);
-            setChanging(null);
+            toast.success(`${selectedStudent.name} — ${tr(nextStatus)}`);
+            setModalOpen(false);
         } catch (error) {
             toast.error(apiError(error));
         } finally {
@@ -91,19 +134,36 @@ function StudentStatus({ db }: { db: ReturnType<typeof useDb>["db"] }) {
         { key: "name", header: "Student", value: row => row.name, render: row => <div className="student-status-name"><b>{row.name}</b><small>{row.id}</small></div> },
         { key: "className", header: "Class", value: row => row.className },
         { key: "status", header: "Status", render: row => <StatusBadge value={row.status}/> },
-        { key: "attendance", header: "Attendance", align: "right", value: row => row.attendance ?? -1, render: row => row.attendance === null ? <span className="muted">Not recorded</span> : <span className={row.attendance < 75 ? "student-low-rate" : ""}>{percent(row.attendance)}</span> },
-        { key: "outstanding", header: "Outstanding", align: "right", value: row => row.outstanding, render: row => row.outstanding ? <b className="student-balance">{money(row.outstanding)}</b> : <span className="student-clear">Clear</span> },
+        { key: "attendance", header: "Attendance", align: "right", value: row => row.attendance ?? -1, render: row => row.attendance === null ? <span className="muted">{tr("Not recorded")}</span> : <span className={row.attendance < 75 ? "student-low-rate" : ""}>{percent(row.attendance)}</span> },
+        { key: "outstanding", header: "Outstanding", align: "right", value: row => row.outstanding, render: row => row.outstanding ? <b className="student-balance">{money(row.outstanding)}</b> : <span className="student-clear">{tr("Clear")}</span> },
         { key: "statusDate", header: "Changed", value: row => row.statusDate || "", render: row => row.statusDate ? <span>{formatDate(row.statusDate)}</span> : <span className="muted">—</span> },
         { key: "statusReason", header: "Reason", value: row => row.statusReason || "", render: row => row.statusReason || <span className="muted">—</span> },
     ];
 
     return <div className="student-module">
-        <PageHead title="Student Status" description="Review each student's current school status and keep the reason for every change."/>
+        <PageHead title="Student Status" description="Review non-active students and manage status transitions with a documented reason.">
+            {canEdit && <button type="button" className="btn btn-primary" onClick={() => openModalFor()}><Icon name="edit" size={16}/> {tr("Change Student Status")}</button>}
+        </PageHead>
         <ModuleTabs group="students"/>
         <section className="student-status-summary" aria-label="Student status summary">
-            {STATUSES.map(status => <button key={status} type="button" className={`student-status-count ${filter === status ? "is-selected" : ""}`} onClick={() => setFilter(current => current === status ? "" : status)}>
-                <StatusBadge value={status}/><b>{counts[status]}</b><span>{status} students</span>
-            </button>)}
+            {NON_ACTIVE_STATUSES.map(status => {
+                const key = status as Exclude<Status, "Active">;
+                const meta = STATUS_CARD_META[key];
+                const selected = filter === status;
+                return <button key={status} type="button" className={`student-status-count tone-${meta.tone} ${selected ? "is-selected" : ""}`} onClick={() => setFilter(current => current === status ? "" : status)}>
+                    <div className="status-card-top">
+                        <div>
+                            <span className="status-card-title">{tr(status)}</span>
+                            <b className="status-card-value">{counts[key]}</b>
+                        </div>
+                        <span className={`status-card-icon tone-${meta.tone}`}><Icon name={meta.icon} size={18}/></span>
+                    </div>
+                    <div className="status-card-foot">
+                        <span className="status-card-sub">{tr(meta.subtitle)}</span>
+                        {selected && <span className="status-card-active-pill">{tr("Filtered")}</span>}
+                    </div>
+                </button>;
+            })}
         </section>
         <DataTable
             rows={rows}
@@ -111,22 +171,29 @@ function StudentStatus({ db }: { db: ReturnType<typeof useDb>["db"] }) {
             title="Student Status"
             searchPlaceholder="Search student, class or status"
             selectable={false}
-            filters={<select value={filter} onChange={event => setFilter(event.target.value as Status | "")} aria-label="Filter student status"><option value="">All statuses</option>{STATUSES.map(status => <option key={status} value={status}>{status}</option>)}</select>}
-            actions={canEdit ? row => <button title="Change student status" onClick={() => openChange(row)}><Icon name="edit" size={14}/></button> : undefined}
-            emptyText="No students match this status."
+            filters={<select value={filter} onChange={event => setFilter(event.target.value as Status | "")} aria-label="Filter student status">
+                <option value="">{tr("All non-active")}</option>
+                {NON_ACTIVE_STATUSES.map(status => <option key={status} value={status}>{tr(status)}</option>)}
+            </select>}
+            actions={canEdit ? row => <button title={tr("Change Student Status")} onClick={() => openModalFor(row)}><Icon name="edit" size={14}/></button> : undefined}
+            emptyText="No non-active students found."
         />
         <Modal
-            open={!!changing}
-            title="Change Student Status"
-            subtitle={changing ? `${changing.name} · ${changing.id}` : undefined}
+            open={modalOpen}
+            title={tr("Change Student Status")}
+            subtitle={selectedStudent ? `${selectedStudent.name} · ${selectedStudent.id}` : tr("Select a student to activate, deactivate, graduate, transfer or mark as dropped.")}
             onClose={close}
-            footer={<><button className="btn btn-secondary" type="button" onClick={close} disabled={saving}>Cancel</button><button className="btn btn-primary" type="submit" form="student-status-form" disabled={saving}>{saving ? "Saving…" : "Save Status"}</button></>}
+            footer={<><button className="btn btn-secondary" type="button" onClick={close} disabled={saving}>{tr("Cancel")}</button><button className="btn btn-primary" type="submit" form="student-status-form" disabled={saving || !selectedStudent}>{saving ? tr("Saving…") : tr("Save Status")}</button></>}
         >
             <form id="student-status-form" className="student-status-form" onSubmit={submit}>
-                <div className="student-status-current"><span>Current status</span>{changing && <StatusBadge value={changing.status}/>}</div>
-                <label>Status<select value={nextStatus} onChange={event => setNextStatus(event.target.value as Status)}>{STATUSES.map(status => <option key={status} value={status}>{status}</option>)}</select></label>
-                <label>Reason {nextStatus !== "Active" && <em>*</em>}<textarea value={reason} onChange={event => setReason(event.target.value)} placeholder={nextStatus === "Active" ? "Optional note when reactivating this student" : `Why is this student ${nextStatus.toLowerCase()}?`} rows={3}/></label>
-                <p className="form-hint">The change is dated today and the active enrollment is updated to the same status.</p>
+                <div className="field">
+                    <span>{tr("Student")} <i>*</i></span>
+                    <SearchSelect value={selectedStudentId} onChange={pickStudent} choices={studentChoices} placeholder="Select student"/>
+                </div>
+                {selectedStudent && <div className="student-status-current"><span>{tr("Current status")}</span><StatusBadge value={selectedStudent.status}/></div>}
+                <label className="field"><span>{tr("New Status")} <i>*</i></span><select value={nextStatus} onChange={event => setNextStatus(event.target.value as Status)}>{STATUSES.map(status => <option key={status} value={status}>{tr(status)}</option>)}</select></label>
+                <label className="field"><span>{tr("Reason")} {nextStatus !== "Active" && <i>*</i>}</span><textarea value={reason} onChange={event => setReason(event.target.value)} placeholder={nextStatus === "Active" ? tr("Optional note when reactivating this student") : tr(`Why is this student ${nextStatus.toLowerCase()}?`)} rows={3}/></label>
+                <p className="form-hint">{tr("The change is dated today and the active enrollment is updated to the same status.")}</p>
             </form>
         </Modal>
     </div>;
@@ -139,13 +206,9 @@ function StudentOverview({ db }: { db: ReturnType<typeof useDb>["db"] }) {
         const withAttendance = studentRows.filter(item => item.metric.schoolDays > 0);
         const attendanceRate = withAttendance.length ? withAttendance.reduce((sum, item) => sum + item.metric.rate, 0) / withAttendance.length : null;
         const outstanding = studentRows.reduce((sum, item) => sum + item.metric.balance, 0);
-        const attention = db.students.map(student => ({ student, metric: studentMetrics(student) }))
-            .filter(({ student, metric }) => student.status !== "Active" || metric.balance > 0 || (metric.schoolDays > 0 && metric.rate < 75))
-            .sort((a, b) => {
-                const aPriority = a.student.status === "Active" ? 1 : 0;
-                const bPriority = b.student.status === "Active" ? 1 : 0;
-                return aPriority - bPriority || b.metric.balance - a.metric.balance || a.metric.rate - b.metric.rate;
-            });
+        const attention = active.map(student => ({ student, metric: studentMetrics(student) }))
+            .filter(({ metric }) => metric.balance > 0 || (metric.schoolDays > 0 && metric.rate < 75))
+            .sort((a, b) => b.metric.balance - a.metric.balance || a.metric.rate - b.metric.rate);
         const classRows = db.classes.map(item => {
             const count = active.filter(student => student.classId === item.id).length;
             const capacity = Number(item.capacity || 0);
@@ -171,10 +234,10 @@ function StudentOverview({ db }: { db: ReturnType<typeof useDb>["db"] }) {
         { key: "balance", header: "Outstanding", align: "right", value: row => row.metric.balance, render: row => row.metric.balance ? <b className="student-balance">{money(row.metric.balance)}</b> : <span className="student-clear">Clear</span> },
     ];
     const categories = [
-        ["New admissions", db.students.filter(student => student.admissionType !== "Transfer").length],
-        ["Transfer students", db.students.filter(student => student.admissionType === "Transfer").length],
-        ["Refugee students", db.students.filter(student => student.studentCategory === "Refugee").length],
-        ["Students with disability", db.students.filter(student => student.hasDisability === "Yes").length],
+        ["New admissions", data.active.filter(student => student.admissionType !== "Transfer").length],
+        ["Transfer students", data.active.filter(student => student.admissionType === "Transfer").length],
+        ["Refugee students", data.active.filter(student => student.studentCategory === "Refugee").length],
+        ["Students with disability", data.active.filter(student => student.hasDisability === "Yes").length],
     ];
 
     return <div className="student-module student-overview">
@@ -183,18 +246,18 @@ function StudentOverview({ db }: { db: ReturnType<typeof useDb>["db"] }) {
         </PageHead>
         <ModuleTabs group="students"/>
         <section className="report-kpis student-overview-kpis">
-            <Kpi icon="users" label="Total Students" value={db.students.length} detail={`${data.active.length} currently active`} />
+            <Kpi icon="users" label="Total Students" value={data.active.length} detail={`${data.active.length} currently active`} />
             <Kpi icon="check" label="Attendance Rate" value={data.attendanceRate === null ? "—" : percent(data.attendanceRate)} detail={data.withAttendance ? `Based on ${data.withAttendance} active student records` : "No attendance recorded yet"} tone="green" />
-            <Kpi icon="alert" label="Needs Attention" value={data.attention.length} detail="Inactive status, low attendance or an unpaid balance" tone="violet" />
+            <Kpi icon="alert" label="Needs Attention" value={data.attention.length} detail="Active students with low attendance or an unpaid balance" tone="violet" />
             <Kpi icon="money" label="Outstanding Fees" value={money(data.outstanding)} detail="Across active student charges" tone="blue" />
         </section>
         <section className="student-overview-grid">
             <article className="panel student-overview-panel">
-                <div className="panel-heading"><div><h2>Student Profile Snapshot</h2><p>Admission and inclusion information from student records.</p></div></div>
+                <div className="panel-heading"><div><h2>Student Profile Snapshot</h2><p>Admission and inclusion information from active student records.</p></div></div>
                 <div className="student-profile-stats">
                     {categories.map(([label, value]) => <div key={String(label)}><b>{value}</b><span>{label}</span></div>)}
-                    <div><b>{db.students.filter(student => student.gender === "Male").length}</b><span>Male students</span></div>
-                    <div><b>{db.students.filter(student => student.gender === "Female").length}</b><span>Female students</span></div>
+                    <div><b>{data.active.filter(student => student.gender === "Male").length}</b><span>Male students</span></div>
+                    <div><b>{data.active.filter(student => student.gender === "Female").length}</b><span>Female students</span></div>
                 </div>
             </article>
             <article className="panel student-overview-panel student-status-breakdown">

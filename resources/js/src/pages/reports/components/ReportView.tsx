@@ -5,6 +5,7 @@ import PageHead from "../../../components/PageHead";
 import FilterBar, { FilterDef } from "../../../components/FilterBar";
 import DataTable, { sheetFromColumns } from "../../../components/DataTable";
 import { BarList, ColumnChart, Donut, KpiRow } from "../../../components/Charts";
+import { useT } from "../../../lib/i18n";
 import { ExportFormat, exportSheet, fileStamp, exportPdf, printSheet } from "../../../lib/spreadsheet";
 import { FilterKey, ReportDef } from "../types";
 import { useReportData } from "../useReportData";
@@ -13,6 +14,7 @@ import { REPORTS } from "../definitions";
 
 export default function ReportView({ report }: { report: ReportDef }) {
     const navigate = useNavigate();
+    const { tr } = useT();
     const ctx = useReportData();
     const { search } = useLocation();
     // filters chosen on the Reports Control Center arrive in the URL
@@ -77,7 +79,7 @@ export default function ReportView({ report }: { report: ReportDef }) {
                 onExport={exportReport}
             >
                 <button className="btn btn-light" onClick={() => navigate("/reports")}>
-                    <Icon name="arrowLeft" size={15} /> All Reports
+                    <Icon name="arrowLeft" size={15} /> {tr("Reports")}
                 </button>
             </PageHead>
             <div className="report-switcher no-print">

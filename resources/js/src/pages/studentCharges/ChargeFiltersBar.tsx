@@ -1,5 +1,6 @@
 import Icon from "../../components/Icon";
 import DatePicker from "../../components/DatePicker";
+import SearchSelect from "../../components/SearchSelect";
 import { ChargeFilters, Db } from "./helpers";
 
 type Props = {
@@ -13,14 +14,8 @@ type Props = {
 /** Fee, class, status, year and date-range filters shown in the charges table header. */
 export default function ChargeFiltersBar({ db, filters, setFilters, feeNames, years }: Props) {
     return <>
-        <select value={filters.fee} onChange={e => setFilters({ ...filters, fee: e.target.value })} aria-label="Fee">
-            <option value="">All fees</option>
-            {feeNames.map(n => <option key={n}>{n}</option>)}
-        </select>
-        <select value={filters.classId} onChange={e => setFilters({ ...filters, classId: e.target.value })} aria-label="Class">
-            <option value="">All classes</option>
-            {db.classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        <SearchSelect value={filters.fee} onChange={fee => setFilters({ ...filters, fee })} choices={feeNames.map(n => ({ value: n, label: n }))} placeholder="All fees"/>
+        <SearchSelect value={filters.classId} onChange={classId => setFilters({ ...filters, classId })} choices={db.classes.map(c => ({ value: c.id, label: c.name }))} placeholder="All classes"/>
         <select value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })} aria-label="Status">
             <option value="">All statuses</option>
             <option>Outstanding</option>
@@ -30,10 +25,7 @@ export default function ChargeFiltersBar({ db, filters, setFilters, feeNames, ye
             <option>Overdue</option>
             <option>Cancelled</option>
         </select>
-        <select value={filters.year} onChange={e => setFilters({ ...filters, year: e.target.value })} aria-label="Year">
-            <option value="">All years</option>
-            {years.map(y => <option key={y}>{y}</option>)}
-        </select>
+        <SearchSelect value={filters.year} onChange={year => setFilters({ ...filters, year })} choices={years.map(y => ({ value: y, label: y }))} placeholder="All years"/>
         <div className="charge-date-range" aria-label="Charge date range">
             <DatePicker value={filters.from} max={filters.to || undefined} onChange={from => setFilters({ ...filters, from })} placeholder="From date" ariaLabel="From date"/>
             <span>to</span>

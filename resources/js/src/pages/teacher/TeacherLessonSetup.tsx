@@ -5,6 +5,7 @@ import DatePicker from "../../components/DatePicker";
 import Icon from "../../components/Icon";
 import Modal from "../../components/Modal";
 import PageHead from "../../components/PageHead";
+import SearchSelect from "../../components/SearchSelect";
 import axiosInstance from "../../utils/axios";
 import { apiError } from "../../lib/remote";
 import { formatDate, todayIso } from "../../lib/schoolData";
@@ -159,7 +160,7 @@ export default function TeacherLessonSetup() {
         <Modal open={open} onClose={close} size="wide" title={editing ? "Edit Daily Lesson" : "Add Daily Lesson"} subtitle={editing ? "Update the teaching progress for this lesson." : "Choose your assignment and save today's lesson progress."}
             footer={<><button type="button" className="btn btn-cancel" onClick={close} disabled={busy}>Cancel</button><button type="submit" className="btn btn-primary" form="teacher-lesson-form" disabled={busy}>{busy ? "Saving…" : editing ? "Save Changes" : "Record Lesson"}</button></>}>
             <form id="teacher-lesson-form" className="form-grid clean-form teacher-lesson-form" onSubmit={save}>
-                <label className="field full"><span>Class & Subject <i>*</i></span><select value={form.assignmentId} disabled={!!editing} onChange={event => set("assignmentId", event.target.value)}><option value="">Select my assignment</option>{assignments.map(assignment => <option key={assignment.id} value={assignment.id}>{assignmentLabel(String(assignment.id))}</option>)}</select>{editing && <small>This assignment cannot be changed after the lesson is saved.</small>}</label>
+                <div className="field full"><span>Class & Subject <i>*</i></span><SearchSelect value={form.assignmentId} disabled={!!editing} onChange={value => set("assignmentId", value)} choices={assignments.map(assignment => ({ value: String(assignment.id), label: assignmentLabel(String(assignment.id)) }))} placeholder="Select my assignment"/>{editing && <small>This assignment cannot be changed after the lesson is saved.</small>}</div>
                 <label className="field"><span>Lesson Date <i>*</i></span><DatePicker value={form.date} onChange={value => set("date", value)} ariaLabel="Lesson date"/></label>
                 <label className="field"><span>Lesson Title <i>*</i></span><input value={form.title} onChange={event => set("title", event.target.value)} placeholder="e.g. Adding fractions with unlike denominators"/></label>
                 <label className="field"><span>Started From <i>*</i></span><input value={form.startFrom} onChange={event => set("startFrom", event.target.value)} placeholder="e.g. Page 34, Exercise 2"/></label>

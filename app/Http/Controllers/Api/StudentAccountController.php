@@ -206,6 +206,7 @@ class StudentAccountController extends BaseController
             }
             return $made;
         });
+        Account::recalculateBalances($account->id);
         $ids = collect($receipts)->pluck('id');
         return $this->createdResponse(Receipt::whereIn('id', $ids)->with(['charge:id,fee_type_id,charge_no', 'charge.feeType:id,name', 'editor:id,name'])->get(), 'Payment recorded');
     }

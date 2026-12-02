@@ -30,6 +30,7 @@ import "./styles/school-workflows.css";
 import "./styles/date-picker.css";
 import "./styles/card-system.css";
 import "./styles/auth-theme.css";
+import "./styles/rtl.css";
 
 import { RouterProvider } from "react-router-dom";
 import router from "./router/index";

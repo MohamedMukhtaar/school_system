@@ -6,6 +6,7 @@ import { enrollments as enrollmentStore, students as studentStore } from "../../
 import Icon from "../../components/Icon";
 import Modal from "../../components/Modal";
 import DataTable, { Column } from "../../components/DataTable";
+import SearchSelect from "../../components/SearchSelect";
 import { ACADEMIC_YEAR, formatDate, Rec, SYSTEM_ACTOR, useDb } from "../../lib/schoolData";
 
 /** Settings → Graduation: mark a whole class as graduated for an academic year. */
@@ -74,8 +75,8 @@ export default function GraduationSettings() {
     return <div className="settings-graduation">
         <div className="settings-title"><div><h2>Graduation</h2><p>Choose a class and academic year to graduate every active student in that class.</p></div></div>
         <section className="panel graduation-form clean-form">
-            <label className="field"><span>Class <i>*</i></span><select value={classId} onChange={e => setClassId(e.target.value)}><option value="">Select class</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-            <label className="field"><span>Academic Year <i>*</i></span><select value={year} onChange={e => setYear(e.target.value)}>{academicYears.map(y => <option key={y.id} value={y.id}>{y.id}</option>)}</select></label>
+            <div className="field"><span>Class <i>*</i></span><SearchSelect value={classId} onChange={setClassId} choices={classes.map(c => ({ value: c.id, label: c.name }))} placeholder="Select class"/></div>
+            <div className="field"><span>Academic Year <i>*</i></span><SearchSelect value={year} onChange={setYear} choices={academicYears.map(y => ({ value: y.id, label: y.id }))} placeholder="Select academic year"/></div>
             <div className="graduation-summary">{!classId ? <span className="muted">Select a class to see who will graduate.</span> : already && !candidates.length ? <span className="muted">{cls?.name} already graduated for {year}.</span> : <span><b>{candidates.length}</b> active student{candidates.length === 1 ? "" : "s"} in {cls?.name} for {year}</span>}</div>
             <button className="btn btn-primary" disabled={!classId || !candidates.length} onClick={() => setConfirm(true)}><Icon name="award" size={16}/> Graduate Class</button>
         </section>

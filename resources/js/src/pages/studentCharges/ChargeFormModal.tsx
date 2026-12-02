@@ -1,4 +1,5 @@
 import { FormEvent } from "react";
+import DatePicker from "../../components/DatePicker";
 import Modal from "../../components/Modal";
 import SearchSelect from "../../components/SearchSelect";
 import { ACADEMIC_YEAR, TERMS } from "../../lib/schoolData";
@@ -46,20 +47,14 @@ export default function ChargeFormModal({ open, onClose, db, form, setForm, plan
                     >{t.label}</button>)}
                 </div>
             </div>
-            {form.target === "level" && <label className="field">
+            {form.target === "level" && <div className="field">
                 <span>Level <i>*</i></span>
-                <select required value={form.level} onChange={e => setForm({ ...form, level: e.target.value })}>
-                    <option value="" disabled>Select level</option>
-                    {db.levels.map(l => <option key={l.id}>{String(l.name)}</option>)}
-                </select>
-            </label>}
-            {form.target === "class" && <label className="field">
+                <SearchSelect value={form.level} onChange={level => setForm({ ...form, level })} choices={db.levels.map(l => ({ value: String(l.name), label: String(l.name) }))} placeholder="Select level"/>
+            </div>}
+            {form.target === "class" && <div className="field">
                 <span>Class <i>*</i></span>
-                <select required value={form.classId} onChange={e => setForm({ ...form, classId: e.target.value })}>
-                    <option value="" disabled>Select class</option>
-                    {db.classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-            </label>}
+                <SearchSelect value={form.classId} onChange={classId => setForm({ ...form, classId })} choices={db.classes.map(c => ({ value: c.id, label: c.name }))} placeholder="Select class"/>
+            </div>}
             {form.target === "student" && <div className="field">
                 <span>Student <i>*</i></span>
                 <SearchSelect
@@ -69,33 +64,27 @@ export default function ChargeFormModal({ open, onClose, db, form, setForm, plan
                     placeholder="Select student"
                 />
             </div>}
-            <label className="field">
+            <div className="field">
                 <span>Fee <i>*</i></span>
-                <select required value={form.fee} onChange={e => setForm({ ...form, fee: e.target.value })}>
-                    <option value="" disabled>Select fee</option>
-                    {feeNames.map(n => <option key={n}>{n}</option>)}
-                </select>
+                <SearchSelect value={form.fee} onChange={fee => setForm({ ...form, fee })} choices={feeNames.map(n => ({ value: n, label: n }))} placeholder="Select fee"/>
                 {fee && <small className="field-hint">{String(fee.frequency)} · price comes from each student's level</small>}
-            </label>
-            {frequency === "Monthly" && <label className="field">
+            </div>
+            {frequency === "Monthly" && <div className="field">
                 <span>Month <i>*</i></span>
-                <input type="month" required value={form.month} onChange={e => setForm({ ...form, month: e.target.value })}/>
-            </label>}
-            {frequency === "Termly" && <label className="field">
+                <DatePicker mode="month" value={form.month} onChange={month => setForm({ ...form, month })} ariaLabel="Month"/>
+            </div>}
+            {frequency === "Termly" && <div className="field">
                 <span>Term <i>*</i></span>
-                <select required value={form.term} onChange={e => setForm({ ...form, term: e.target.value })}>
-                    <option value="" disabled>Select term</option>
-                    {TERMS.map(t => <option key={t}>{t}</option>)}
-                </select>
-            </label>}
+                <SearchSelect value={form.term} onChange={term => setForm({ ...form, term })} choices={TERMS.map(t => ({ value: t, label: t }))} placeholder="Select term"/>
+            </div>}
             {frequency !== "Monthly" && frequency !== "Termly" && <label className="field">
                 <span>Period</span>
                 <input value={ACADEMIC_YEAR} readOnly/>
             </label>}
-            <label className="field">
+            <div className="field">
                 <span>Charge Date <i>*</i></span>
-                <input type="date" required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })}/>
-            </label>
+                <DatePicker value={form.date} onChange={date => setForm({ ...form, date })} ariaLabel="Charge Date"/>
+            </div>
             <label className="field full">
                 <span>Note</span>
                 <input value={form.note} onChange={e => setForm({ ...form, note: e.target.value })}/>

@@ -4,6 +4,7 @@ import { settle } from "../../lib/remote";
 import Icon from "../../components/Icon";
 import Modal from "../../components/Modal";
 import PageHead from "../../components/PageHead";
+import SearchSelect from "../../components/SearchSelect";
 import DataTable from "../../components/DataTable";
 import { ExportFormat } from "../../lib/spreadsheet";
 import { ACADEMIC_YEAR, buildTimetable, collectionApi, DAYS, PERIODS, Slot, SUBJECT_ROOMS, useCollection, useSubjects } from "../../lib/schoolData";
@@ -217,19 +218,9 @@ function TimetablePage({ pathname }: { pathname: string }) {
                             onChange={event => setSearch(event.target.value)}
                             placeholder={mode === "teacher" ? "Search teachers" : mode === "master" ? "Search class, subject or teacher" : "Search classes"}
                         /></label>
-                        {(mode === "class" || mode === "master" || (mode === "teacher" && (!isTeacherUser || teacherShifts.length > 1))) && <label>Shift<select value={shift} onChange={e => { setShift(e.target.value); setClassId(""); }}>
-                            <option value="">Select shift</option>
-                            {(isTeacherUser ? activeShifts.filter(item => teacherShifts.includes(String(item.name))) : activeShifts)
-                                .map(item => <option key={item.id} value={String(item.name)}>{String(item.name)}</option>)}
-                        </select></label>}
-                        {(mode === "class" || mode === "master") && <label>Class<select value={classId} disabled={!shift} onChange={e => setClassId(e.target.value)}>
-                            <option value="">{mode === "master" ? "All classes" : "Select class"}</option>
-                            {classOptions.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                        </select></label>}
-                        {mode === "teacher" && !isTeacherUser && <label>Teacher<select value={teacherId} onChange={e => setTeacherId(e.target.value)}>
-                            <option value="">Select teacher</option>
-                            {teacherOptions.map(t => <option key={t.id} value={t.id}>{t.name} · {t.subject}</option>)}
-                        </select></label>}
+                        {(mode === "class" || mode === "master" || (mode === "teacher" && (!isTeacherUser || teacherShifts.length > 1))) && <div className="field"><span>Shift</span><SearchSelect value={shift} onChange={v => { setShift(v); setClassId(""); }} choices={(isTeacherUser ? activeShifts.filter(item => teacherShifts.includes(String(item.name))) : activeShifts).map(item => ({ value: String(item.name), label: String(item.name) }))} placeholder="Select shift"/></div>}
+                        {(mode === "class" || mode === "master") && <div className="field"><span>Class</span><SearchSelect value={classId} disabled={!shift} onChange={setClassId} choices={classOptions.map(c => ({ value: c.id, label: c.name }))} placeholder={mode === "master" ? "All classes" : "Select class"}/></div>}
+                        {mode === "teacher" && !isTeacherUser && <div className="field"><span>Teacher</span><SearchSelect value={teacherId} onChange={setTeacherId} choices={teacherOptions.map(t => ({ value: t.id, label: `${t.name} · ${t.subject}` }))} placeholder="Select teacher"/></div>}
                         {mode === "master" && <label>Day<select value={day} onChange={e => setDay(e.target.value)}>
                             <option value="">Select day</option>
                             {DAYS.map(d => <option key={d}>{d}</option>)}

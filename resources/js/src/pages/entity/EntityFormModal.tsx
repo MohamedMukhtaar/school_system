@@ -7,8 +7,10 @@ import type { ChoiceMap } from "./helpers";
 import type { EntityForm } from "./useEntityForm";
 import EntityFormField from "./EntityFormField";
 import { money } from "./helpers";
-import { paymentMethodOptions } from "../../lib/stores/money";
+import { expenseCategoryName, expenseRemaining } from "../../lib/entityConfigs/helpers";
+import { methodForAccount, paymentMethodOptions } from "../../lib/stores/money";
 import { useSetting } from "../../lib/remote";
+import { useT } from "../../lib/i18n";
 import { remainingChargeBalance } from "../../lib/studentAccount";
 import "./EntityFormModal.css";
 
@@ -39,17 +41,22 @@ const outstandingFees = (db: Collections, studentId: string): PaymentFee[] => {
 
 /** Add / edit modal of a record: optional photo upload, errors and one input per form field. */
 export default function EntityFormModal({ config, db, choices, form }: Props) {
+    const { tr } = useT();
     const { formOpen, editing, values, errors, busy, dirty, formFields, close, set, save, uploadPhoto } = form;
     const firstLockedKey = formFields.find(f => f.lockOnEdit)?.key;
     const isStudentPayment = config.key === "feePayments";
+    const isExpensePayment = config.key === "expensePayments";
     const isNewStudentPayment = isStudentPayment && !editing;
     const [waafiConfig] = useSetting<{ enabled?: boolean; accountId?: string }>("waafi", {});
     const payableFees = isStudentPayment && values.studentId ? outstandingFees(db, values.studentId) : [];
     const selectedFee = payableFees.find(fee => fee.name === values.feeType);
     const due = selectedFee?.due || 0;
-    const accountMethods = isStudentPayment ? paymentMethodOptions(waafiConfig) : [];
+    const selectedExpense = isExpensePayment && values.expenseId ? db.expenses.find(e => e.id === values.expenseId) : undefined;
+    const expenseDue = selectedExpense ? expenseRemaining(db, selectedExpense, editing ? String(editing.id) : null) : 0;
+    const accountMethods = (isStudentPayment || isExpensePayment) ? paymentMethodOptions(waafiConfig) : [];
     // A cancellation must remain possible even after this receipt settled the final balance.
-    const paymentNotReady = isNewStudentPayment && !!values.studentId && (!payableFees.length || !accountMethods.length);
+    const paymentNotReady = (isNewStudentPayment && !!values.studentId && (!payableFees.length || !accountMethods.length))
+        || (isExpensePayment && !editing && !accountMethods.length);
     const change = (key: string, value: string) => {
         if (config.key === "students" && key === "admissionType" && value !== "Transfer") set("previousSchool", "");
         if (config.key === "students" && key === "hasDisability" && value !== "Yes") set("disabilityDetails", "");
@@ -63,6 +70,28 @@ export default function EntityFormModal({ config, db, choices, form }: Props) {
             return;
         }
         if (isStudentPayment && key === "amount" && due > 0 && value !== "" && Number(value) > due) value = String(due);
+        if ((isStudentPayment || isExpensePayment) && key === "accountId") {
+            set("accountId", value);
+            set("method", methodForAccount(value));
+            return;
+        }
+        if (isExpensePayment && key === "expenseId") {
+            const exp = db.expenses.find(e => e.id === value);
+            const cat = expenseCategoryName(db, exp);
+            const prevCat = expenseCategoryName(db, selectedExpense);
+            const rem = exp ? expenseRemaining(db, exp, editing ? String(editing.id) : null) : 0;
+            const defaultAcct = values.accountId || choices.accountId?.[0]?.value || "";
+            set("expenseId", value);
+            set("amount", exp ? String(rem > 0 ? rem : Number(exp.amount || 0)) : "");
+            if (exp && (!values.payee || values.payee === prevCat)) set("payee", cat);
+            if (exp && !values.reference && exp.reference) set("reference", String(exp.reference));
+            if (defaultAcct) {
+                if (!values.accountId) set("accountId", defaultAcct);
+                set("method", methodForAccount(defaultAcct));
+            }
+            return;
+        }
+        if (isExpensePayment && key === "amount" && expenseDue > 0 && value !== "" && Number(value) > expenseDue) value = String(expenseDue);
         set(key, value);
         const clearChildren = (parent: string) => formFields.filter(field => field.dependsOn === parent).forEach(field => {
             set(field.key, "");
@@ -72,13 +101,13 @@ export default function EntityFormModal({ config, db, choices, form }: Props) {
     };
 
     const footer = <>
-        <button className="btn btn-cancel" onClick={close}>Cancel</button>
+        <button className="btn btn-cancel" onClick={close}>{tr("Cancel")}</button>
         <button className="btn btn-primary" form="entity-form" disabled={!dirty || busy || paymentNotReady}>
-            {busy ? "Saving…" : editing ? "Save Changes" : `Add ${config.singular}`}
+            {busy ? tr("Saving…") : editing ? tr("Save Changes") : tr(`Add ${config.singular}`)}
         </button>
     </>;
 
-    return <Modal open={formOpen} onClose={close} title={`${editing ? "Edit" : "Add"} ${config.singular}`} size={config.key === "students" ? "extraWide" : config.compactForm ? undefined : "wide"} footer={footer}>
+    return <Modal open={formOpen} onClose={close} title={tr(`${editing ? "Edit" : "Add"} ${config.singular}`)} size={config.key === "students" ? "extraWide" : config.compactForm ? undefined : "wide"} footer={footer}>
         <form id="entity-form" className={`form-grid clean-form entity-form-${config.key}`} onSubmit={save} noValidate>
             {config.person && <div className="image-upload-row full">
                 <div className="image-placeholder">
@@ -86,15 +115,15 @@ export default function EntityFormModal({ config, db, choices, form }: Props) {
                         ? <img src={values.photo} alt=""/>
                         : values[config.person.nameKey]
                             ? <Avatar name={values[config.person.nameKey]} size="xl"/>
-                            : <><Icon name="plus" size={18}/>Add Image</>}
+                            : <><Icon name="plus" size={18}/>{tr("Add Image")}</>}
                 </div>
                 <div>
                     <label className="upload-button">
-                        Upload Image
+                        {tr("Upload Image")}
                         <input type="file" accept="image/png,image/jpeg" hidden onChange={uploadPhoto}/>
                     </label>
-                    {values.photo && <button type="button" className="text-button" onClick={() => set("photo", "")}>Remove</button>}
-                    <p>JPEG, PNG up to 2 MB</p>
+                    {values.photo && <button type="button" className="text-button" onClick={() => set("photo", "")}>{tr("Remove")}</button>}
+                    <p>{tr("JPEG, PNG up to 2 MB")}</p>
                 </div>
             </div>}
             {errors.length > 0 && <div className="form-errors full">
@@ -107,24 +136,29 @@ export default function EntityFormModal({ config, db, choices, form }: Props) {
                     : "This student has no unpaid charges to receive a payment for."}
                 {!accountMethods.length && <span> Add an active Cash, Bank, or WAAFI Wallet Finance Account first.</span>}
             </div>}
+            {isExpensePayment && selectedExpense && <div className="payment-match-note full">
+                <>Expense charge: <b>{expenseCategoryName(db, selectedExpense)}</b> ({selectedExpense.id}) · Charged <b>{money(Number(selectedExpense.amount || 0))}</b> · Remaining due: <b>{money(expenseDue)}</b>.</>
+                {!accountMethods.length && <span> Add an active Cash or Bank Finance Account first.</span>}
+            </div>}
             {formFields.filter(field => !field.visibleWhen || field.visibleWhen(values)).map(field => {
                 const feeOptions = payableFees.map(fee => ({ value: fee.name, label: `${fee.name} — Due ${money(fee.due)}` }));
                 const isFeeField = isStudentPayment && field.key === "feeType";
                 const isAmountField = isStudentPayment && field.key === "amount";
-                const isMethodField = isStudentPayment && field.key === "method";
+                const isExpenseAmountField = isExpensePayment && field.key === "amount";
+                const isMethodField = (isStudentPayment || isExpensePayment) && field.key === "method";
                 const adjustedField = isAmountField
                     ? { ...field, max: due || 0, hint: due ? `Outstanding balance: ${money(due)}. Enter an amount up to this value.` : "Choose a student with an unpaid charge first." }
-                    : field;
+                    : isExpenseAmountField && selectedExpense
+                        ? { ...field, max: expenseDue || undefined, hint: `Remaining balance: ${money(expenseDue)}. Auto-filled from expense charge.` }
+                        : field;
                 const options = isFeeField
                     ? feeOptions
-                    : isMethodField
-                        ? accountMethods
-                        // a field can show richer choices in the form than in the table (e.g. name -- phone -- balance)
-                        : field.formChoices ? field.formChoices(db, values) : choices[field.key];
+                    // a field can show richer choices in the form than in the table (e.g. name -- phone -- balance)
+                    : field.formChoices ? field.formChoices(db, values) : choices[field.key];
                 const disabled = field.fixed
                     || (!!field.dependsOn && !values[field.dependsOn])
                     || isFeeField
-                    || (isMethodField && !accountMethods.length);
+                    || isMethodField;
                 return <EntityFormField
                     key={field.key}
                     field={adjustedField}

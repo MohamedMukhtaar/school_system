@@ -1,5 +1,6 @@
 import { useSelector } from "react-redux";
 import { IRootState } from "../../store";
+import { useT } from "../../lib/i18n";
 import Icon from "../../components/Icon";
 import { ACADEMIC_YEAR, formatDate } from "../../lib/schoolData";
 import { useDashboardData } from "./useDashboardData";
@@ -12,6 +13,7 @@ import RecentPayments from "./RecentPayments";
 import ClassPerformance from "./ClassPerformance";
 import TeacherDashboard from "../teacher/TeacherDashboard";
 import FinanceDashboard from "./FinanceDashboard";
+import ParentDashboard from "./ParentDashboard";
 
 export default function Home() {
     const user = useSelector((state: IRootState) => state.auth.user);
@@ -19,17 +21,25 @@ export default function Home() {
     // that may have been granted to an administrator in an older installation.
     const isTeacher = !!user?.roles?.some(role => role.name.toLowerCase() === "teacher");
     const isFinanceUser = !!user?.roles?.some(role => ["accountant", "finance"].includes(role.name.toLowerCase()));
-    const { data, className, studentName } = useDashboardData();
+    const isParent = !!user?.roles?.some(role => role.name.toLowerCase() === "parent");
     if (isTeacher) return <TeacherDashboard/>;
+    if (isParent) return <ParentDashboard/>;
     if (isFinanceUser) return <FinanceDashboard/>;
+
+    return <AdminDashboard firstName={user?.name?.split(" ")[0] || "Admin"}/>;
+}
+
+function AdminDashboard({ firstName }: { firstName: string }) {
+    const { data, className, studentName } = useDashboardData();
+    const { tr } = useT();
 
     return <div className="dashboard">
         <div className="welcome-row">
             <div>
-                <h1>Welcome, {user?.name?.split(" ")[0] || "Admin"}</h1>
-                <p>You have <span className="text-primary fw-bold">{data.today.present + data.today.late}</span> students present on {data.latest ? formatDate(data.latest) : "the last school day"}</p>
+                <h1>{tr(`Welcome, ${firstName}`)}</h1>
+                <p><span className="text-primary fw-bold">{data.today.present + data.today.late}</span> {tr("Students")} • {data.latest ? formatDate(data.latest) : tr("Today")}</p>
             </div>
-            <div className="welcome-chip"><Icon name="calendar" size={15}/> Academic Year <b>{ACADEMIC_YEAR}</b></div>
+            <div className="welcome-chip"><Icon name="calendar" size={15}/> {tr("Academic Year")} <b>{ACADEMIC_YEAR}</b></div>
         </div>
 
         <KpiCards data={data}/>

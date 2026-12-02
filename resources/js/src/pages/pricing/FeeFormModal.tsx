@@ -1,5 +1,6 @@
 import { FormEvent } from "react";
 import Modal from "../../components/Modal";
+import SearchSelect from "../../components/SearchSelect";
 import { ACADEMIC_YEAR } from "../../lib/schoolData";
 
 export const FREQUENCIES = ["Monthly", "Termly", "Yearly", "One-time"];
@@ -32,7 +33,7 @@ export default function FeeFormModal({ open, editing, form, setForm, onClose, on
         title={editing ? "Edit Fee" : "Add Fee"}
         footer={<>
             <button className="btn btn-cancel" onClick={onClose}>Cancel</button>
-            <button className="btn btn-primary" form="pe-fee">Save</button>
+            <button className="btn btn-primary" form="pe-fee" disabled={(form.targetType === "Stage" && !form.stage) || (form.targetType === "Level" && !form.level)}>Save</button>
         </>}
     >
         <form id="pe-fee" className="form-grid clean-form" onSubmit={onSubmit}>
@@ -47,19 +48,13 @@ export default function FeeFormModal({ open, editing, form, setForm, onClose, on
                     <option>All Levels</option><option>Stage</option><option>Level</option>
                 </select>
             </label>
-            {form.targetType === "Stage" ? <label className="field">
+            {form.targetType === "Stage" ? <div className="field">
                 <span>Stage <i>*</i></span>
-                <select required value={form.stage} onChange={e => setForm({ ...form, stage: e.target.value })}>
-                    <option value="" disabled>Select stage</option>
-                    {stages.map(s => <option key={s}>{s}</option>)}
-                </select>
-            </label> : form.targetType === "Level" ? <label className="field">
+                <SearchSelect value={form.stage} onChange={stage => setForm({ ...form, stage })} choices={stages.map(s => ({ value: s, label: s }))} placeholder="Select stage"/>
+            </div> : form.targetType === "Level" ? <div className="field">
                 <span>Level <i>*</i></span>
-                <select required value={form.level} onChange={e => setForm({ ...form, level: e.target.value })}>
-                    <option value="" disabled>Select level</option>
-                    {levels.map(l => <option key={l}>{l}</option>)}
-                </select>
-            </label> : null}
+                <SearchSelect value={form.level} onChange={level => setForm({ ...form, level })} choices={levels.map(l => ({ value: l, label: l }))} placeholder="Select level"/>
+            </div> : null}
             <label className="field">
                 <span>Amount ($) <i>*</i></span>
                 <input type="number" min={0} step="0.01" required value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })}/>

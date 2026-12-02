@@ -28,7 +28,7 @@ export const studentsModule: EntityConfig = {
         { key: "newAddressArea", label: "New Address Area", required: true, list: false, import: false, placeholder: "e.g. Wardhiigley", visibleWhen: values => values.addressMode === "New Address" },
         { key: "admissionDate", label: "Admission Date", tableLabel: "A. Date", type: "date", default: () => todayIso() },
         { key: "admissionType", label: "Admission Type", required: true, type: "select", options: ["New", "Transfer"], default: "New", filter: true, aliases: ["admission type", "student type", "new or transfer"] },
-        { key: "previousSchool", label: "Previous School", list: false, visibleWhen: values => values.admissionType === "Transfer", aliases: ["previous school", "former school", "school from"] },
+        { key: "previousSchool", label: "Previous School", list: false, placeholder: "e.g. Al-Nour School", visibleWhen: values => values.admissionType === "Transfer", aliases: ["previous school", "former school", "school from"] },
         { key: "hasDisability", label: "Has Disability", required: true, type: "select", options: ["No", "Yes"], default: "No", filter: true, aliases: ["disability", "has disability", "special needs"] },
         { key: "disabilityDetails", label: "Disability Type", type: "select", options: ["Physical", "Visual", "Hearing", "Speech & Language", "Intellectual", "Learning", "Psychosocial", "Multiple", "Other"], list: false, visibleWhen: values => values.hasDisability === "Yes", aliases: ["disability type", "disability details", "special needs type"] },
         { key: "studentCategory", label: "Student Category", required: true, type: "select", options: ["Regular", "Refugee"], default: "Regular", filter: true, aliases: ["student category", "refugee status", "refugee"] },
@@ -88,7 +88,7 @@ export const parentsModule: EntityConfig = {
         { key: "altPhone", label: "Alternative Phone" },
         { key: "state", label: "State", type: "select", options: ["Active", "Inactive"], default: "Active" },
     ],
-    extraColumns: db => [{ key: "children", header: "Children", value: r => db.students.filter(s => s.parentId === r.id).map(s => s.name).join(", ") || "—" }],
+    extraColumns: db => [{ key: "children", header: "Children", value: r => db.students.filter(s => s.parentId === r.id && s.status === "Active").map(s => s.name).join(", ") || "—" }],
     validate: (row, db, editingId) => {
         const phone = String(row.phone).replace(/\D/g, "").slice(-9);
         return db.parents.some(p => p.id !== editingId && String(p.phone).replace(/\D/g, "").slice(-9) === phone) ? ["Another parent already has this phone number."] : [];
@@ -105,10 +105,10 @@ export const addressesModule: EntityConfig = {
     idMode: "auto", idPrefix: "ADR-", idSize: 4, idLabel: "Address ID",
     fields: [
         { key: "district", label: "District", required: true, type: "select", options: DISTRICTS, filter: true },
-        { key: "village", label: "Village", required: true },
-        { key: "area", label: "Area", required: true },
+        { key: "village", label: "Village", required: true, placeholder: "e.g. KPP" },
+        { key: "area", label: "Area", required: true, placeholder: "e.g. Hodan" },
     ],
-    extraColumns: db => [{ key: "students", header: "Students", align: "center", value: r => db.students.filter(s => s.addressId === r.id).length }],
+    extraColumns: db => [{ key: "students", header: "Students", align: "center", value: r => db.students.filter(s => s.addressId === r.id && s.status === "Active").length }],
     validate: (row, db, editingId) => {
         const key = (a: Rec) => [a.district, a.village, a.area].join("|").toLowerCase();
         return db.addresses.some(a => a.id !== editingId && key(a) === key(row)) ? ["This address already exists."] : [];

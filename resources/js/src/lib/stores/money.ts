@@ -98,6 +98,16 @@ export const paymentMethodOptions = (waafiConfig: WaafiPaymentConfig = readSetti
     return options;
 };
 
+/** Find an active Finance Account by id. */
+export const accountById = (accountId: unknown): RemoteRow | undefined =>
+    activeAccounts().find(account => String(account.id) === String(accountId || ""));
+
+/** UI Payment Method label derived from a Finance Account's kind. */
+export const methodForAccount = (accountId: unknown): string => {
+    const account = accountById(accountId);
+    return account ? (KIND_METHOD[String(account.kind || "cash")] || "Cash") : "Cash";
+};
+
 /** The exact active Finance Account a method is allowed to post to; never fall back to another type. */
 export const accountFor = (method: unknown): number | null => {
     const name = text(method);

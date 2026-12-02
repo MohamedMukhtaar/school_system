@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import Icon from "../../components/Icon";
 import PageHead from "../../components/PageHead";
 import ModuleTabs from "../../components/ModuleTabs";
+import SearchSelect from "../../components/SearchSelect";
 import DataTable, { sheetFromColumns } from "../../components/DataTable";
 import axiosInstance from "../../utils/axios";
 import { apiError, attempt, useRemote } from "../../lib/remote";
@@ -76,8 +77,8 @@ export default function ReportCardsPage() {
         </PageHead>
         <ModuleTabs group="exams"/>
         <section className="panel filter-card no-print">
-            <label>Term<select value={term?.id || ""} onChange={e => setTermId(e.target.value)}>{yearTerms.map(t => <option key={t.id} value={t.id}>{t.name} · {t.academicYear}</option>)}</select></label>
-            <label>Class<select value={classId} onChange={e => setClassId(e.target.value)}>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+            <div className="field"><span>Term</span><SearchSelect value={term?.id || ""} onChange={setTermId} choices={yearTerms.map(t => ({ value: t.id, label: `${t.name} · ${t.academicYear}` }))} placeholder="Select term"/></div>
+            <div className="field"><span>Class</span><SearchSelect value={classId} onChange={setClassId} choices={classes.map(c => ({ value: c.id, label: c.name }))} placeholder="Select class"/></div>
             <label>Status<select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="">All</option>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
             <div className="filter-meta"><span>Cards <b>{rows.length}</b></span><span>Published <b>{rows.filter(r => r.status === "Published").length}</b></span></div>
             <button className="btn btn-light" disabled={busy || !rows.length} onClick={() => void publishAll("Published")}><Icon name="check" size={15}/> Publish All</button>

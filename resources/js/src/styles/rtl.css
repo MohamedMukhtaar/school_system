@@ -1,0 +1,165 @@
+/* Right-to-left layout overrides applied automatically when <html dir="rtl"> (Arabic). */
+html[dir="rtl"] body {
+    direction: rtl;
+    text-align: right;
+    font-family: "Segoe UI", Tahoma, Arial, Inter, system-ui, sans-serif;
+}
+
+html[dir="rtl"] .sidebar {
+    inset: 0 0 0 auto;
+    border-right: 0;
+    border-left: 1px solid #e6eaed;
+}
+
+html[dir="rtl"] .brand {
+    left: auto;
+    right: 0;
+    border-right: 0;
+    border-left: 1px solid #e6eaed;
+}
+
+html[dir="rtl"] .main-panel {
+    margin-left: 0;
+    margin-right: 252px;
+}
+
+html[dir="rtl"] .sidebar-collapsed .main-panel {
+    margin-left: 0;
+    margin-right: 78px;
+}
+
+html[dir="rtl"] .collapse-button {
+    right: auto;
+    left: 14px;
+}
+
+html[dir="rtl"] .sidebar-collapsed .collapse-button {
+    left: auto;
+    right: 88px;
+}
+
+html[dir="rtl"] .top-actions {
+    margin-left: 0;
+    margin-right: auto;
+}
+
+html[dir="rtl"] .top-search kbd {
+    margin-left: 0;
+    margin-right: auto;
+}
+
+html[dir="rtl"] .menu-parent {
+    text-align: right;
+}
+
+html[dir="rtl"] .menu-parent .ui-icon:last-child {
+    margin-left: 0;
+    margin-right: auto;
+}
+
+html[dir="rtl"] .submenu {
+    margin: 2px 6px 12px 0;
+    padding-left: 0;
+    padding-right: 10px;
+}
+
+html[dir="rtl"] .profile-menu,
+html[dir="rtl"] .control-menu {
+    right: auto;
+    left: 0;
+}
+
+html[dir="rtl"] .profile-menu button,
+html[dir="rtl"] .search-select-control,
+html[dir="rtl"] .search-select-options button,
+html[dir="rtl"] .school-date-input,
+html[dir="rtl"] th,
+html[dir="rtl"] td {
+    text-align: right;
+}
+
+html[dir="rtl"] .align-right,
+html[dir="rtl"] .list-end {
+    text-align: left;
+    align-items: flex-start;
+}
+
+html[dir="rtl"] .row-actions {
+    justify-content: flex-start;
+}
+
+html[dir="rtl"] .page-header .page-btn {
+    margin-left: 0;
+    margin-right: auto;
+}
+
+html[dir="rtl"] .finance-success { border-left: 1px solid #e0e7ee; border-right: 3px solid #39b881; }
+html[dir="rtl"] .finance-primary { border-left: 1px solid #e0e7ee; border-right: 3px solid #3478f6; }
+html[dir="rtl"] .finance-warning { border-left: 1px solid #e0e7ee; border-right: 3px solid #f0a13d; }
+html[dir="rtl"] .finance-danger { border-left: 1px solid #e0e7ee; border-right: 3px solid #ef565d; }
+html[dir="rtl"] .finance-info { border-left: 1px solid #e0e7ee; border-right: 3px solid #00a6a0; }
+html[dir="rtl"] .finance-secondary { border-left: 1px solid #e0e7ee; border-right: 3px solid #7d72dc; }
+html[dir="rtl"] .attendance-total.present { border-left: 0; border-right: 4px solid #63b87c; }
+html[dir="rtl"] .attendance-total.absent { border-left: 0; border-right: 4px solid #e96767; }
+html[dir="rtl"] .expense-total { border-left: 0 !important; border-right: 4px solid #eca74b !important; }
+
+html[dir="rtl"] .overview-stat {
+    border-left: 0;
+    border-right: 1px solid var(--dp-border);
+    padding-left: 0;
+    padding-right: 16px;
+}
+
+html[dir="rtl"] .school-calendar-head button:first-child .ui-icon {
+    transform: rotate(0deg);
+}
+
+html[dir="rtl"] .school-calendar-head button:last-child .ui-icon {
+    transform: rotate(180deg);
+}
+
+html[dir="rtl"] .login-theme-toggle {
+    right: auto;
+    left: 22px;
+}
+
+.login-top-controls {
+    position: fixed;
+    top: 18px;
+    right: 22px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+html[dir="rtl"] .login-top-controls {
+    right: auto;
+    left: 22px;
+}
+
+.login-theme-inline {
+    position: static !important;
+}
+
+html[data-theme="dark"][dir="rtl"] .sidebar,
+html[data-theme="dark"][dir="rtl"] .brand {
+    border-left-color: #2b3545;
+}
+
+@media (max-width: 1100px) {
+    html[dir="rtl"] .sidebar {
+        transform: translateX(100%);
+    }
+    html[dir="rtl"] .sidebar.is-open {
+        transform: none;
+    }
+    html[dir="rtl"] .main-panel,
+    html[dir="rtl"] .sidebar-collapsed .main-panel {
+        margin-right: 0;
+    }
+    html[dir="rtl"] .sidebar-collapsed .menu-parent > .ui-icon:last-child {
+        margin-left: 0;
+        margin-right: auto;
+    }
+}

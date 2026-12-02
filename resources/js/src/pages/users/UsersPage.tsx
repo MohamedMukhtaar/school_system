@@ -8,6 +8,7 @@ import { userApi } from "../../services/user";
 import { roleApi } from "../../services/role";
 import { IUser } from "../../types";
 import { usePermission } from "../../hooks/usePermission";
+import { useT } from "../../lib/i18n";
 import { useUserForm } from "./useUserForm";
 import { useResetPassword } from "./useResetPassword";
 import UserDetails from "./UserDetails";
@@ -30,6 +31,7 @@ type UserCategory = typeof USER_TABS[number]["id"];
 export default function Users() {
     const client = useQueryClient();
     const { hasPermission } = usePermission();
+    const { tr } = useT();
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState("");
     const [query, setQuery] = useState("");
@@ -73,10 +75,10 @@ export default function Users() {
         <PageHeader title="Users" description="Manage staff accounts, roles, and account access." actionLabel={hasPermission("create users") ? "Add User" : undefined} onAction={userForm.openCreate}/>
         <section className="user-account-tools">
             <div><b>Automatic portal accounts</b><span>Teacher, student and parent logins use their name plus a short number. New accounts start inactive; set a password, then activate them when ready.</span></div>
-            {hasPermission("create users") && <button className="btn btn-light" onClick={() => provision.mutate()} disabled={provision.isPending}><Icon name="refresh" size={15}/>{provision.isPending ? "Syncing..." : "Sync Portal Accounts"}</button>}
+            {hasPermission("create users") && <button className="btn btn-light" onClick={() => provision.mutate()} disabled={provision.isPending}><Icon name="refresh" size={15}/>{provision.isPending ? tr("Syncing...") : tr("Sync Portal Accounts")}</button>}
         </section>
         <nav className="user-category-tabs" aria-label="User categories">
-            {USER_TABS.map(tab => <button key={tab.id} type="button" className={category === tab.id ? "active" : ""} onClick={() => { setCategory(tab.id); setPage(1); }}><Icon name={tab.icon} size={16}/><span>{tab.label}</span></button>)}
+            {USER_TABS.map(tab => <button key={tab.id} type="button" className={category === tab.id ? "active" : ""} onClick={() => { setCategory(tab.id); setPage(1); }}><Icon name={tab.icon} size={16}/><span>{tr(tab.label)}</span></button>)}
         </nav>
         <UsersTable records={records} isLoading={users.isLoading} isError={users.isError}
             page={page} lastPage={users.data?.last_page || 1}

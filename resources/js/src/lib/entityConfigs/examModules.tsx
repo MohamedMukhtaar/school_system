@@ -12,17 +12,17 @@ export const examsModule: EntityConfig = {
     key: "exams", path: PATHS.exams, group: "exams", title: "Exams", singular: "Exam", description: "Examinations for each academic year and term, with their marks settings.",
     idMode: "auto", idPrefix: "", idLabel: "Exam ID", primary: "name",
     fields: [
-        { key: "name", label: "Exam Name", required: true },
+        { key: "name", label: "Exam Name", required: true, placeholder: "e.g. Midterm Exam" },
         { key: "type", label: "Exam Type", required: true, type: "select", options: EXAM_TYPES, default: "Midterm", filter: true },
         currentYear,
         currentTerm,
         { key: "startDate", label: "Start Date", required: true, type: "date" },
         { key: "endDate", label: "End Date", required: true, type: "date" },
-        { key: "maxMarks", label: "Maximum Marks", type: "number", min: 1, default: "100" },
-        { key: "passMarks", label: "Pass Marks", type: "number", min: 0, default: "50" },
-        { key: "weight", label: "Weight Percent", type: "number", min: 0, max: 100, default: "100", hint: "Share of the term grade" },
+        { key: "maxMarks", label: "Maximum Marks", type: "number", min: 1, default: "100", placeholder: "e.g. 100" },
+        { key: "passMarks", label: "Pass Marks", type: "number", min: 0, default: "50", placeholder: "e.g. 50" },
+        { key: "weight", label: "Weight Percent", type: "number", min: 0, max: 100, default: "100", hint: "Share of the term grade", placeholder: "e.g. 40" },
         status(EXAM_STATUSES),
-        { key: "description", label: "Description", type: "textarea", full: true },
+        { key: "description", label: "Description", type: "textarea", full: true, placeholder: "Optional exam scope or notes" },
     ],
     extraColumns: db => [{ key: "marks", header: "Marks Entered", align: "center", value: r => db.results.filter(x => x.examId === r.id).length }],
     validate: row => [
@@ -49,7 +49,7 @@ export const examSchedulesModule: EntityConfig = {
         { key: "startTime", label: "Start Time", required: true, type: "time", default: "08:00" },
         { key: "endTime", label: "End Time", required: true, type: "time", default: "10:00" },
         status(SCHEDULE_STATUSES),
-        { key: "notes", label: "Notes", full: true, list: false },
+        { key: "notes", label: "Notes", full: true, list: false, placeholder: "Optional hall or paper notes" },
     ],
     validate: (row, db, editingId) => {
         const errors = endAfterStart("startTime", "endTime", "End time")(row);
@@ -67,14 +67,14 @@ export const certificatesModule: EntityConfig = {
     fields: [
         { key: "studentId", label: "Student", required: true, type: "select", choices: choice.students },
         { key: "type", label: "Certificate Type", required: true, type: "select", options: ["Graduation", "Transcript", "Completion", "Transfer", "Character"], filter: true },
-        { key: "title", label: "Title", required: true },
+        { key: "title", label: "Title", required: true, placeholder: "e.g. Certificate of Completion" },
         year,
         { key: "classId", label: "Class", type: "select", choices: choice.classes, filter: true },
         { key: "issueDate", label: "Issue Date", required: true, type: "date", default: () => todayIso() },
-        { key: "gpa", label: "GPA", type: "number", min: 0 },
-        { key: "division", label: "Division" },
+        { key: "gpa", label: "GPA", type: "number", min: 0, placeholder: "e.g. 3.75" },
+        { key: "division", label: "Division", placeholder: "e.g. First Division" },
         status(["Issued", "Revoked", "Draft"]),
-        { key: "remarks", label: "Remarks", type: "textarea", full: true },
+        { key: "remarks", label: "Remarks", type: "textarea", full: true, placeholder: "Optional remarks" },
     ],
 };
 

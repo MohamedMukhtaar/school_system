@@ -1,5 +1,7 @@
 import { FormEvent } from "react";
+import DatePicker from "../../../components/DatePicker";
 import Modal from "../../../components/Modal";
+import SearchSelect from "../../../components/SearchSelect";
 import { todayIso } from "../settingsKit";
 import { Account, INCOME_CATEGORIES, accountLabel } from "../settingsData";
 
@@ -28,13 +30,10 @@ export default function IncomeFormModal({ open, form, setForm, onClose, onSubmit
         </>}
     >
         <form id="income-form" className="form-grid clean-form" onSubmit={onSubmit}>
-            <label className="field">
+            <div className="field">
                 <span>Receiving Account <i>*</i></span>
-                <select required value={form.accountId} onChange={e => setForm({ ...form, accountId: e.target.value })}>
-                    <option value="" disabled>Select account</option>
-                    {active.map(a => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-                </select>
-            </label>
+                <SearchSelect value={form.accountId} onChange={accountId => setForm({ ...form, accountId })} choices={active.map(a => ({ value: a.id, label: accountLabel(a) }))} placeholder="Select account"/>
+            </div>
             <label className="field">
                 <span>Category <i>*</i></span>
                 <select required value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}>
@@ -46,10 +45,10 @@ export default function IncomeFormModal({ open, form, setForm, onClose, onSubmit
                 <span>Amount <i>*</i></span>
                 <input required type="number" min="0.01" step="0.01" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })}/>
             </label>
-            <label className="field">
+            <div className="field">
                 <span>Date <i>*</i></span>
-                <input required type="date" max={todayIso()} value={form.date} onChange={e => setForm({ ...form, date: e.target.value })}/>
-            </label>
+                <DatePicker max={todayIso()} value={form.date} onChange={date => setForm({ ...form, date })} ariaLabel="Date"/>
+            </div>
             <label className="field full">
                 <span>Description</span>
                 <input value={form.description} onChange={e => setForm({ ...form, description: e.target.value })}/>

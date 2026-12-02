@@ -352,3 +352,64 @@ html[data-theme="dark"] .online-builder-panel,html[data-theme="dark"] .online-pa
 
 /* Permission denial remains at the attempted address, never redirects to /unauthorized. */
 .access-denied-page{min-height:calc(100vh - 150px);display:grid;place-items:center;padding:32px 20px}.access-denied-card{width:min(510px,100%);padding:34px;text-align:center;border:1px solid #e1e7ed;border-radius:16px;background:#fff;box-shadow:0 16px 36px rgba(24,43,74,.09)}.access-denied-code{font-size:12px;font-weight:800;letter-spacing:2px;color:#df8330}.access-denied-icon{width:58px;height:58px;margin:13px auto;border-radius:50%;display:grid;place-items:center;background:#fff1e5;color:#ea913d}.access-denied-card h1{margin:0;color:#172b4d;font-size:23px}.access-denied-card p{margin:8px 0;color:#607088}.access-denied-card small{color:#98a4b2;overflow-wrap:anywhere}.access-denied-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:24px}html[data-theme="dark"] .access-denied-card{background:#1d2735;border-color:#344152;box-shadow:none}html[data-theme="dark"] .access-denied-card h1{color:#f4f7fb}html[data-theme="dark"] .access-denied-card p{color:#b7c3d2}@media(max-width:480px){.access-denied-card{padding:26px 18px}.access-denied-actions{align-items:stretch;flex-direction:column}.access-denied-actions .btn{width:100%}}
+
+/* Parent portal layout details */
+.parent-portal-warning{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.parent-child-meta{display:flex;flex-direction:column;min-width:0}
+.parent-child-meta b{color:var(--dp-title);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.parent-child-meta small{color:var(--dp-muted);font-size:11px}
+.parent-result-score{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.parent-result-score strong{color:var(--dp-title)!important;font-size:12px}
+.parent-notices{display:grid;gap:12px}
+.parent-notice-item{padding:14px 16px;border:1px solid var(--dp-border);border-radius:10px;background:var(--dp-light)}
+.parent-notice-item header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.parent-notice-item h6{margin:0;color:var(--dp-title);font-size:14px;font-weight:700}
+.parent-notice-item small{color:var(--dp-muted);font-size:11px;white-space:nowrap}
+.parent-notice-item p{margin:0;color:var(--dp-body);font-size:13px;line-height:1.5}
+html[data-theme="dark"] .parent-notice-item{background:#1a2230;border-color:#344152}
+.parent-welcome-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.parent-children-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.parent-child-card{padding:20px;display:flex;flex-direction:column;gap:16px}
+.parent-child-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.parent-child-card-head h5{margin:0;font-size:16px;font-weight:700;color:var(--dp-title)}
+.parent-child-card-head p{margin:3px 0 0;font-size:12px;color:var(--dp-muted)}
+.parent-child-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.parent-child-facts>div{padding:10px 12px;border:1px solid var(--dp-border);border-radius:8px;background:var(--dp-light)}
+.parent-child-facts small{display:block;font-size:11px;color:var(--dp-muted);margin-bottom:3px}
+.parent-child-facts b{font-size:13px;color:var(--dp-title)}
+.parent-child-actions{display:flex;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px solid var(--dp-border)}
+.parent-filter-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;padding:16px 20px;border-bottom:1px solid var(--dp-border)}
+.parent-filter-between{justify-content:space-between}
+.parent-filter-group{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
+.parent-filter-field{display:flex;flex-direction:column;gap:5px;min-width:195px}
+.parent-filter-field>span{font-size:11px;font-weight:600;color:var(--dp-muted)}
+.parent-filter-dates-field{min-width:max-content}
+.parent-filter-bar .school-date-input{height:38px;font-size:13px;border-color:var(--dp-border);border-radius:5px}
+.parent-filter-bar .charge-date-range .school-date-picker{width:155px;min-width:155px;flex:0 0 155px}
+.parent-inline-tabs{margin:0!important}
+.parent-report-type-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.parent-report-type-card{display:flex;align-items:center;gap:12px;padding:16px;border:1px solid var(--dp-border);border-radius:11px;background:#fff;text-align:left;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease}
+.parent-report-type-card b{display:block;font-size:14px;color:var(--dp-title)}
+.parent-report-type-card small{display:block;margin-top:3px;font-size:12px;color:var(--dp-muted)}
+.parent-report-type-card.active{border-color:var(--dp-primary);box-shadow:0 0 0 2px rgba(254,159,67,.16)}
+.parent-export-buttons{display:flex;flex-wrap:wrap;gap:8px}
+.parent-summary-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.parent-summary-strip>div{padding:12px 14px;border:1px solid var(--dp-border);border-radius:9px;background:var(--dp-light)}
+.parent-summary-strip small{display:block;font-size:11px;color:var(--dp-muted);margin-bottom:4px}
+.parent-summary-strip b{font-size:17px;color:var(--dp-title)}
+.parent-report-card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.parent-report-card-tile{padding:16px;border:1px solid var(--dp-border);border-radius:10px;background:var(--dp-light);display:flex;flex-direction:column;gap:12px}
+.parent-report-card-tile header,.parent-report-card-tile footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.parent-report-card-tile header b{display:block;color:var(--dp-title);font-size:14px}
+.parent-report-card-tile header small,.parent-report-card-tile footer small{color:var(--dp-muted);font-size:11px}
+.parent-report-card-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:12px;color:var(--dp-body)}
+.parent-report-card-metrics b{display:block;color:var(--dp-title);font-size:13px}
+.parent-search-field{min-width:280px!important;flex:1;max-width:420px}
+.parent-search-box{display:flex;align-items:center;gap:8px;height:38px;padding:0 11px;border:1px solid var(--dp-border);border-radius:7px;background:#fff;color:var(--dp-muted)}
+.parent-search-box input{border:0!important;padding:0!important;height:100%!important;width:100%;outline:none;background:transparent!important}
+.parent-notice-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--dp-border);font-size:12px;color:var(--dp-muted)}
+.parent-notice-foot b{color:var(--dp-title)}
+html[data-theme="dark"] .parent-child-facts>div,html[data-theme="dark"] .parent-summary-strip>div,html[data-theme="dark"] .parent-report-card-tile{background:#1a2230;border-color:#344152}
+html[data-theme="dark"] .parent-report-type-card,html[data-theme="dark"] .parent-search-box{background:#1d2735;border-color:#344152;color:#e8edf4}
+@media(max-width:1100px){.parent-children-grid,.parent-report-type-grid{grid-template-columns:1fr}.parent-summary-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.parent-child-facts,.parent-report-card-metrics,.parent-summary-strip{grid-template-columns:1fr}.parent-filter-field{width:100%;min-width:0}.parent-filter-bar .charge-date-range{width:100%}.parent-filter-bar .charge-date-range .school-date-picker{width:auto;min-width:0;flex:1 1 130px}}

@@ -5,6 +5,8 @@ import Icon from "../components/Icon";
 import PageHead from "../components/PageHead";
 import Modal from "../components/Modal";
 import DataTable, { Column } from "../components/DataTable";
+import DatePicker from "../components/DatePicker";
+import SearchSelect from "../components/SearchSelect";
 import axiosInstance from "../utils/axios";
 import { apiError, reloadAll } from "../lib/remote";
 
@@ -61,10 +63,13 @@ function ActivityLogs() {
         <PageHead title="Activity Logs" description="Who changed what and when, across the school system (latest 100 for the filters chosen)."/>
         <DataTable rows={rows} columns={columns} title="Activity Logs" selectable={false} emptyText={loading ? "Loading activity…" : "No activity for these filters."} initialSort={{ key: "date", dir: "desc" }}
             filters={<>
-                <select value={filters.module} onChange={e => set("module", e.target.value)} aria-label="Module"><option value="">All modules</option>{modules.map(m => <option key={m} value={m}>{m.replace(/([a-z])([A-Z])/g, "$1 $2")}</option>)}</select>
+                <SearchSelect value={filters.module} onChange={v => set("module", v)} choices={modules.map(m => ({ value: m, label: m.replace(/([a-z])([A-Z])/g, "$1 $2") }))} placeholder="All modules"/>
                 <select value={filters.event} onChange={e => set("event", e.target.value)} aria-label="Action"><option value="">All actions</option>{EVENTS.map(e => <option key={e} value={e}>{label(e)}</option>)}</select>
-                <input type="date" value={filters.from} onChange={e => set("from", e.target.value)} aria-label="From"/>
-                <input type="date" value={filters.to} onChange={e => set("to", e.target.value)} aria-label="To"/>
+                <div className="charge-date-range" aria-label="Activity date range">
+                    <DatePicker value={filters.from} max={filters.to || undefined} onChange={v => set("from", v)} placeholder="From date" ariaLabel="From"/>
+                    <span>to</span>
+                    <DatePicker value={filters.to} min={filters.from || undefined} onChange={v => set("to", v)} placeholder="To date" ariaLabel="To"/>
+                </div>
             </>}
             actions={e => <button title="View details" onClick={() => setSelected(e)}><Icon name="eye" size={15}/></button>}/>
         <Modal open={!!selected} onClose={() => setSelected(null)} title="Activity Details" footer={<button className="btn btn-primary" onClick={() => setSelected(null)}>Close</button>}>

@@ -14,9 +14,9 @@ export const academicYearsModule: EntityConfig = {
     idMode: "auto", idLabel: "Academic Year", primary: "id",
     idGenerator: row => yearOf(row),
     fields: [
-        { key: "name", label: "Name", required: true, placeholder: "2027/2028" },
-        { key: "startDate", label: "Start Date", required: true, type: "date" },
-        { key: "endDate", label: "End Date", required: true, type: "date" },
+        { key: "name", label: "Name", required: true, placeholder: "e.g. 2026/2027" },
+        { key: "startDate", label: "Start Date", required: true, type: "date", placeholder: "Select start date" },
+        { key: "endDate", label: "End Date", required: true, type: "date", placeholder: "Select end date" },
         { key: "isCurrent", label: "Current Academic Year", required: true, type: "select", options: ["Yes", "No"], default: "No" },
     ],
     validate: (row, db, editingId) => [
@@ -36,7 +36,7 @@ export const termsModule: EntityConfig = {
     idMode: "auto", idPrefix: "TRM-", idLabel: "Term ID", primary: "name",
     fields: [
         { key: "academicYear", label: "Academic Year", required: true, type: "select", choices: choice.years, filter: true },
-        { key: "name", label: "Term Name", required: true },
+        { key: "name", label: "Term Name", required: true, placeholder: "e.g. Term 1" },
         { key: "startDate", label: "Start Date", required: true, type: "date" },
         { key: "endDate", label: "End Date", required: true, type: "date" },
         { key: "isCurrent", label: "Current Term", required: true, type: "select", options: ["Yes", "No"], default: "No" },
@@ -60,7 +60,7 @@ export const levelsModule: EntityConfig = {
         { key: "name", label: "Level Name", required: true, placeholder: "e.g. Grade 6" },
         { key: "code", label: "Level Code", generated: true },
         { key: "stage", label: "Stage", required: true, type: "select", choices: choice.stages, filter: true },
-        { key: "order", label: "Display Order", type: "number", min: 1 },
+        { key: "order", label: "Display Order", type: "number", min: 1, placeholder: "e.g. 6" },
         status(),
     ],
     extraColumns: db => [{ key: "classes", header: "Classes", align: "center", value: r => db.classes.filter(c => c.level === r.name).length }],
@@ -81,7 +81,7 @@ export const stagesModule: EntityConfig = {
     compactForm: true,
     fields: [
         { key: "name", label: "Stage Name", required: true, placeholder: "e.g. Primary", full: true },
-        { key: "order", label: "Display Order", type: "number", min: 0, default: "0", full: true },
+        { key: "order", label: "Display Order", type: "number", min: 0, default: "0", full: true, placeholder: "e.g. 1" },
         { ...status(), full: true },
     ],
     extraColumns: db => [{ key: "levels", header: "Levels", align: "center", value: r => db.levels.filter(l => l.stage === r.name).length }],
@@ -111,10 +111,10 @@ export const classesModule: EntityConfig = {
     fields: [
         { key: "shift", label: "Shift", required: true, type: "select", choices: choice.shifts, filter: true },
         { key: "level", label: "Level", required: true, type: "select", choices: choice.levels, filter: true },
-        { key: "section", label: "Section", required: true, placeholder: "e.g. C" },
+        { key: "section", label: "Section", required: true, placeholder: "e.g. A" },
         { key: "name", label: "Class", placeholder: "Defaults to Level - Section" },
         { key: "room", label: "Room", required: true, type: "select", choices: choice.rooms },
-        { key: "order", label: "Display Order", type: "number", min: 0, default: "0" },
+        { key: "order", label: "Display Order", type: "number", min: 0, default: "0", placeholder: "e.g. 1" },
         { ...status(), generated: true },
     ],
     extraColumns: db => [{
@@ -141,11 +141,11 @@ export const subjectsModule: EntityConfig = {
     key: "subjects", path: PATHS.subjects, group: "academics", title: "Subjects", singular: "Subject", description: "Subjects taught at the school and their weekly periods.",
     idMode: "auto", idPrefix: "SUB-", idLabel: "Subject ID", primary: "name",
     fields: [
-        { key: "name", label: "Subject Name", required: true },
+        { key: "name", label: "Subject Name", required: true, placeholder: "e.g. Mathematics" },
         { key: "code", label: "Subject Code", generated: true },
         { key: "category", label: "Category", type: "select", options: ["Core", "Elective"], filter: true },
         { key: "type", label: "Teaching Type", type: "select", options: ["Theory", "Practical", "Both"], default: "Theory", filter: true },
-        { key: "periods", label: "Weekly Periods", type: "number", min: 1, max: 10, default: "3" },
+        { key: "periods", label: "Weekly Periods", type: "number", min: 1, max: 10, default: "3", placeholder: "e.g. 4" },
         status(),
     ],
     extraColumns: db => [{ key: "teachers", header: "Teachers", align: "center", value: r => db.teachers.filter(t => t.subject === r.name).length }],
@@ -159,11 +159,11 @@ export const roomsModule: EntityConfig = {
     key: "rooms", path: PATHS.rooms, group: "academics", title: "Rooms", singular: "Room", description: "Classrooms, laboratories and halls used by classes, the timetable and exams.",
     idMode: "auto", idPrefix: "RM-", idLabel: "Room ID", primary: "name",
     fields: [
-        { key: "name", label: "Room Name", required: true, placeholder: "e.g. Room 8C" },
+        { key: "name", label: "Room Name", required: true, placeholder: "e.g. Room 101" },
         { key: "type", label: "Room Type", required: true, type: "select", options: ["Classroom", "Laboratory", "Library", "Hall"], default: "Classroom" },
-        { key: "capacity", label: "Capacity", type: "number", min: 1, max: 2000 },
+        { key: "capacity", label: "Capacity", type: "number", min: 1, max: 2000, placeholder: "e.g. 40" },
         status(["Available", "Maintenance", "Inactive"]),
-        { key: "notes", label: "Notes", type: "textarea", full: true },
+        { key: "notes", label: "Notes", type: "textarea", full: true, placeholder: "e.g. Projector and 40 desks" },
     ],
     extraColumns: db => [
         { key: "class", header: "Home Class", value: r => db.classes.filter(c => c.room === r.name).map(c => c.name).join(", ") || "—" },
@@ -181,9 +181,9 @@ export const shiftsModule: EntityConfig = {
     key: "shifts", path: PATHS.shifts, group: "academics", title: "Shifts", singular: "Shift", description: "School shifts with their start and end times.",
     idMode: "auto", idPrefix: "SH-", idSize: 2, idLabel: "Shift ID", primary: "name",
     fields: [
-        { key: "name", label: "Shift Name", required: true },
-        { key: "startTime", label: "Start Time", required: true, type: "time" },
-        { key: "endTime", label: "End Time", required: true, type: "time" },
+        { key: "name", label: "Shift Name", required: true, placeholder: "e.g. Morning" },
+        { key: "startTime", label: "Start Time", required: true, type: "time", placeholder: "07:30" },
+        { key: "endTime", label: "End Time", required: true, type: "time", placeholder: "12:30" },
         status(),
     ],
     extraColumns: db => [{ key: "classes", header: "Classes", align: "center", value: r => db.classes.filter(c => c.shift === r.name).length }],
@@ -195,7 +195,7 @@ export const periodsModule: EntityConfig = {
     idMode: "auto", idLabel: "Period ID", primary: "name",
     fields: [
         { key: "shift", label: "Shift", required: true, type: "select", choices: choice.shifts, filter: true },
-        { key: "name", label: "Name", required: true }, { key: "number", label: "Period Number", required: true, type: "number", min: 1, max: 30 },
+        { key: "name", label: "Name", required: true, placeholder: "e.g. Period 1" }, { key: "number", label: "Period Number", required: true, type: "number", min: 1, max: 30, placeholder: "e.g. 1" },
         { key: "startTime", label: "Start Time", required: true, type: "time" }, { key: "endTime", label: "End Time", required: true, type: "time" },
         { key: "type", label: "Type", required: true, type: "select", options: ["Lesson", "Break"], default: "Lesson", filter: true }, status(),
     ],

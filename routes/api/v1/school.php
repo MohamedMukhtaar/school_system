@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ExamPlanController;
 use App\Http\Controllers\Api\GraduationController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OnlineExamController;
+use App\Http\Controllers\Api\ParentDashboardController;
 use App\Http\Controllers\Api\PromotionController;
 use App\Http\Controllers\Api\ReportCardController;
 use App\Http\Controllers\Api\ResponsibleFinanceController;
@@ -57,6 +58,14 @@ Route::middleware(['auth:sanctum', 'active.user', 'unlocked.session', 'branch'])
     Route::put('/student/online-exams/{id}/answers', [OnlineExamController::class, 'saveAnswers']);
     Route::post('/student/online-exams/{id}/submit', [OnlineExamController::class, 'submit']);
     Route::get('/student/online-results', [OnlineExamController::class, 'studentResults']);
+
+    // Parent portal: the controller scopes every record to the signed-in responsible.
+    Route::get('/parent/dashboard', [ParentDashboardController::class, 'show']);
+    Route::get('/parent/children', [ParentDashboardController::class, 'children']);
+    Route::get('/parent/attendance', [ParentDashboardController::class, 'attendance']);
+    Route::get('/parent/results', [ParentDashboardController::class, 'results']);
+    Route::get('/parent/fees', [ParentDashboardController::class, 'fees']);
+    Route::get('/parent/notices', [ParentDashboardController::class, 'notices']);
 
     // Report cards (built from the term's exam marks)
     Route::post('/report-cards/generate', [ReportCardController::class, 'generate']);

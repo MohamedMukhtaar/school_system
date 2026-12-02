@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { CollectionApi, Collections, Rec } from "../../lib/schoolData";
+import { CollectionApi, Collections, Rec, reloadCollection } from "../../lib/schoolData";
 import { apiError } from "../../lib/remote";
 import type { EntityConfig } from "../../lib/entities";
 
@@ -28,6 +28,9 @@ export function useEntityDelete({ config, db, api, viewing, setViewing }: Option
             return;
         }
         config.afterDelete?.(ids, db);
+        if (["feePayments", "expensePayments", "expenses", "payroll"].includes(config.key)) {
+            await reloadCollection("accounts");
+        }
         toast.success(`${config.singular} deleted`);
         if (viewing && ids.has(viewing)) setViewing(null);
         setDeleting(null);

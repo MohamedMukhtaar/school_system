@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import Icon from "../../components/Icon";
 import PageHead from "../../components/PageHead";
 import ModuleTabs from "../../components/ModuleTabs";
+import SearchSelect from "../../components/SearchSelect";
 import { sheetFromColumns } from "../../components/DataTable";
 import { computeResults, ordinal, pct, StudentResult, subjectStats } from "../../lib/analytics";
 import { ExportFormat, exportSheet } from "../../lib/spreadsheet";
@@ -77,11 +78,11 @@ export default function ResultsPage() {
         {!isTeacherUser && <div className="segmented no-print">{TABS.map(item => <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}><Icon name={item.icon} size={15}/><span>{item.label}</span></button>)}</div>}
 
         <section className="panel filter-card no-print">
-            <label>Exam<select value={exam?.id || ""} onChange={e => setExamId(e.target.value)}><option value="">Select exam</option>{exams.map(e => <option key={e.id} value={e.id}>{e.name} ({e.status})</option>)}</select></label>
-            <label>Shift<select value={shiftId} onChange={e => { setShiftId(e.target.value); setClassId(""); setStudentId(""); }}><option value="" disabled>Select shift</option>{shifts.filter(shift => shift.status === "Active").map(shift => <option key={shift.id} value={shift.id}>{shift.name}</option>)}</select></label>
-            <label>Class<select value={classId} onChange={e => { setClassId(e.target.value); setStudentId(""); }}><option value="">Select assigned class</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-            {tab === "entry" && <label>Subject<select value={subject} onChange={e => setSubject(e.target.value)}>{SUBJECTS.map(s => <option key={s}>{s}</option>)}</select></label>}
-            {tab === "slip" && <label>Student<select value={slipStudent?.id || ""} onChange={e => setStudentId(e.target.value)}>{sheet.map(r => <option key={r.id} value={r.id}>{r.student.name} · {ordinal(r.position)}</option>)}</select></label>}
+            <div className="field"><span>Exam</span><SearchSelect value={exam?.id || ""} onChange={setExamId} choices={exams.map(e => ({ value: e.id, label: `${e.name} (${e.status})` }))} placeholder="Select exam"/></div>
+            <div className="field"><span>Shift</span><SearchSelect value={shiftId} onChange={v => { setShiftId(v); setClassId(""); setStudentId(""); }} choices={shifts.filter(shift => shift.status === "Active").map(shift => ({ value: shift.id, label: String(shift.name || "") }))} placeholder="Select shift"/></div>
+            <div className="field"><span>Class</span><SearchSelect value={classId} onChange={v => { setClassId(v); setStudentId(""); }} choices={classes.map(c => ({ value: c.id, label: c.name }))} placeholder="Select assigned class"/></div>
+            {tab === "entry" && <div className="field"><span>Subject</span><SearchSelect value={subject} onChange={setSubject} choices={SUBJECTS.map(s => ({ value: s, label: s }))} placeholder="Select subject"/></div>}
+            {tab === "slip" && <div className="field"><span>Student</span><SearchSelect value={slipStudent?.id || ""} onChange={setStudentId} choices={sheet.map(r => ({ value: r.id, label: `${r.student.name} · ${ordinal(r.position)}`, hint: r.id }))} placeholder="Select student"/></div>}
             <div className="filter-meta"><span>Max <b>{exam?.maxMarks}</b></span><span>Pass <b>{exam?.passMarks}</b></span><span className={`status-pill ${completed ? "" : "pending"}`}><i/> {exam?.status}</span></div>
         </section>
 

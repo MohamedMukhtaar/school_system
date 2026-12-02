@@ -23,7 +23,7 @@
     overflow: hidden;
     border: 1px solid var(--school-card-border) !important;
     border-radius: 13px !important;
-    background: linear-gradient(120deg, var(--school-card-cover), transparent 44%), var(--school-card-surface) !important;
+    background: var(--school-card-surface) !important;
     box-shadow: var(--school-card-shadow);
     color: var(--school-card-ink);
 }
@@ -67,7 +67,7 @@
     position: relative;
     min-height: 62px;
     border-bottom-color: var(--school-card-border) !important;
-    background: linear-gradient(90deg, rgba(245, 134, 42, .08), transparent 48%);
+    background: transparent;
 }
 
 .content-area .panel-heading h2,
@@ -101,20 +101,6 @@
     font-size: 14px;
 }
 
-.content-area .metric-card::after,
-.content-area .stat-card::after,
-.content-area .kpi-card::after,
-.content-area .teacher-assignment-card::after,
-.content-area .stat-tile::after {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 4px;
-    border-radius: 13px 0 0 13px;
-    background: var(--school-card-accent);
-    content: "";
-    opacity: .85;
-}
-
 .content-area .metric-card .metric-icon,
 .content-area .stat-tile .stat-icon,
 .content-area .sale-widget .sale-icon {
@@ -139,16 +125,12 @@
 }
 
 .content-area .sale-widget {
-    background: linear-gradient(135deg, var(--school-card-cover), rgba(255, 255, 255, .18)), var(--school-card-surface) !important;
+    background: var(--school-card-surface) !important;
 }
 
 .content-area .sale-widget h4,
 .content-area .sale-widget p { color: var(--school-card-ink) !important; }
 .content-area .sale-widget .badge-soft-light { background: #fff1e5; color: var(--school-card-accent); }
-.content-area .sale-widget.bg-primary { --school-card-cover: rgba(255, 159, 67, .22); }
-.content-area .sale-widget.bg-secondary { --school-card-cover: rgba(31, 52, 86, .16); }
-.content-area .sale-widget.bg-teal { --school-card-cover: rgba(14, 147, 132, .16); }
-.content-area .sale-widget.bg-info { --school-card-cover: rgba(21, 94, 239, .13); }
 
 /* Tabs are always horizontal: their icon and label stay on one row. */
 .module-tabs,
@@ -270,16 +252,15 @@ html[data-theme="dark"] .content-area .sale-widget {
     --school-card-border: #3c4d61;
     --school-card-ink: #f1f5f9;
     --school-card-muted: #b7c3d1;
-    --school-card-cover: rgba(240, 167, 95, .12);
     --school-card-shadow: 0 10px 26px rgba(0, 0, 0, .20);
-    background: linear-gradient(120deg, var(--school-card-cover), transparent 44%), var(--school-card-surface) !important;
+    background: var(--school-card-surface) !important;
     color: var(--school-card-ink) !important;
 }
 
 html[data-theme="dark"] .content-area .panel-heading,
 html[data-theme="dark"] .content-area .card-header {
     border-bottom-color: var(--school-card-border) !important;
-    background: linear-gradient(90deg, rgba(240, 167, 95, .11), transparent 50%);
+    background: transparent;
 }
 
 html[data-theme="dark"] .content-area .panel-heading h2::before,

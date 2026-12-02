@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useT } from "../lib/i18n";
 import Icon from "./Icon";
 import axiosInstance from "../utils/axios";
 
@@ -20,6 +21,7 @@ export default function NotificationBell() {
     const [unread, setUnread] = useState(0);
     const box = useRef<HTMLDivElement>(null);
     const navigate = useNavigate();
+    const { tr } = useT();
 
     const load = () => axiosInstance.get("/school/notifications").then(r => { setNotes(r.data?.data || []); setUnread(r.data?.unread || 0); }).catch(() => undefined);
     useEffect(() => {
@@ -46,10 +48,10 @@ export default function NotificationBell() {
             <Icon name="bell" size={17}/>{unread > 0 && <span className="notification-count">{unread > 9 ? "9+" : unread}</span>}
         </button>
         {open && <div className="control-menu notification-menu">
-            <div className="notification-head"><b>Notifications</b>{unread > 0 && <button type="button" onClick={() => void readAll()}>Mark all as read</button>}</div>
+            <div className="notification-head"><b>{tr("Notifications")}</b>{unread > 0 && <button type="button" onClick={() => void readAll()}>{tr("Mark all as read")}</button>}</div>
             {notes.length ? <ul>{notes.map(n => <li key={n.id}><button type="button" className={n.is_read ? "" : "unread"} onClick={() => void openNote(n)}>
                 <b>{n.title}</b><span>{n.message}</span><small>{ago(n.created_at)}</small>
-            </button></li>)}</ul> : <p className="notification-empty">No notifications yet.</p>}
+            </button></li>)}</ul> : <p className="notification-empty">{tr("No notifications yet.")}</p>}
         </div>}
     </div>;
 }

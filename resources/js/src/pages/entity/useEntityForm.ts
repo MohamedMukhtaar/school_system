@@ -84,6 +84,9 @@ export function useEntityForm({ config, db, rows, api, choices }: Options) {
                 // A receipt cancellation re-opens the related charge. Reload it before the
                 // modal closes so Student Charges and its outstanding cards change at once.
                 if (config.key === "feePayments") await reloadCollection("studentCharges");
+                if (["feePayments", "expensePayments", "expenses", "payroll"].includes(config.key)) {
+                    await reloadCollection("accounts");
+                }
             } catch (error) {
                 setErrors([apiError(error)]);
                 return;

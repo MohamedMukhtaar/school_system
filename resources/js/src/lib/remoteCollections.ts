@@ -61,13 +61,14 @@ registerRemote("studentCharges", studentCharges);
 registerRemote("feePayments", feePayments);
 registerRemote("expenses", expenses);
 registerRemote("expensePayments", expensePayments);
+registerRemote("accounts", accounts);
 registerRemote("notices", notices);
 
 // the browser no longer keeps its own copies of these tables
 clearBrowserCopies();
 
 // the ledger and the Pricing Engine read these; changes re-render the screens that use them
-[accounts, transfers, incomes, schemes, taxes, awards].forEach(store => { store.onChange = touchData; });
+[transfers, incomes, schemes, taxes, awards].forEach(store => { store.onChange = touchData; });
 
 /* --------------------------------------------------------------- loading */
 

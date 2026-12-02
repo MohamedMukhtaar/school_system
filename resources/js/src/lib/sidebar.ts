@@ -50,10 +50,10 @@ const link = (
 // Finance users share the normal Dashboard URL; its page selects their finance view.
 const dashboardUsers: SidebarAccess = {
     roles: ["admin", "accountant", "finance"],
-    excludeRoles: ["teacher", "student"],
+    excludeRoles: ["teacher", "student", "parent"],
 };
-const operationalAdminOnly: SidebarAccess = { excludeRoles: ["teacher", "student", "accountant", "finance"] };
-const financeStaffOnly: SidebarAccess = { excludeRoles: ["teacher", "student"] };
+const operationalAdminOnly: SidebarAccess = { excludeRoles: ["teacher", "student", "accountant", "finance", "parent"] };
+const financeStaffOnly: SidebarAccess = { excludeRoles: ["teacher", "student", "parent"] };
 
 /**
  * The complete navigation model. Visibility is decided from this structure only;
@@ -117,6 +117,20 @@ export const sidebarSections: MenuSection[] = [
             link("my-online-exams", "My Online Exams", "book", PATHS.myOnlineExams, [
                 "take online exams",
             ]),
+        ],
+    },
+    {
+        id: "parent-portal",
+        label: "Parent Portal",
+        roles: ["parent"],
+        items: [
+            link("parent-dashboard", "Parent Dashboard", "dashboard", "/dashboard", []),
+            link("parent-children", "My Children", "student", "/parent/children", []),
+            link("parent-attendance", "Attendance", "check", "/parent/attendance", []),
+            link("parent-results", "Exam Results", "award", "/parent/results", []),
+            link("parent-fees", "Fees & Payments", "receipt", "/parent/fees", []),
+            link("parent-reports", "Reports", "chart", "/parent/reports", []),
+            link("parent-notices", "Notices", "bell", "/parent/notices", []),
         ],
     },
     {

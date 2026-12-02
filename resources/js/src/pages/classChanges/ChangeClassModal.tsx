@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import DatePicker from "../../components/DatePicker";
 import Modal from "../../components/Modal";
 import SearchSelect from "../../components/SearchSelect";
 import axiosInstance from "../../utils/axios";
@@ -42,13 +43,10 @@ export default function ChangeClassModal({ open, onClose }: Props) {
                 <SearchSelect value={form.studentId} onChange={v => setForm({ ...form, studentId: v, classId: "" })} choices={choices} placeholder="Select student"/>
             </label>
             <label className="field"><span>Current Class</span><input readOnly disabled value={classLabel(current)}/></label>
-            <label className="field"><span>New Class <i>*</i></span>
-                <select value={form.classId} onChange={e => setForm({ ...form, classId: e.target.value })} disabled={!student}>
-                    <option value="">Select class</option>
-                    {targets.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-            </label>
-            <label className="field"><span>Date</span><input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })}/></label>
+            <div className="field"><span>New Class <i>*</i></span>
+                <SearchSelect value={form.classId} onChange={classId => setForm({ ...form, classId })} disabled={!student} choices={targets.map(c => ({ value: c.id, label: c.name }))} placeholder="Select class"/>
+            </div>
+            <div className="field"><span>Date</span><DatePicker value={form.date} onChange={date => setForm({ ...form, date })} ariaLabel="Date"/></div>
             <label className="field full"><span>Reason</span><textarea rows={2} value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} placeholder="e.g. Parent request, class balance"/></label>
         </div>
     </Modal>;

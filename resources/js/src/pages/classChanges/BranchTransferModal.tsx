@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import DatePicker from "../../components/DatePicker";
 import Modal from "../../components/Modal";
 import SearchSelect from "../../components/SearchSelect";
 import axiosInstance from "../../utils/axios";
@@ -82,10 +83,10 @@ export default function BranchTransferModal({ open, onClose }: Props) {
             <div className="conflict-alert full"><b>Important:</b> the student profile and active enrollment move to the target branch. Previous enrollment and finance records remain in the source branch history.</div>
             <label className="field full"><span>Student <i>*</i></span><SearchSelect value={form.studentId} onChange={studentId => setForm(current => ({ ...current, studentId }))} choices={studentChoices} placeholder="Search active student"/></label>
             <label className="field"><span>Current Class</span><input readOnly disabled value={classLabel(currentClass)}/></label>
-            <label className="field"><span>Target Branch <i>*</i></span><select value={form.branchId} onChange={event => setForm(current => ({ ...current, branchId: event.target.value }))}><option value="">Select branch</option>{targetBranches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}{branch.code ? ` (${branch.code})` : ""}</option>)}</select></label>
+            <div className="field"><span>Target Branch <i>*</i></span><SearchSelect value={form.branchId} onChange={branchId => setForm(current => ({ ...current, branchId }))} choices={targetBranches.map(branch => ({ value: String(branch.id), label: `${branch.name}${branch.code ? ` (${branch.code})` : ""}` }))} placeholder="Select branch"/></div>
             <label className="field"><span>Target Academic Year</span><input readOnly disabled value={target ? target.academic_year.name : form.branchId ? (loadingTarget ? "Loading…" : "Not available") : "Choose target branch first"}/></label>
-            <label className="field"><span>Target Class <i>*</i></span><select value={form.classId} disabled={!target || loadingTarget} onChange={event => setForm(current => ({ ...current, classId: event.target.value }))}><option value="">{loadingTarget ? "Loading classes…" : "Select target class"}</option>{target?.classes.map(item => <option key={item.id} value={item.id}>{item.name}{item.room ? ` · ${item.room}` : ""}{item.capacity ? ` (${item.capacity} seats)` : ""}</option>)}</select></label>
-            <label className="field"><span>Transfer Date <i>*</i></span><input type="date" value={form.date} onChange={event => setForm(current => ({ ...current, date: event.target.value }))}/></label>
+            <div className="field"><span>Target Class <i>*</i></span><SearchSelect value={form.classId} disabled={!target || loadingTarget} onChange={classId => setForm(current => ({ ...current, classId }))} choices={(target?.classes || []).map(item => ({ value: String(item.id), label: `${item.name}${item.room ? ` · ${item.room}` : ""}${item.capacity ? ` (${item.capacity} seats)` : ""}` }))} placeholder={loadingTarget ? "Loading classes…" : "Select target class"}/></div>
+            <div className="field"><span>Transfer Date <i>*</i></span><DatePicker value={form.date} onChange={date => setForm(current => ({ ...current, date }))} ariaLabel="Transfer Date"/></div>
             <label className="field"><span>Selected Placement</span><input readOnly disabled value={selectedClass ? `${target?.branch.name} · ${selectedClass.name}` : "Choose target class"}/></label>
             <label className="field full"><span>Reason <i>*</i></span><textarea rows={3} value={form.reason} onChange={event => setForm(current => ({ ...current, reason: event.target.value }))} placeholder="e.g. Family relocation, requested branch change"/></label>
         </form>
