@@ -51,16 +51,19 @@ const RedirectToDashboard = () => {
     return <Navigate to={isStudent ? PATHS.myOnlineExams : "/dashboard"} replace />;
 };
 
-/** Students do not have an administrative dashboard. Even a saved /dashboard URL returns them to their own portal. */
+/** Dashboard access is role-bound so a stray permission cannot expose the admin home. */
 const DashboardLanding = () => {
     const user = useSelector((state: IRootState) => state.auth.user);
-    const isStudent = user?.roles?.some(role => role.name.toLowerCase() === "student");
+    const roleNames = user?.roles?.map(role => role.name.toLowerCase()) ?? [];
+    const isStudent = roleNames.includes("student");
     if (isStudent) return <Navigate to={PATHS.myOnlineExams} replace />;
-    const isFinanceUser = user?.roles?.some(role => ["accountant", "finance"].includes(role.name.toLowerCase()));
+    const isTeacher = roleNames.includes("teacher");
+    const isAdmin = roleNames.includes("admin");
+    const isFinanceUser = roleNames.some(role => ["accountant", "finance"].includes(role));
     const hasFinanceAccess = user?.permissions?.some(permission => ["view charges", "view receipts", "view expenses", "view payroll", "view pricing"].includes(permission.name));
     if (isFinanceUser && hasFinanceAccess) return page(<Home />);
     const canViewDashboard = user?.permissions?.some(permission => permission.name === "view dashboard");
-    return canViewDashboard ? page(<Home />) : <Unauthorized />;
+    return (isAdmin || isTeacher) && canViewDashboard ? page(<Home />) : <Unauthorized />;
 };
 
 export const publicRoutes: RouteConfig[] = [

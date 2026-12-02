@@ -45,10 +45,13 @@ const link = (
     ...access,
 });
 
-// Finance users can have lookup permissions (for example, students when recording
-// a receipt), but that does not make them academic administrators. They do use the
-// normal Dashboard entry; the page itself selects the finance dashboard by role.
-const dashboardUsers: SidebarAccess = { excludeRoles: ["teacher", "student"] };
+// A dashboard is deliberately role-bound. Permissions control the modules inside
+// the app, but must never accidentally give an unrelated account the admin home.
+// Finance users share the normal Dashboard URL; its page selects their finance view.
+const dashboardUsers: SidebarAccess = {
+    roles: ["admin", "accountant", "finance"],
+    excludeRoles: ["teacher", "student"],
+};
 const operationalAdminOnly: SidebarAccess = { excludeRoles: ["teacher", "student", "accountant", "finance"] };
 const financeStaffOnly: SidebarAccess = { excludeRoles: ["teacher", "student"] };
 
