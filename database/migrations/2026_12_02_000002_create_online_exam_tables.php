@@ -28,6 +28,7 @@ return new class extends Migration {
             $table->enum('status', ['draft', 'published', 'closed'])->default('draft')->index();
             $table->boolean('show_result')->default(true);
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
             $table->index(['branch_id', 'status', 'opens_at']);
             $table->index(['exam_id', 'class_id', 'subject_id']);

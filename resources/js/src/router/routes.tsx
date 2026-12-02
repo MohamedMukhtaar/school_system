@@ -1,6 +1,8 @@
 import React, { lazy, Suspense } from "react";
 import { Navigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { ENTITIES, MOVED_PATHS, PATHS } from "../lib/entities";
+import type { IRootState } from "../store";
 import Unauthorized from "../pages/Unauthorized";
 
 // every page is loaded when it is first opened (smaller first download)
@@ -43,7 +45,11 @@ export type RouteConfig = {
     permissions?: string[];
 };
 
-const RedirectToDashboard = () => <Navigate to="/dashboard" replace />;
+const RedirectToDashboard = () => {
+    const user = useSelector((state: IRootState) => state.auth.user);
+    const isStudent = user?.roles?.some(role => role.name.toLowerCase() === "student");
+    return <Navigate to={isStudent ? PATHS.myOnlineExams : "/dashboard"} replace />;
+};
 
 export const publicRoutes: RouteConfig[] = [
     {
@@ -104,7 +110,6 @@ export const protectedRoutes: RouteConfig[] = [
         path: "/",
         element: <RedirectToDashboard />,
         layout: "default",
-        permissions: ["view dashboard"],
     },
     { path: "/profile", element: page(<Profile />), layout: "default" },
     {

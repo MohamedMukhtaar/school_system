@@ -29,11 +29,17 @@ export default function Login() {
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        const redirect = searchParams.get("redirect") || "/dashboard";
-        await login.mutateAsync({ email, password, rememberMe: remember });
+        const response = await login.mutateAsync({ email, password, rememberMe: remember });
         if (remember) localStorage.setItem(REMEMBERED_EMAIL, email);
         else localStorage.removeItem(REMEMBERED_EMAIL);
-        navigate(decodeURIComponent(redirect), { replace: true });
+        const requested = searchParams.get("redirect");
+        const requestedPath = requested ? decodeURIComponent(requested) : "";
+        const isStudent = response.data.user.roles?.some(role => role.name.toLowerCase() === "student");
+        // A student has a focused portal. Do not send a first-time student to
+        // the staff dashboard (or an admin route they cannot open).
+        const studentRoute = requestedPath.startsWith("/student/online-exams") || requestedPath === "/profile";
+        const destination = isStudent && !studentRoute ? "/student/online-exams" : requestedPath || "/dashboard";
+        navigate(destination, { replace: true });
     };
 
     return <main className="login-screen">
