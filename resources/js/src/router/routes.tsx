@@ -51,6 +51,15 @@ const RedirectToDashboard = () => {
     return <Navigate to={isStudent ? PATHS.myOnlineExams : "/dashboard"} replace />;
 };
 
+/** Students do not have an administrative dashboard. Even a saved /dashboard URL returns them to their own portal. */
+const DashboardLanding = () => {
+    const user = useSelector((state: IRootState) => state.auth.user);
+    const isStudent = user?.roles?.some(role => role.name.toLowerCase() === "student");
+    if (isStudent) return <Navigate to={PATHS.myOnlineExams} replace />;
+    const canViewDashboard = user?.permissions?.some(permission => permission.name === "view dashboard");
+    return canViewDashboard ? page(<Home />) : <Unauthorized />;
+};
+
 export const publicRoutes: RouteConfig[] = [
     {
         path: "/auth/login",
@@ -88,7 +97,9 @@ const schoolFeatureRoutes: RouteConfig[] = [
     { path: "/exams/online/:id/questions", element: page(<OnlineExamQuestions />), layout: "default", permissions: ["manage online exams"] },
     { path: PATHS.onlineExams, element: page(<OnlineExams mode="manage" />), layout: "default", permissions: ["manage online exams"] },
     { path: "/student/online-exams/:id/take", element: page(<OnlineExamRoom />), layout: "blank", permissions: ["take online exams"] },
-    { path: PATHS.myOnlineExams, element: page(<OnlineExams mode="student" />), layout: "default", permissions: ["take online exams", "view own results"] },
+    // Taking an exam is the portal's only required permission. Results may be
+    // hidden by the teacher, but must never block a student from their portal.
+    { path: PATHS.myOnlineExams, element: page(<OnlineExams mode="student" />), layout: "default", permissions: ["take online exams"] },
     // renamed pages: old addresses open the new page
     ...Object.entries(MOVED_PATHS).map(([from, to]) => ({ path: from, element: <Navigate to={to} replace />, layout: "default" as const })),
     // grades now live in Settings
@@ -114,9 +125,8 @@ export const protectedRoutes: RouteConfig[] = [
     { path: "/profile", element: page(<Profile />), layout: "default" },
     {
         path: "/dashboard",
-        element: page(<Home />),
+        element: <DashboardLanding />,
         layout: "default",
-        permissions: ["view dashboard"],
     },
     {
         path: "/users",

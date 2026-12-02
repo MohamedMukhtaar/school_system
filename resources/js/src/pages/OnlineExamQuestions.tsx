@@ -44,7 +44,7 @@ export default function OnlineExamQuestions() {
     if (loading) return <div className="page-loading">Loading online exam…</div>;
     if (!paper) return <div className="operations-page"><PageHead title="Online Exam" description="This paper was not found."/><button className="btn btn-secondary" onClick={() => navigate("/exams/online")}>Back to Online Exams</button></div>;
     const locked = !!paper.attempts;
-    return <div className="operations-page online-builder-page">
+    return <div className="operations-page online-builder-page online-questions-page">
         <PageHead title={`Questions · ${paper.title}`} description={`${paper.exam} · ${paper.class} · ${paper.subject}`}><button className="btn btn-secondary" onClick={() => navigate("/exams/online")}><Icon name="arrowLeft" size={16}/> Back to Online Exams</button></PageHead>
         <section className="panel online-paper-overview"><div><span className={`status-pill ${paper.status === "published" ? "success" : "pending"}`}><i/> {nice(paper.status)}</span><h2>{paper.title}</h2><p>{paper.teacher} · {paper.questions?.length || 0} questions · {paper.total_marks} total marks · pass {paper.pass_marks}</p></div><div className="online-overview-icon"><Icon name="book" size={24}/></div></section>
         <div className="online-builder-layout">
