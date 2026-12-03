@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useT } from "../lib/i18n";
 import Icon from "./Icon";
 import { Cell, Sheet } from "../lib/spreadsheet";
 
@@ -33,6 +34,8 @@ type Props<T extends { id: string }> = {
     /** Enables vertical scrolling with a sticky header. */
     maxHeight?: number;
     rowClassName?: (row: T) => string;
+    /** Optional row action. Clicks on controls inside the row are left to those controls. */
+    onRowClick?: (row: T) => void;
     footer?: React.ReactNode;
     initialSort?: { key: string; dir: "asc" | "desc" };
 };
@@ -60,7 +63,8 @@ const pageList =(current: number, total: number): (number | "…")[] => {
     return pages;
 };
 
-export default function DataTable<T extends { id: string }>({ rows, columns, title, searchPlaceholder = "Search", filters, actions, selectable = true, bulkActions, viewRef, pageSize = 10, emptyText = "No records found.", maxHeight, rowClassName, footer, initialSort }: Props<T>) {
+export default function DataTable<T extends { id: string }>({ rows, columns, title, searchPlaceholder = "Search", filters, actions, selectable = true, bulkActions, viewRef, pageSize = 10, emptyText = "No records found.", maxHeight, rowClassName, onRowClick, footer, initialSort }: Props<T>) {
+    const { tr } = useT();
     const [search, setSearch] = useState("");
     const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(initialSort || null);
     const [page, setPage] = useState(1);
@@ -102,32 +106,46 @@ export default function DataTable<T extends { id: string }>({ rows, columns, tit
 
     return <section className="panel school-table-panel template-datatable data-table">
         <div className="panel-toolbar dt-toolbar">
-            <div className="table-search"><Icon name="search" size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder={searchPlaceholder} aria-label={searchPlaceholder}/>{search && <button className="dt-clear" onClick={() => setSearch("")} aria-label="Clear search"><Icon name="close" size={12}/></button>}</div>
+            <div className="table-search"><Icon name="search" size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder={tr(searchPlaceholder)} aria-label={tr(searchPlaceholder)}/>{search && <button className="dt-clear" onClick={() => setSearch("")} aria-label={tr("Clear search")}><Icon name="close" size={12}/></button>}</div>
             {filters && <div className="table-tools">{filters}</div>}
         </div>
-        {selectable && selectedRows.length > 0 && <div className="dt-bulkbar"><span><b>{selectedRows.length}</b> selected</span><button className="text-button" onClick={clear}>Clear selection</button><div>{bulkActions?.(selectedRows, clear)}</div></div>}
+        {selectable && selectedRows.length > 0 && <div className="dt-bulkbar"><span>{tr(`${selectedRows.length} selected`)}</span><button className="text-button" onClick={clear}>{tr("Clear selection")}</button><div>{bulkActions?.(selectedRows, clear)}</div></div>}
         <div className={`table-wrap ${maxHeight ? "dt-scroll" : ""}`} style={maxHeight ? { maxHeight } : undefined}>
             <table>
                 <thead><tr>
                     {selectable && <th className="dt-check"><input type="checkbox" checked={allVisibleSelected} ref={box => { if (box) box.indeterminate = !allVisibleSelected && visible.some(row => selected.has(row.id)); }} onChange={toggleAll} aria-label="Select all on page"/></th>}
                     {columns.map(column => <th key={column.key} className={`${column.className || ""} ${column.align ? `align-${column.align}` : ""}`}>
-                        {column.sortable === false ? column.header : <button className={`dt-sort ${sort?.key === column.key ? sort.dir : ""}`} onClick={() => cycleSort(column.key)}>{column.header}<span aria-hidden="true"/></button>}
+                        {column.sortable === false ? tr(column.header) : <button className={`dt-sort ${sort?.key === column.key ? sort.dir : ""}`} onClick={() => cycleSort(column.key)}>{tr(column.header)}<span aria-hidden="true"/></button>}
                     </th>)}
-                    {actions && <th className="dt-actions-head">Action</th>}
+                    {actions && <th className="dt-actions-head">{tr("Action")}</th>}
                 </tr></thead>
                 <tbody>
-                    {visible.map((row, index) => <tr key={row.id} className={`${selected.has(row.id) ? "is-selected" : ""} ${rowClassName?.(row) || ""}`}>
+                    {visible.map((row, index) => <tr
+                        key={row.id}
+                        className={`${selected.has(row.id) ? "is-selected" : ""} ${onRowClick ? "is-clickable" : ""} ${rowClassName?.(row) || ""}`}
+                        onClick={onRowClick ? event => {
+                            const target = event.target as HTMLElement;
+                            if (!target.closest("button, a, input, select, textarea, label")) onRowClick(row);
+                        } : undefined}
+                        onKeyDown={onRowClick ? event => {
+                            if ((event.key === "Enter" || event.key === " ") && !(event.target as HTMLElement).closest("button, a, input, select, textarea, label")) {
+                                event.preventDefault();
+                                onRowClick(row);
+                            }
+                        } : undefined}
+                        tabIndex={onRowClick ? 0 : undefined}
+                    >
                         {selectable && <td className="dt-check"><input type="checkbox" checked={selected.has(row.id)} onChange={() => toggle(row.id)} aria-label={`Select ${row.id}`}/></td>}
                         {columns.map(column => <td key={column.key} className={`${column.className || ""} ${column.align ? `align-${column.align}` : ""}`}>{column.render ? column.render(row, index) : plain(column, row)}</td>)}
                         {actions && <td><div className="row-actions">{actions(row)}</div></td>}
                     </tr>)}
-                    {!visible.length && <tr><td className="dt-empty" colSpan={columns.length + (selectable ? 1 : 0) + (actions ? 1 : 0)}><Icon name="search" size={22}/><b>{emptyText}</b><span>{search ? "Try a different search term or clear the filters." : "Add a record or import a file to get started."}</span></td></tr>}
+                    {!visible.length && <tr><td className="dt-empty" colSpan={columns.length + (selectable ? 1 : 0) + (actions ? 1 : 0)}><Icon name="search" size={22}/><b>{tr(emptyText)}</b><span>{search ? tr("Try a different search term or clear the filters.") : tr("Add a record or import a file to get started.")}</span></td></tr>}
                 </tbody>
                 {footer && <tfoot>{footer}</tfoot>}
             </table>
         </div>
         <div className="datatable-footer">
-            <div>Row Per Page <select value={perPage} onChange={e => setPerPage(Number(e.target.value))}>{[10, 25, 50, 100].map(n => <option key={n} value={n}>{n}</option>)}</select> Entries <span className="dt-range">{from}–{to} of {filtered.length}</span></div>
+            <div>{tr("Row Per Page")} <select value={perPage} onChange={e => setPerPage(Number(e.target.value))}>{[10, 25, 50, 100].map(n => <option key={n} value={n}>{n}</option>)}</select> {tr("Entries")} <span className="dt-range">{from}–{to} / {filtered.length}</span></div>
             <div className="circle-pagination dt-pages">
                 <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} aria-label="Previous page">‹</button>
                 {pageList(page, totalPages).map((p, i) => p === "…" ? <span key={`gap-${i}`} className="dt-gap">…</span> : p === page ? <b key={p}>{p}</b> : <button key={p} className="dt-page" onClick={() => setPage(p)}>{p}</button>)}

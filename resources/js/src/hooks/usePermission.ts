@@ -27,9 +27,16 @@ export const usePermission = () => {
         );
     };
 
+    const hasAnyRole = (roles: string[]): boolean => {
+        if (!user?.roles?.length) return false;
+        const required = new Set(roles.map(role => role.toLowerCase()));
+        return user.roles.some(role => required.has(role.name.toLowerCase()));
+    };
+
     return {
         hasPermission,
         hasAnyPermission,
         hasAllPermissions,
+        hasAnyRole,
     };
 };

@@ -24,7 +24,7 @@
 .set-head-search{width:260px;display:flex;align-items:center}
 
 .set-tabs{display:flex;gap:6px;border-bottom:1px solid #dfe3e7;margin:0 0 16px}
-.set-tabs button{height:44px;min-width:80px;padding:0 16px;border:0;border-bottom:2px solid transparent;background:transparent;color:#4f5a6b;font-size:14px;font-weight:500;cursor:pointer;margin-bottom:-1px}
+.set-tabs button{height:44px;min-width:80px;padding:0 16px;border:0;border-bottom:2px solid transparent;background:transparent;color:#4f5a6b;font-size:14px;font-weight:500;cursor:pointer;margin-bottom:-1px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
 .set-tabs button:hover{color:#e78c34}
 .set-tabs button.active{color:#e78c34;border-bottom-color:#eca74b}
 

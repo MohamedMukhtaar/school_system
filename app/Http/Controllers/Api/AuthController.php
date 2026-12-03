@@ -32,24 +32,24 @@ class AuthController extends Controller
         $this->locationService = $locationService;
     }
 
-    /**
-     * Login user and create token (only for user type 'user')
-     */
+    /** One school sign-in for administrators, teachers, staff, parents, and other active users. */
     public function login(Request $request)
     {
         $request->validate([
-            'email' => 'required|string|email',
+            'email' => 'required|string|max:255',
             'password' => 'required|string',
+            'rememberMe' => 'nullable|boolean',
         ]);
 
         $locationData = $this->locationFor($request);
 
-        $user = $this->attemptLogin($request, $locationData, UserType::USER, 'login', 'Failed login attempt');
+        $user = $this->attemptLogin($request, $locationData, null, 'login', 'Failed login attempt');
         if ($user instanceof JsonResponse) {
             return $user;
         }
 
-        $token = $this->issueToken($user, 'auth_token');
+        $token = $this->issueToken($user, 'auth_token', $request->boolean('rememberMe'));
+        $user->load(['roles']);
 
         // Log successful login
         $this->logAuthActivity([
@@ -76,8 +76,9 @@ class AuthController extends Controller
     public function adminLogin(Request $request)
     {
         $request->validate([
-            'email' => 'required|string|email',
+            'email' => 'required|string|max:255',
             'password' => 'required|string',
+            'rememberMe' => 'nullable|boolean',
         ]);
 
         $locationData = $this->locationFor($request);
@@ -89,7 +90,7 @@ class AuthController extends Controller
             return $user;
         }
 
-        $token = $this->issueToken($user, 'admin_auth_token');
+        $token = $this->issueToken($user, 'admin_auth_token', $request->boolean('rememberMe'));
 
         // Load roles and permissions relationships
         $user->load(['roles']);
@@ -160,13 +161,13 @@ class AuthController extends Controller
     }
 
     /**
-     * Check credentials, user type and status. Returns the user, or the error
+     * Check credentials, optional user type and status. Returns the user, or the error
      * response to send (failed attempts are logged with $event / $failMessage).
      */
     private function attemptLogin(
         Request $request,
         array $locationData,
-        UserType $expectedType,
+        ?UserType $expectedType,
         string $event,
         string $failMessage,
         array $extra = []
@@ -186,7 +187,8 @@ class AuthController extends Controller
             ]);
         };
 
-        $user = User::where('email', $request->email)->first();
+        $login = trim((string) $request->email);
+        $user = User::where('email', $login)->orWhere('username', $login)->first();
 
         if (!$user || !Hash::check($request->password, $user->password)) {
             $logFailure(null);
@@ -194,28 +196,35 @@ class AuthController extends Controller
             return $this->unauthorizedResponse('Invalid credentials');
         }
 
-        if ($user->user_type !== $expectedType) {
+        if ($expectedType && $user->user_type !== $expectedType) {
             $logFailure('Wrong user type');
 
             return $this->unauthorizedResponse('Invalid credentials');
         }
 
-        if ($user->status === UserStatus::INACTIVE) {
-            $logFailure('Inactive user');
+        if ($user->status !== UserStatus::ACTIVE) {
+            $logFailure('Inactive or suspended user');
 
-            return $this->forbiddenResponse('Please verify your email address before logging in.');
+            return $this->forbiddenResponse('This account is not active. Please contact the school administrator.');
         }
 
         return $user;
     }
 
-    /** Revoke all existing tokens, stamp last_login_at and create a new token. */
-    private function issueToken(User $user, string $name): string
+    /** Revoke all existing tokens, stamp last_login_at and create an expiring token. */
+    private function issueToken(User $user, string $name, bool $rememberMe = false): string
     {
         $user->tokens()->delete();
 
         $user->forceFill(['last_login_at' => now()])->saveQuietly();
 
-        return $user->createToken($name)->plainTextToken;
+        // Standard sign-ins expire with the configured school session lifetime.
+        // A "Remember me" sign-in deliberately has the same 30-day duration as
+        // its browser cookie; neither can remain valid forever.
+        $minutes = $rememberMe
+            ? 30 * 24 * 60
+            : max(1, (int) config('session.lifetime', 120));
+
+        return $user->createToken($name, ['*'], now()->addMinutes($minutes))->plainTextToken;
     }
 }

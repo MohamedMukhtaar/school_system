@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import Icon from "./Icon";
 import axiosInstance from "../utils/axios";
+import { useT } from "../lib/i18n";
 import { apiError } from "../lib/remote";
 
 /**
@@ -12,6 +13,7 @@ export default function DatabaseUpdateBanner() {
     const [pending, setPending] = useState<string[]>([]);
     const [canUpdate, setCanUpdate] = useState(false);
     const [busy, setBusy] = useState(false);
+    const { tr } = useT();
 
     useEffect(() => {
         axiosInstance.get("/system/status").then(r => {
@@ -33,6 +35,6 @@ export default function DatabaseUpdateBanner() {
         <Icon name="alert" size={18}/>
         <div><b>The database needs {pending.length} update{pending.length === 1 ? "" : "s"}.</b>
             <span>{canUpdate ? " Some pages will show errors until it is updated." : " Ask an administrator to update it (or run php artisan migrate)."}</span></div>
-        {canUpdate && <button className="btn btn-primary" disabled={busy} onClick={() => void update()}>{busy ? "Updating…" : "Update now"}</button>}
+        {canUpdate && <button className="btn btn-primary" disabled={busy} onClick={() => void update()}>{busy ? tr("Updating…") : tr("Update now")}</button>}
     </div>;
 }

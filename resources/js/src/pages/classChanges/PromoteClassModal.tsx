@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import DatePicker from "../../components/DatePicker";
 import Modal from "../../components/Modal";
+import SearchSelect from "../../components/SearchSelect";
 import axiosInstance from "../../utils/axios";
 import { apiError } from "../../lib/remote";
 import { ACADEMIC_YEAR, todayIso, useCollection } from "../../lib/schoolData";
@@ -76,31 +78,19 @@ export default function PromoteClassModal({ open, onClose }: Props) {
     return <Modal open={open} onClose={onClose} size="wide" title="Promote Class" subtitle="Move a whole class to the next grade for the new academic year."
         footer={<><button className="btn btn-cancel" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy || !from || !toYear || !toLevel || !toClass || !picked.size} onClick={() => void save()}>{busy ? "Promoting…" : `Promote ${picked.size} Students`}</button></>}>
         <div className="form-grid clean-form">
-            <label className="field"><span>From Class <i>*</i></span>
-                <select value={fromId} onChange={e => setFromId(e.target.value)}>
-                    <option value="">Select class</option>
-                    {sources.map(c => <option key={c.id} value={c.id}>{classLabel(c)}</option>)}
-                </select>
-            </label>
-            <label className="field"><span>To Academic Year <i>*</i></span>
-                <select value={toYear} onChange={e => setToYear(e.target.value)} disabled={!from}>
-                    {!laterYears.length && <option value="">Add the next academic year first</option>}
-                    {laterYears.map(y => <option key={y.id} value={y.id}>{y.id}</option>)}
-                </select>
-            </label>
-            <label className="field"><span>To Grade <i>*</i></span>
-                <select value={toLevel} onChange={e => setToLevel(e.target.value)} disabled={!from}>
-                    <option value="">Select grade</option>
-                    {sortedLevels.map(l => <option key={l.id} value={String(l.name)}>{l.name}</option>)}
-                </select>
-            </label>
-            <label className="field"><span>To Class <i>*</i></span>
-                <select value={toClass} onChange={e => setToClass(e.target.value)} disabled={!from || !toLevel}>
-                    {!yearClasses.length && <option value="">Create the target class first</option>}
-                    {yearClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-            </label>
-            <label className="field"><span>Promotion Date</span><input type="date" value={date} onChange={e => setDate(e.target.value)}/></label>
+            <div className="field"><span>From Class <i>*</i></span>
+                <SearchSelect value={fromId} onChange={setFromId} choices={sources.map(c => ({ value: c.id, label: classLabel(c) }))} placeholder="Select class"/>
+            </div>
+            <div className="field"><span>To Academic Year <i>*</i></span>
+                <SearchSelect value={toYear} onChange={setToYear} disabled={!from || !laterYears.length} choices={laterYears.map(y => ({ value: y.id, label: y.id }))} placeholder={laterYears.length ? "Select academic year" : "Add the next academic year first"}/>
+            </div>
+            <div className="field"><span>To Grade <i>*</i></span>
+                <SearchSelect value={toLevel} onChange={setToLevel} disabled={!from} choices={sortedLevels.map(l => ({ value: String(l.name), label: String(l.name) }))} placeholder="Select grade"/>
+            </div>
+            <div className="field"><span>To Class <i>*</i></span>
+                <SearchSelect value={toClass} onChange={setToClass} disabled={!from || !toLevel || !yearClasses.length} choices={yearClasses.map(c => ({ value: c.id, label: c.name }))} placeholder={yearClasses.length ? "Select class" : "Create the target class first"}/>
+            </div>
+            <div className="field"><span>Promotion Date</span><DatePicker value={date} onChange={setDate} ariaLabel="Promotion Date"/></div>
         </div>
         {from && <div className="promote-roster">
             <div className="promote-roster-head">

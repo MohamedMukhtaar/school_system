@@ -16,7 +16,7 @@ export const leaveRequestsModule: EntityConfig = {
         { key: "startDate", label: "Start Date", required: true, type: "date", default: () => todayIso() },
         { key: "endDate", label: "End Date", required: true, type: "date", default: () => todayIso() },
         status(["Pending", "Approved", "Rejected"]),
-        { key: "reason", label: "Reason", type: "textarea", full: true },
+        { key: "reason", label: "Reason", type: "textarea", full: true, placeholder: "e.g. Medical leave" },
     ],
     extraColumns: () => [
         { key: "days", header: "Days", align: "center", value: r => days(r.startDate, r.endDate) },

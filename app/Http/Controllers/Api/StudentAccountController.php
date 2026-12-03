@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Charge;
+use App\Models\Account;
 use App\Models\FeeStructure;
 use App\Models\Receipt;
 use App\Models\Student;
@@ -14,6 +15,7 @@ use App\Support\CurrentBranch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Student Charges / Student Payments / Student Financial Statement on top of the schema tables
@@ -24,7 +26,7 @@ class StudentAccountController extends BaseController
     /** Date | Reference | Description | Debit | Credit | Balance */
     public function statement(Request $request, $studentId)
     {
-        abort_unless($request->user()->can('view finance'), 403);
+        abort_unless($request->user()->can('view charges') || $request->user()->can('view receipts'), 403);
         $student = Student::findOrFail($studentId);
         $lines = collect();
         Charge::with('feeType:id,name')->where('student_id', $student->id)->where('status', '!=', 'cancelled')->get()
@@ -69,7 +71,7 @@ class StudentAccountController extends BaseController
      */
     public function charge(Request $request)
     {
-        abort_unless($request->user()->can('create finance'), 403);
+        abort_unless($request->user()->can('create charges'), 403);
         $data = $request->validate([
             'fee_structure_id' => ['required', 'integer', 'exists:fee_structures,id'],
             'scope' => ['required', Rule::in(['all', 'level', 'class', 'student'])],
@@ -135,7 +137,7 @@ class StudentAccountController extends BaseController
      */
     public function pay(Request $request)
     {
-        abort_unless($request->user()->can('create finance'), 403);
+        abort_unless($request->user()->can('create receipts'), 403);
         $data = $request->validate([
             'student_id' => ['required', 'integer'],
             'account_id' => ['required', 'integer', 'exists:accounts,id'],
@@ -152,16 +154,28 @@ class StudentAccountController extends BaseController
             $data['fee_type_id'] = \App\Models\FeeType::where('name', $data['fee_name'])->value('id');
             abort_unless($data['fee_type_id'], 422, "Nothing is owed for {$data['fee_name']}. Charge the student first in Student Charges.");
         }
-        \App\Models\Account::where('status', 'active')->findOrFail($data['account_id']);   // must be an account of this branch
-        $open = Charge::where('student_id', $student->id)->whereIn('status', ['unpaid', 'partial', 'overdue'])
-            ->when($data['fee_type_id'] ?? null, fn ($q, $fee) => $q->where('fee_type_id', $fee))
-            ->orderBy('issue_date')->orderBy('id')->get();
-        $owed = round($open->sum('balance'), 2);
-        if ($data['amount'] > $owed) {
-            return $this->errorResponse($owed <= 0 ? 'Nothing is owed for this fee. Charge the student first in Student Charges.' : "Only \${$owed} is owed. Record the payment for that amount or less.", [], 422);
+        $account = Account::where('status', 'active')->findOrFail($data['account_id']); // branch-scoped by the model
+        $expectedAccountType = match ($data['method']) {
+            'cash' => 'cash',
+            'bank', 'card', 'cheque' => 'bank',
+            'mobile' => 'mobile',
+        };
+        if ($account->account_type !== $expectedAccountType) {
+            return $this->errorResponse('The selected payment method must use a matching active Finance Account.', [], 422);
         }
 
-        $receipts = DB::transaction(function () use ($open, $data, $student, $request) {
+        // Lock the open charges while checking and applying the payment. This keeps two cashiers
+        // from both accepting an amount that would overpay the same student charge.
+        $receipts = DB::transaction(function () use ($data, $student, $request) {
+            $open = Charge::where('student_id', $student->id)->whereIn('status', ['unpaid', 'partial', 'overdue'])
+                ->when($data['fee_type_id'] ?? null, fn ($q, $fee) => $q->where('fee_type_id', $fee))
+                ->orderBy('issue_date')->orderBy('id')->lockForUpdate()->get();
+            $owed = round($open->sum('balance'), 2);
+            if ($data['amount'] > $owed) {
+                throw ValidationException::withMessages(['amount' => [$owed <= 0
+                    ? 'Nothing is owed for this fee. Charge the student first in Student Charges.'
+                    : "Only \${$owed} is owed. Record the payment for that amount or less."]]);
+            }
             $left = (float) $data['amount'];
             $made = [];
             foreach ($open as $charge) {
@@ -180,10 +194,19 @@ class StudentAccountController extends BaseController
                     'remarks' => $data['remarks'] ?? null,
                     'received_by' => $request->user()->id,
                 ]);
+                // MySQL installations also do this in a trigger. Persist it here as well so
+                // the balance is correct on every supported database and not only after a reload.
+                $paidAmount = round((float) Receipt::where('charge_id', $charge->id)->where('status', 'active')->sum('amount_paid'), 2);
+                $chargeTotal = round((float) $charge->amount - (float) $charge->discount + (float) $charge->tax + (float) $charge->fine, 2);
+                Charge::whereKey($charge->id)->update([
+                    'paid_amount' => $paidAmount,
+                    'status' => $paidAmount >= $chargeTotal ? 'paid' : 'partial',
+                ]);
                 $left = round($left - $pay, 2);
             }
             return $made;
         });
+        Account::recalculateBalances($account->id);
         $ids = collect($receipts)->pluck('id');
         return $this->createdResponse(Receipt::whereIn('id', $ids)->with(['charge:id,fee_type_id,charge_no', 'charge.feeType:id,name', 'editor:id,name'])->get(), 'Payment recorded');
     }

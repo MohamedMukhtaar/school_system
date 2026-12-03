@@ -26,23 +26,24 @@ Route::post('/reset-password', [PasswordController::class, 'resetPassword']);
 Route::post('/check-token', [AuthController::class, 'checkToken']);
 
 // Protected routes (authentication required)
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'active.user'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
 
-    // Update FCM token
-    Route::post('/update-fcm-token', [AuthController::class, 'updateFcmToken']);
-
-
-
-    // Lock/Unlock routes
+    // These must stay reachable while the session is locked.
     Route::post('/lock', [LockScreenController::class, 'lock']);
     Route::post('/unlock', [LockScreenController::class, 'unlock']);
+    Route::post('/lock-credential', [LockScreenController::class, 'setCredential']);
     Route::get('/check-lock', [LockScreenController::class, 'checkLock']);
 
-    // Profile routes
-    Route::put('/profile', [ProfileController::class, 'updateProfile']);
-    Route::put('/preferences', [ProfileController::class, 'updatePreferences']);
-    Route::post('/profile-picture', [ProfileController::class, 'updateProfilePicture']);
-    Route::post('/change-password', [PasswordController::class, 'changePassword']);
+    Route::middleware('unlocked.session')->group(function () {
+        // Update FCM token
+        Route::post('/update-fcm-token', [AuthController::class, 'updateFcmToken']);
+
+        // Profile routes
+        Route::put('/profile', [ProfileController::class, 'updateProfile']);
+        Route::put('/preferences', [ProfileController::class, 'updatePreferences']);
+        Route::post('/profile-picture', [ProfileController::class, 'updateProfilePicture']);
+        Route::post('/change-password', [PasswordController::class, 'changePassword']);
+    });
 });

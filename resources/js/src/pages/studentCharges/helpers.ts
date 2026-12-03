@@ -45,7 +45,7 @@ export const initialChargeFilters = (): ChargeFilters => ({
     fee: "",
     level: "",
     classId: "",
-    status: "",
+    status: "Outstanding",
     year: String(new Date().getFullYear()),
     from: "",
     to: "",

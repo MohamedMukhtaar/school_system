@@ -1,7 +1,7 @@
 import { IUser } from "../types";
 import { storageUtil } from "./storage";
-import { sidebarMenu, filterMenuByPermissions, cleanEmptySections } from "../lib/sidebar";
-import { MenuItem } from "../types/sidebar";
+import { resolvedItemRoute, visibleSidebarSections } from "../lib/sidebar";
+import type { MenuItem } from "../types/sidebar";
 
 /**
  * Authentication utility functions for user management and security
@@ -26,7 +26,7 @@ export const authUtils = {
      */
     hasRole(role: string): boolean {
         const user = this.getCurrentUser();
-        return !!user;
+        return !!user?.roles?.some(userRole => userRole.name.toLowerCase() === role.toLowerCase());
     },
 
     /**
@@ -57,27 +57,30 @@ export const authUtils = {
         );
     },
 
+    /** Check the user's Spatie roles without treating every signed-in user as a role match. */
+    hasAnyRole(roles: string[]): boolean {
+        const user = this.getCurrentUser();
+        if (!user?.roles?.length) return false;
+        const required = new Set(roles.map(role => role.toLowerCase()));
+        return user.roles.some(role => required.has(role.name.toLowerCase()));
+    },
+
     /**
      * Get user's first accessible page based on sidebar menu and permissions
      * @returns The path of the first accessible page, or '/dashboard' as fallback
      */
     getHomePage(): string {
-        // Filter menu items based on user permissions
-        const filteredMenu = cleanEmptySections(
-            filterMenuByPermissions(sidebarMenu, (permissions) => this.hasAnyPermission(permissions))
-        );
+        const sections = visibleSidebarSections({
+            hasAnyPermission: (permissions) => this.hasAnyPermission(permissions),
+            hasAnyRole: (roles) => this.hasAnyRole(roles),
+        });
 
-        // Find the first menu item with a path (excluding sections)
+        // Find the first accessible item in the same config the sidebar renders.
         const findFirstPath = (items: MenuItem[]): string | null => {
             for (const item of items) {
-                // Skip sections
-                if (item.isSection) {
-                    continue;
-                }
-
-                // If item has a direct path, return it
-                if (item.path) {
-                    return item.path;
+                const route = resolvedItemRoute(item, (permission) => this.hasPermission(permission));
+                if (route) {
+                    return route;
                 }
 
                 // If item has children, check them
@@ -91,7 +94,7 @@ export const authUtils = {
             return null;
         };
 
-        const firstPath = findFirstPath(filteredMenu);
+        const firstPath = sections.map(section => findFirstPath(section.items)).find((path): path is string => !!path);
 
         // Return the first accessible path or dashboard as fallback
         return firstPath || '/dashboard';

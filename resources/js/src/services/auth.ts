@@ -17,11 +17,7 @@ export const authService = {
      * @returns Promise with user data
      */
     login: async (credentials: LoginCredentials): Promise<LoginResponse> => {
-        const { accountType, ...payload } = credentials;
-        return await fetcherPost<LoginResponse>(
-            accountType === "admin" ? "/auth/admin/login" : "/auth/login",
-            payload
-        );
+        return await fetcherPost<LoginResponse>("/auth/login", credentials);
     },
 
     /**
@@ -86,8 +82,8 @@ export const authService = {
      * @param password User password for verification
      * @returns Promise with lock response
      */
-    lock: async (password: string): Promise<AuthResponse> => {
-        return await fetcherPost<AuthResponse>("/auth/lock", { password });
+    lock: async (): Promise<AuthResponse> => {
+        return await fetcherPost<AuthResponse>("/auth/lock");
     },
 
     /**
@@ -95,8 +91,8 @@ export const authService = {
      * @param password User password for verification
      * @returns Promise with unlock response
      */
-    unlock: async (password: string): Promise<AuthResponse> => {
-        return await fetcherPost<AuthResponse>("/auth/unlock", { password });
+    unlock: async (secret: string): Promise<AuthResponse> => {
+        return await fetcherPost<AuthResponse>("/auth/unlock", { secret });
     },
 
     /**
@@ -107,12 +103,25 @@ export const authService = {
         return await fetcher<CheckLockResponse>("/auth/check-lock");
     },
 
+    setLockCredential: async (data: {
+        method: "pin" | "login_password";
+        login_password: string;
+        pin?: string;
+        pin_confirmation?: string;
+    }): Promise<AuthResponse> => {
+        return await fetcherPost<AuthResponse>("/auth/lock-credential", data);
+    },
+
     updateProfile: async (data: {
         name: string;
         phone?: string;
         address?: string;
     }) => {
         return await axiosInstance.put("/auth/profile", data);
+    },
+
+    updatePreferences: async (data: { theme?: "light" | "dark" | "system"; language?: "en" | "ar" | "so" }) => {
+        return await axiosInstance.put("/auth/preferences", data);
     },
 
     updateProfilePicture: async (file: File) => {

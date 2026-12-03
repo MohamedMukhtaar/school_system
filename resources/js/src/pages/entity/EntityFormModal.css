@@ -14,6 +14,11 @@
 .entity-form-students .field-status,
 .entity-form-teachers .field-status,
 .entity-form-staff .field-status { order:100; grid-column:2; }
+.payment-match-note { padding: 10px 12px; border: 1px solid #f6d6af; border-radius: 6px; background: #fff8ef; color: #5f482e; font-size: 12px; line-height: 1.5; }
+.payment-match-note b { color: #27364a; }
+.payment-match-note span { display: block; margin-top: 2px; color: #9b5424; }
+html[data-theme="dark"] .payment-match-note { background: #342b22; border-color: #664930; color: #f5d7ad; }
+html[data-theme="dark"] .payment-match-note b { color: #f9e3c1; }
 .entity-form-students .image-placeholder,
 .entity-form-teachers .image-placeholder,
 .entity-form-staff .image-placeholder {
@@ -44,7 +49,26 @@
 .entity-form-students .image-upload-row p,
 .entity-form-teachers .image-upload-row p,
 .entity-form-staff .image-upload-row p { margin:4px 0 0; font-size:10px; }
+
+/* Student intake has more fields than a regular record. Give it a true desktop
+   layout so all standard combo boxes are visible without routine scrolling. */
+.modal-extra-wide { width:min(1160px, calc(100vw - 40px)); }
+@media(min-width:1060px) {
+    .modal-layer:has(.modal-extra-wide) { padding:14px 20px; }
+    .modal-extra-wide { max-height:calc(100vh - 28px); }
+    .modal-extra-wide .modal-header { padding:16px 22px; }
+    .modal-extra-wide .modal-body { padding:16px 22px; }
+    .modal-extra-wide .modal-footer { padding:12px 22px; }
+    .modal-extra-wide .entity-form-students { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:11px 18px; }
+    .modal-extra-wide .entity-form-students .image-upload-row,
+    .modal-extra-wide .entity-form-students .field-status { grid-column:auto; }
+}
+@media(max-width:1059px) {
+    .modal-extra-wide { width:min(760px, calc(100vw - 32px)); }
+}
+
 @media(max-width:760px) {
+    .modal-extra-wide { width:100%; }
     .entity-form-students .image-upload-row,
     .entity-form-teachers .image-upload-row,
     .entity-form-staff .image-upload-row { order:0; }
@@ -52,3 +76,17 @@
     .entity-form-teachers .field-status,
     .entity-form-staff .field-status { order:0; grid-column:auto; }
 }
+
+/* Pending Expense Charges bar on Expense Payments */
+.expense-pending-bar { display:flex; flex-direction:column; gap:10px; padding:14px 16px; margin-bottom:14px; }
+.expense-pending-head { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--dp-title,#1b2850); }
+.expense-pending-head .ui-icon { color:var(--dp-primary,#fe9f43); }
+.expense-pending-list { display:flex; flex-wrap:wrap; gap:8px; }
+.expense-pending-chip { display:inline-flex; align-items:center; gap:10px; padding:7px 12px; border:1px solid var(--dp-border,#e2e8f0); border-radius:8px; background:var(--dp-soft,#f8fafc); color:var(--dp-title,#1b2850); font-size:12px; cursor:pointer; transition:border-color .15s,background .15s; }
+.expense-pending-chip:hover { border-color:var(--dp-primary,#fe9f43); background:#fff8ef; }
+.expense-pending-chip b { color:#d97706; font-weight:700; }
+.expense-pay-cta { display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:6px; background:var(--dp-primary,#fe9f43); color:#fff; font-size:11px; font-weight:600; }
+html[data-theme="dark"] .expense-pending-head { color:#f4f7fb; }
+html[data-theme="dark"] .expense-pending-chip { background:#151d29; border-color:#344152; color:#e2e8f0; }
+html[data-theme="dark"] .expense-pending-chip:hover { border-color:#fe9f43; background:#272017; }
+html[data-theme="dark"] .expense-pending-chip b { color:#fbbf24; }

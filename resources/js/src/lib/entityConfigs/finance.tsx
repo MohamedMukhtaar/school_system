@@ -1,23 +1,24 @@
-/* Finance: Student Payments (receipts), Fee Structure (Pricing Engine), Expenses, Expense Categories, Expense Payments, Payroll.
-   Student Charges has its own page. */
+/* Finance: Payments (receipts), Fee Structure (Pricing Engine), Expenses, Expense Categories, Expense Payments, Payroll.
+   Charges has its own page. */
 import { Rec, todayIso } from "../schoolData";
-import { choice, methods, money, PAYMENT_LOCK, ref, status, unique, year } from "./helpers";
-import { accounts } from "../stores/money";
+import { choice, expenseCategoryName, expenseRemaining, methods, money, PAYMENT_LOCK, ref, status, unique, year } from "./helpers";
 import { PATHS } from "./groups";
 import type { EntityConfig } from "./types";
+import { accountById, accountFor, methodForAccount, paymentMethodOptions } from "../stores/money";
 
 export const studentPaymentsModule: EntityConfig = {
-    dateFilter: "date", key: "feePayments", path: PATHS.studentPayments, group: "finance", title: "Student Payments", singular: "Student Payment",
-    description: "Payments received from students against their charges.",
+    dateFilter: "date", key: "feePayments", path: PATHS.studentPayments, group: "finance", title: "Payments", singular: "Payment",
+    description: "Payments received against student charges.",
+    permissions: { create: "create receipts", edit: "edit receipts", delete: "delete receipts" },
     idMode: "auto", idPrefix: "RCPT-", idSize: 4, idGenerator: ref("Receipt", "date"), idLabel: "Receipt No",
     fields: [
         { key: "studentId", label: "Student", required: true, type: "select", choices: choice.students, formChoices: choice.payers, lockOnEdit: PAYMENT_LOCK },
         { key: "feeType", label: "Fee Type", required: true, type: "select", choices: choice.feeTypes, filter: true, lockOnEdit: PAYMENT_LOCK },
         { key: "amount", label: "Amount", required: true, type: "money", min: 0, lockOnEdit: PAYMENT_LOCK },
         { key: "date", label: "Payment Date", required: true, type: "date", default: () => todayIso() },
-        { key: "method", label: "Payment Method", required: true, type: "select", options: methods, default: "Cash", filter: true },
-        { key: "reference", label: "Reference Number" },
-        { key: "accountId", label: "Account", type: "select", choices: db => accounts.rows.filter(a => a.status !== false).map(a => ({ value: String(a.id), label: `${a.institution || "Account"} – ${a.number || a.id}` })) },
+        { key: "accountId", label: "Finance Account", required: true, type: "select", searchable: true, choices: choice.accounts, default: db => choice.accounts(db)[0]?.value || "", lockOnEdit: PAYMENT_LOCK },
+        { key: "method", label: "Payment Method", type: "select", options: methods, default: () => paymentMethodOptions()[0]?.value || "Cash", filter: true, fixed: true },
+        { key: "reference", label: "Reference Number", placeholder: "e.g. TXN-5581" },
         status(["Paid", "Cancelled"]),
     ],
     extraColumns: db => [{
@@ -27,6 +28,8 @@ export const studentPaymentsModule: EntityConfig = {
     // a payment settles charges: it can never be more than the student still owes for that fee
     validate: (row, db, editingId) => {
         if (String(row.status) === "Cancelled") return [];
+        const hasAcct = (row.accountId && accountById(row.accountId)) || accountFor(row.method);
+        if (!hasAcct) return ["Select an active Finance Account to receive this payment."];
         const charged = db.studentCharges
             .filter(c => c.studentId === row.studentId && c.feeName === row.feeType && c.status !== "Cancelled")
             .reduce((a, c) => a + Number(c.amount) - Number(c.discount || 0) + Number(c.tax || 0), 0);
@@ -58,34 +61,37 @@ export const feeStructureModule: EntityConfig = {
 };
 
 export const expensesModule: EntityConfig = {
-    dateFilter: "date", key: "expenses", path: PATHS.expenses, group: "expenses", title: "Expenses", singular: "Expense", description: "School operating expenses by category.",
-    idMode: "auto", idPrefix: "EXP-", idSize: 4, idGenerator: ref("Expense", "date"), idLabel: "Expense ID", primary: "title",
+    dateFilter: "date", key: "expenses", path: PATHS.expenses, group: "expenses", title: "Expense Charges", singular: "Expense Charge", description: "School operating expense charges by category.",
+    idMode: "auto", idPrefix: "EXP-", idSize: 4, idGenerator: ref("Expense", "date"), idLabel: "Expense ID", primary: "chargeId",
     fields: [
-        { key: "title", label: "Expense Title", required: true },
-        { key: "chargeId", label: "Expense Category", required: true, type: "select", choices: choice.charges, filter: true, aliases: ["category", "expense charge"] },
+        { key: "chargeId", label: "Expense Category", required: true, type: "select", searchable: true, choices: choice.charges, filter: true, aliases: ["category", "expense charge", "title"] },
         { key: "amount", label: "Amount", required: true, type: "money", min: 0 },
         { key: "date", label: "Expense Date", required: true, type: "date", default: () => todayIso() },
-        { key: "reference", label: "Reference" },
+        { key: "reference", label: "Reference", placeholder: "e.g. INV-104" },
         status(["Approved", "Pending", "Rejected"]),
-        { key: "description", label: "Description", type: "textarea", full: true },
+        { key: "description", label: "Description", type: "textarea", full: true, placeholder: "e.g. Monthly electricity bill" },
     ],
+    extraColumns: db => [{
+        key: "balance",
+        header: "Payment",
+        value: r => expenseRemaining(db, r),
+        render: r => {
+            if (r.status === "Rejected") return <span className="muted">—</span>;
+            const due = expenseRemaining(db, r);
+            return due <= 0.001 ? <span className="status-pill">Paid</span> : <b>{money(due)} due</b>;
+        },
+    }],
 };
-
-const spent = (db: Parameters<NonNullable<EntityConfig["extraColumns"]>>[0], id: string) =>
-    db.expenses.filter(e => e.chargeId === id && e.status === "Approved").reduce((a, e) => a + Number(e.amount), 0);
 
 export const expenseCategoriesModule: EntityConfig = {
     key: "expenseCharges", path: PATHS.expenseCategories, group: "expenses", title: "Expense Categories", singular: "Expense Category",
-    description: "Expense categories and their default amounts.",
+    description: "Expense categories.",
     idMode: "auto", idPrefix: "CHG-", idSize: 2, idLabel: "Category ID", primary: "name",
     fields: [
-        { key: "name", label: "Category Name", required: true },
-        { key: "category", label: "Group", required: true, type: "select", options: ["Utilities", "Supplies", "Maintenance", "Transport", "Activities", "Salaries", "Other"], filter: true },
-        { key: "defaultAmount", label: "Default Amount", type: "money", min: 0 },
+        { key: "name", label: "Category Name", required: true, placeholder: "e.g. Electricity" },
         status(),
-        { key: "description", label: "Description", type: "textarea", full: true },
+        { key: "description", label: "Description", type: "textarea", full: true, list: true, placeholder: "Optional category notes" },
     ],
-    extraColumns: db => [{ key: "spent", header: "Total Spent", value: r => spent(db, r.id), render: r => money(spent(db, r.id)) }],
     deleteGuard: (rows, db) => {
         const ids = new Set(rows.map(r => r.id));
         return db.expenses.some(e => ids.has(String(e.chargeId))) ? "Expenses use this category. Move them to another category first." : null;
@@ -94,18 +100,56 @@ export const expenseCategoriesModule: EntityConfig = {
 
 export const expensePaymentsModule: EntityConfig = {
     dateFilter: "date", key: "expensePayments", path: PATHS.expensePayments, group: "expenses", title: "Expense Payments", singular: "Expense Payment",
-    description: "Payments made against approved expenses.",
+    description: "Payments made against charged expenses.",
     idMode: "auto", idPrefix: "EPY-", idSize: 4, idGenerator: ref("Payment", "date"), idLabel: "Payment ID",
     fields: [
-        { key: "expenseId", label: "Expense", required: true, type: "select", choices: choice.expenses },
-        { key: "payee", label: "Payee", required: true },
+        {
+            key: "expenseId", label: "Expense", required: true, type: "select", searchable: true, choices: choice.expenses,
+            formChoices: (db, values) => db.expenses
+                .filter(e => e.status !== "Rejected" && (e.id === values.expenseId || expenseRemaining(db, e) > 0.001))
+                .map(e => {
+                    const due = expenseRemaining(db, e);
+                    return { value: e.id, label: `${expenseCategoryName(db, e)} (${e.id}) — ${money(due)} due`, hint: `${e.date} · ${e.status}` };
+                }),
+        },
+        { key: "payee", label: "Payee", required: true, placeholder: "e.g. Power Utility Company" },
         { key: "amount", label: "Amount", required: true, type: "money", min: 0 },
         { key: "date", label: "Payment Date", required: true, type: "date", default: () => todayIso() },
-        { key: "method", label: "Payment Method", type: "select", options: methods, filter: true },
-        { key: "reference", label: "Reference" },
-        { key: "accountId", label: "Account", type: "select", choices: db => accounts.rows.filter(a => a.status !== false).map(a => ({ value: String(a.id), label: `${a.institution || "Account"} – ${a.number || a.id}` })) },
+        {
+            key: "accountId", label: "Finance Account", required: true, type: "select", searchable: true, choices: choice.accounts,
+            default: db => {
+                const best = (db.accounts || []).find(a => a.status !== false && Number(a.balance ?? a.opening ?? 0) > 0);
+                return String(best?.id || choice.accounts(db)[0]?.value || "");
+            },
+        },
+        { key: "method", label: "Payment Method", type: "select", options: methods, default: () => paymentMethodOptions()[0]?.value || "Cash", filter: true, fixed: true },
+        { key: "reference", label: "Reference", placeholder: "e.g. TXN-2045" },
         status(["Paid", "Pending"]),
     ],
+    validate: (row, db, editingId) => {
+        const acct = row.accountId ? accountById(row.accountId) : undefined;
+        if (String(row.status) !== "Pending" && !acct && !accountFor(row.method)) {
+            return ["Select an active Finance Account to pay this expense from."];
+        }
+        const expense = db.expenses.find(e => e.id === row.expenseId);
+        if (!expense) return ["Select a valid expense charge."];
+        if (expense.status === "Rejected") return ["Cannot record payment for a rejected expense charge."];
+        const due = expenseRemaining(db, expense, editingId);
+        if (Number(row.amount) <= 0) return ["Payment amount must be greater than zero."];
+        if (Number(row.amount) > due + 0.001) {
+            return [due <= 0 ? "This expense charge has already been paid in full." : `Only ${money(due)} remains to be paid for this expense charge.`];
+        }
+        if (String(row.status) !== "Pending" && acct) {
+            const existing = editingId ? db.expensePayments.find(p => p.id === editingId) : undefined;
+            const prevSame = existing && existing.status !== "Pending" && String(existing.accountId) === String(row.accountId) ? Number(existing.amount || 0) : 0;
+            const available = Number(acct.balance ?? acct.opening ?? 0) + prevSame;
+            if (Number(row.amount) > available + 0.001) {
+                return [`Insufficient balance in ${acct.institution || acct.type}: available ${money(available)}.`];
+            }
+        }
+        if (acct && !row.method) row.method = methodForAccount(row.accountId);
+        return [];
+    },
 };
 
 const net = (r: Rec) => Number(r.basic) + Number(r.allowances || 0) - Number(r.deductions || 0);

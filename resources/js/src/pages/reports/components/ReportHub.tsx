@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import DatePicker from "../../../components/DatePicker";
 import Icon from "../../../components/Icon";
+import SearchSelect from "../../../components/SearchSelect";
 import { billingStart } from "../../../lib/studentAccount";
 import { FilterKey, ReportDef } from "../types";
 import { useReportData } from "../useReportData";
@@ -87,47 +89,29 @@ export default function ReportHub() {
                         {report.filters.length > 0 && (
                             <div className="rc-fields">
                                 {report.filters.map(key => (
-                                    <label key={key} className="field">
+                                    <div key={key} className="field">
                                         <span>{FILTER_LABELS[key]}</span>
                                         {DATE_KEYS.includes(key) ? (
-                                            <input
-                                                type="date"
+                                            <DatePicker
                                                 value={current[key] || ""}
                                                 max={key === "from" ? current.to || undefined : undefined}
                                                 min={key === "to" ? current.from || undefined : undefined}
-                                                onChange={e => set(key, e.target.value)}
+                                                onChange={value => set(key, value)}
+                                                ariaLabel={FILTER_LABELS[key]}
                                             />
                                         ) : (
-                                            <select value={current[key] || ""} onChange={e => set(key, e.target.value)}>
-                                                {key === "exam" ? (
-                                                    <>
-                                                        <option value="">{ctx.exams[0]?.name || "Latest exam"}</option>
-                                                        {options.exam.slice(1).map(o => (
-                                                            <option key={o.value} value={o.value}>
-                                                                {o.label}
-                                                            </option>
-                                                        ))}
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <option value="">
-                                                            {key === "account" && report.slug === "account-statement"
-                                                                ? ctx.defaultAccount || "Select account"
-                                                                : DEFAULT_LABELS[key] ||
-                                                                  (key === "student"
-                                                                      ? "All students (summary)"
-                                                                      : `Select ${FILTER_LABELS[key]}`)}
-                                                        </option>
-                                                        {options[key].map(o => (
-                                                            <option key={o.value} value={o.value}>
-                                                                {o.label}
-                                                            </option>
-                                                        ))}
-                                                    </>
-                                                )}
-                                            </select>
+                                            <SearchSelect
+                                                value={current[key] || ""}
+                                                onChange={value => set(key, value)}
+                                                choices={key === "exam" ? options.exam.slice(1) : options[key]}
+                                                placeholder={key === "exam"
+                                                    ? ctx.exams[0]?.name || "Latest exam"
+                                                    : key === "account" && report.slug === "account-statement"
+                                                        ? ctx.defaultAccount || "Select account"
+                                                        : DEFAULT_LABELS[key] || (key === "student" ? "All students (summary)" : `Select ${FILTER_LABELS[key]}`)}
+                                            />
                                         )}
-                                    </label>
+                                    </div>
                                 ))}
                             </div>
                         )}

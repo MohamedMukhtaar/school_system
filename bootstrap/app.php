@@ -22,6 +22,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
+            // Deactivated and suspended accounts lose their Sanctum token and cannot use protected APIs.
+            'active.user' => \App\Http\Middleware\EnsureActiveUser::class,
+            // A locked token may only unlock itself, check its lock state, or sign out.
+            'unlocked.session' => \App\Http\Middleware\EnsureUnlockedSession::class,
             // Multi-branch: picks the working branch (X-Branch-Id header) for the request
             'branch' => \App\Http\Middleware\SetCurrentBranch::class,
         ]);

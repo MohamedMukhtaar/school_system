@@ -25,8 +25,8 @@ Route::prefix('v1')->group(function () {
     Route::prefix('roles')->group(base_path('routes/api/v1/roles.php'));
 
     // Database version check / one-click update
-    Route::middleware('auth:sanctum')->get('/system/status', [\App\Http\Controllers\Api\SystemController::class, 'status']);
-    Route::middleware('auth:sanctum')->post('/system/migrate', [\App\Http\Controllers\Api\SystemController::class, 'migrate']);
+    Route::middleware(['auth:sanctum', 'active.user', 'unlocked.session'])->get('/system/status', [\App\Http\Controllers\Api\SystemController::class, 'status']);
+    Route::middleware(['auth:sanctum', 'active.user', 'unlocked.session'])->post('/system/migrate', [\App\Http\Controllers\Api\SystemController::class, 'migrate']);
 
     // Branches (multi-branch)
     Route::prefix('branches')->group(base_path('routes/api/v1/branches.php'));

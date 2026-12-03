@@ -54,7 +54,7 @@ export default function StatusSettings() {
 
     const apply = async (person: Person, next: string, note: string) => {
         if (kind === "users") await userStatus.mutateAsync({ id: person.id, next });
-        else if (kind === "students") { const row = db.students.find(s => s.id === person.id); if (row) await collectionApi("students").update({ ...row, status: next as "Active" | "Inactive", statusReason: note, statusDate: todayIso() }); }
+        else if (kind === "students") { const row = db.students.find(s => s.id === person.id); if (row) await collectionApi("students").update({ ...row, status: next as "Active" | "Inactive", statusReason: note, statusDate: todayIso(), statusOnly: true }); }
         else { const row = db.teachers.find(t => t.id === person.id); if (row) await collectionApi("teachers").update({ ...row, status: next as "Active" | "Inactive", statusReason: note, statusDate: todayIso() }); }
         toast.success(`${person.name} is now ${next}`);
     };
@@ -77,7 +77,7 @@ export default function StatusSettings() {
 
     return <div className="settings-status">
         <div className="settings-title"><div><h2>Status</h2><p>Deactivate or re-activate students, teachers and users. The table lists everyone who is currently inactive.</p></div><button className="btn btn-primary" onClick={openModal}><Icon name="plus" size={16}/> Add Status</button></div>
-        <div className="role-tabs status-kind-tabs">{TABS.map(t => <button key={t.kind} className={kind === t.kind ? "active" : ""} onClick={() => setKind(t.kind)}>{t.label}</button>)}</div>
+        <div className="role-tabs status-kind-tabs">{TABS.map(t => <button key={t.kind} className={kind === t.kind ? "active" : ""} onClick={() => setKind(t.kind)}><Icon name={t.kind === "students" ? "users" : t.kind === "teachers" ? "school" : "roles"} size={14}/><span>{t.label}</span></button>)}</div>
         <DataTable key={kind} rows={inactive} columns={columns} title={`Inactive ${tab.label}`} selectable={false} emptyText={kind === "users" && users.isLoading ? "Loading users…" : `No inactive ${tab.label.toLowerCase()}.`}
             actions={p => <button title="Activate" onClick={() => void apply(p, "Active", "").catch(error => kind !== "users" && toast.error(apiError(error)))}><Icon name="unlock" size={14}/></button>}/>
         <Modal open={open} onClose={() => setOpen(false)} title={`Add ${tab.singular} Status`}

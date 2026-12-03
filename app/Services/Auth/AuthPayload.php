@@ -25,16 +25,16 @@ class AuthPayload
         ];
     }
 
-    /** Payload returned by POST /auth/login. */
+    /** Payload returned by the shared POST /auth/login endpoint (expects roles loaded). */
     public function forLogin(User $user): array
     {
-        return $this->session($user);
+        return $this->session($user) + $this->rolesAndPermissions($user);
     }
 
     /** Payload returned by POST /auth/admin/login (expects roles loaded). */
     public function forAdmin(User $user): array
     {
-        return $this->session($user) + $this->rolesAndPermissions($user);
+        return $this->forLogin($user);
     }
 
     /** Payload returned by GET /auth/me (expects roles loaded). */

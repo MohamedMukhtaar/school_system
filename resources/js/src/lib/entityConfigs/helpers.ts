@@ -10,6 +10,21 @@ export const localPhone = (phone: unknown) => String(phone || "").replace(/\D/g,
 
 const byName = (rows: Rec[]) => rows.map(r => ({ value: String(r.name), label: String(r.name) }));
 
+/** Category name (or title fallback) for an expense charge record. */
+export const expenseCategoryName = (db: Db, expense: Rec | undefined) => {
+    if (!expense) return "";
+    return String(db.expenseCharges.find(c => c.id === String(expense.chargeId))?.name || expense.title || expense.id || "");
+};
+
+/** Unpaid balance remaining on an expense charge after recorded payments. */
+export const expenseRemaining = (db: Db, expense: Rec | undefined, excludePaymentId?: string | null) => {
+    if (!expense) return 0;
+    const paid = db.expensePayments
+        .filter(p => String(p.expenseId) === String(expense.id) && (!excludePaymentId || String(p.id) !== String(excludePaymentId)))
+        .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    return Math.max(0, Math.round((Number(expense.amount || 0) - paid) * 100) / 100);
+};
+
 /** Options of the dropdowns that point to another table. */
 export const choice = {
     years: (db: Db) => db.academicYears.map(y => ({ value: y.id, label: y.id, hint: y.isCurrent === "Yes" ? "Current" : "" })),
@@ -18,7 +33,7 @@ export const choice = {
     // Classes are permanent; the academic year is stored on the enrollment or assignment.
     classesInYear: (db: Db) => choice.classes(db),
     // people are picked as "Name--phone" on one line; tables still show just the name
-    students: (db: Db) => db.students.map(s => ({ value: s.id, label: s.name, pick: `${s.name}--${localPhone(s.phone)}`, hint: `${s.id} ${db.classes.find(c => c.id === s.classId)?.name || s.classId}` })),
+    students: (db: Db) => db.students.filter(s => s.status === "Active").map(s => ({ value: s.id, label: s.name, pick: `${s.name}--${localPhone(s.phone)}`, hint: `${s.id} ${db.classes.find(c => c.id === s.classId)?.name || s.classId}` })),
     studentsInClass: (db: Db, values: Record<string, string>) => {
         if (!values.classId) return [];
         const enrolled = new Set(db.enrollments
@@ -47,8 +62,19 @@ export const choice = {
     rooms: (db: Db) => db.rooms.map(r => ({ value: String(r.name), label: String(r.name), hint: String(r.type) })),
     exams: (db: Db) => db.exams.map(e => ({ value: e.id, label: e.name, hint: e.id })),
     /** Expense categories (table expense_categories). */
-    charges: (db: Db) => db.expenseCharges.map(c => ({ value: c.id, label: String(c.name), hint: String(c.category) })),
-    expenses: (db: Db) => db.expenses.map(e => ({ value: e.id, label: String(e.title), hint: `$${e.amount}` })),
+    charges: (db: Db) => db.expenseCharges.filter(c => c.status !== "Inactive").map(c => ({ value: c.id, label: String(c.name), hint: String(c.description || "") })),
+    expenses: (db: Db) => db.expenses.map(e => ({
+        value: e.id,
+        label: expenseCategoryName(db, e),
+        hint: `$${e.amount} · ${e.id}`,
+    })),
+    accounts: (db: Db) => (db.accounts || [])
+        .filter(a => a.status !== false)
+        .map(a => ({
+            value: String(a.id),
+            label: `${a.institution || a.type || a.id} (${a.type}) — ${money(Number(a.balance ?? a.opening ?? 0))}`,
+            hint: String(a.number || a.kind || ""),
+        })),
     feeTypes: (db: Db) => [...new Set(db.feeStructure.map(f => String(f.name)))].map(n => ({ value: n, label: n })),
 };
 
@@ -72,7 +98,8 @@ export const currentTerm: Field = {
     default: db => String(db.terms.find(item => item.academicYear === ACADEMIC_YEAR && item.isCurrent === "Yes")?.id || ""),
 };
 export const genders = ["Male", "Female"];
-export const methods = ["Cash", "EVC Plus", "Bank Transfer"];
+/** Legacy EVC Plus values remain readable; new student payments only show methods with active Finance Accounts. */
+export const methods = ["Cash", "Bank Transfer", "Mobile Wallet", "WAAFI", "EVC Plus"];
 /** A saved payment is already spread over the student's charges: it is corrected by cancelling it and recording a new one. */
 export const PAYMENT_LOCK = "A saved payment cannot be changed. Set its status to Cancelled and record a new payment.";
 

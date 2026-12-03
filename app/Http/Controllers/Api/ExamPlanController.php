@@ -47,8 +47,9 @@ class ExamPlanController extends BaseController
         $orderedSessions = collect($data['sessions'])->sortBy('start')->values();
         foreach ($orderedSessions as $index => $session) {
             $previous = $orderedSessions[$index - 1] ?? null;
-            abort_if($previous && $session['start'] < $previous['end'], 422,
-                "Session {$session['start']}–{$session['end']} overlaps {$previous['start']}–{$previous['end']}.");
+            if ($previous && $session['start'] < $previous['end']) {
+                abort(422, "Session {$session['start']}–{$session['end']} overlaps {$previous['start']}–{$previous['end']}.");
+            }
         }
         $data['sessions'] = $orderedSessions->all();
         $exam = Exam::findOrFail($id);
@@ -61,7 +62,7 @@ class ExamPlanController extends BaseController
 
         // subjects of every class: its teacher classes, else its class subjects, else all active subjects
         $all = Subject::where('status', 'active')->pluck('id')->all();
-        $subjectsOf = $classes->mapWithKeys(function ($c) use ($all) {
+        $subjectsOf = $classes->mapWithKeys(function ($c) use ($all, $exam) {
             $ids = TeacherClass::where('class_id', $c->id)->where('academic_year_id', $exam->academic_year_id)->where('status', 'active')->pluck('subject_id')->unique()->values()->all();
             if (! $ids) $ids = ClassSubject::where('class_id', $c->id)->where('academic_year_id', $exam->academic_year_id)->pluck('subject_id')->unique()->values()->all();
             return [$c->id => $ids ?: $all];
@@ -74,7 +75,8 @@ class ExamPlanController extends BaseController
             $subjects = $group->flatMap(fn ($c) => $subjectsOf[$c->id])->unique()->values();
             return ['classes' => $group, 'subjects' => $shuffle ? $subjects->shuffle()->values() : $subjects];
         });
-        $needed = $plan->max(fn ($g) => $g['subjects']->count());
+        $needed = (int) ($plan->max(fn ($g) => $g['subjects']->count()) ?? 0);
+        abort_if($needed < 1, 422, 'No active subjects are available for the selected classes. Assign subjects before generating the exam schedule.');
 
         // exam slots: allowed week days × sessions, from the start date
         $slots = [];

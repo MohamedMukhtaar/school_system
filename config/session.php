@@ -34,6 +34,10 @@ return [
 
     'lifetime' => (int) env('SESSION_LIFETIME', 120),
 
+    // A locked school screen is signed out after this many minutes. The server
+    // enforces it too, so leaving a browser open cannot bypass the timeout.
+    'lock_timeout' => (int) env('LOCK_TIMEOUT', 10),
+
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 
     /*

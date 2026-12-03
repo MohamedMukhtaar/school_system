@@ -1,10 +1,14 @@
 import React from "react";
 
-type IconName = "dashboard" | "users" | "roles" | "settings" | "logs" | "trash" | "search" | "plus" | "edit" | "delete" | "menu" | "bell" | "school" | "chevron" | "close" | "shield" | "more" | "eye" | "key" | "lock" | "unlock" | "download" | "upload" | "printer" | "file" | "chart" | "calendar" | "filter" | "check" | "clock" | "award" | "refresh" | "book" | "sort" | "alert" | "money" | "arrowLeft" | "mail" | "building" | "store" | "wallet";
+type IconName = "dashboard" | "users" | "user" | "teacher" | "student" | "parent" | "roles" | "settings" | "logs" | "trash" | "search" | "plus" | "edit" | "delete" | "menu" | "bell" | "school" | "chevron" | "close" | "shield" | "more" | "eye" | "key" | "lock" | "unlock" | "download" | "upload" | "printer" | "file" | "chart" | "calendar" | "filter" | "check" | "clock" | "award" | "refresh" | "book" | "sort" | "alert" | "money" | "receipt" | "calculator" | "arrowLeft" | "mail" | "building" | "store" | "wallet";
 
 const paths: Record<IconName, React.ReactNode> = {
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
     users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,
+    user: <><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></>,
+    teacher: <><path d="m3 10 9-5 9 5-9 5Z"/><path d="M7 12.2V16c2.8 2 7.2 2 10 0v-3.8M21 10v6"/></>,
+    student: <><circle cx="12" cy="7" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2M8 12.2l4 3 4-3"/></>,
+    parent: <><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 21v-1.5a5.5 5.5 0 0 1 11 0V21M14 21v-1a4.5 4.5 0 0 1 7.5-3.35"/></>,
     roles: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></>,
     settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.94 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15 1.7 1.7 0 0 0 3 14H3v-4h.08A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06L7.03 4.2l.06.06A1.7 1.7 0 0 0 9 4.6 1.7 1.7 0 0 0 10 3V3h4v.08A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9 1.7 1.7 0 0 0 21 10h.08v4H21a1.7 1.7 0 0 0-1.6 1Z"/></>,
     logs: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8M8 9h2"/></>,
@@ -34,6 +38,8 @@ const paths: Record<IconName, React.ReactNode> = {
     sort: <><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></>,
     alert: <><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></>,
     money: <><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></>,
+    receipt: <><path d="M5 3h14v18l-3-2-4 2-4-2-3 2Z"/><path d="M8 8h8M8 12h8M8 16h4"/></>,
+    calculator: <><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"/></>,
     arrowLeft: <path d="M19 12H5M12 19l-7-7 7-7"/>,
     mail: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></>,
     building: <><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/></>,

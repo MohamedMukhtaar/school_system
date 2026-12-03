@@ -14,8 +14,8 @@ class StudentTransfer extends Model
 
     protected $table = 'transfers';
 
-    /** Branch is taken from the student (the table has no branch_id). */
-    protected static string $branchVia = 'student';
+    /** A source branch keeps transfer history after the student has moved to another branch. */
+    protected static array $branchVia = ['student', 'fromBranch'];
 
     protected $fillable = [
         'transfer_type',
@@ -43,7 +43,7 @@ class StudentTransfer extends Model
 
     public function fromAcademicYear(): BelongsTo
     {
-        return $this->belongsTo(AcademicYear::class, 'from_academic_year_id');
+        return $this->belongsTo(AcademicYear::class, 'from_academic_year_id')->withoutGlobalScope('branch');
     }
 
     public function fromBranch(): BelongsTo
@@ -53,17 +53,17 @@ class StudentTransfer extends Model
 
     public function fromClass(): BelongsTo
     {
-        return $this->belongsTo(SchoolClass::class, 'from_class_id');
+        return $this->belongsTo(SchoolClass::class, 'from_class_id')->withoutGlobalScope('branch');
     }
 
     public function student(): BelongsTo
     {
-        return $this->belongsTo(Student::class, 'student_id');
+        return $this->belongsTo(Student::class, 'student_id')->withoutGlobalScope('branch');
     }
 
     public function toAcademicYear(): BelongsTo
     {
-        return $this->belongsTo(AcademicYear::class, 'to_academic_year_id');
+        return $this->belongsTo(AcademicYear::class, 'to_academic_year_id')->withoutGlobalScope('branch');
     }
 
     public function toBranch(): BelongsTo
@@ -73,6 +73,6 @@ class StudentTransfer extends Model
 
     public function toClass(): BelongsTo
     {
-        return $this->belongsTo(SchoolClass::class, 'to_class_id');
+        return $this->belongsTo(SchoolClass::class, 'to_class_id')->withoutGlobalScope('branch');
     }
 }

@@ -1,5 +1,6 @@
 import { FormEvent, useMemo } from "react";
 import Icon from "../../components/Icon";
+import DatePicker from "../../components/DatePicker";
 import Modal from "../../components/Modal";
 import SearchSelect from "../../components/SearchSelect";
 import { useDb } from "../../lib/schoolData";
@@ -62,12 +63,26 @@ export default function AwardFormModal({ open, form, setForm, onClose, onSubmit 
                 <span>Student <i>*</i></span>
                 <SearchSelect value={form.studentId} onChange={value => setForm({ ...form, studentId: value })} choices={studentChoices} placeholder="Select student"/>
             </div>
-            <label className="field">
+            <div className="field">
                 <span>Discount / Scholarship <i>*</i></span>
-                <select value={form.schemeId} onChange={e => chooseScheme(e.target.value)}>
-                    <option value="" disabled>Select discount or scholarship</option>
-                    {pricing.schemes.filter(s => s.status === "Active").map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
+                <SearchSelect value={form.schemeId} onChange={chooseScheme} choices={pricing.schemes.filter(s => s.status === "Active").map(s => ({ value: s.id, label: s.name }))} placeholder="Select discount or scholarship"/>
+            </div>
+            <div className="field">
+                <span>Calculation</span>
+                <ModeSwitch value={full ? "Percentage" : form.mode} disabled={full} onChange={mode => setForm({ ...form, mode, value: "" })}/>
+            </div>
+            <label className="field">
+                <span>{form.mode === "Fixed" && !full ? "Amount ($)" : "Percentage (%)"}</span>
+                <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    max={form.mode === "Percentage" ? 100 : undefined}
+                    disabled={full}
+                    value={full ? "100" : form.value}
+                    placeholder={scheme && scheme.mode === form.mode ? String(scheme.value) : ""}
+                    onChange={e => setForm({ ...form, value: e.target.value })}
+                />
             </label>
             {scheme?.type === "Staff Child Discount" && <div className="field full">
                 <span>Parent (employee) <i>*</i></span>
@@ -77,14 +92,14 @@ export default function AwardFormModal({ open, form, setForm, onClose, onSubmit 
                 <Icon name={siblings.length ? "check" : "alert"} size={15}/>
                 {siblings.length ? `Siblings: ${siblings.map(s => s.name).join(", ")}` : "No brother or sister with the same parent"}
             </div>}
-            <label className="field">
+            <div className="field">
                 <span>From <i>*</i></span>
-                <input type="date" required value={form.startDate} onChange={e => setForm({ ...form, startDate: e.target.value })}/>
-            </label>
-            <label className="field">
+                <DatePicker value={form.startDate} max={form.endDate || undefined} onChange={startDate => setForm({ ...form, startDate })} ariaLabel="From"/>
+            </div>
+            <div className="field">
                 <span>To</span>
-                <input type="date" min={form.startDate} value={form.endDate} onChange={e => setForm({ ...form, endDate: e.target.value })}/>
-            </label>
+                <DatePicker value={form.endDate} min={form.startDate || undefined} onChange={endDate => setForm({ ...form, endDate })} ariaLabel="To"/>
+            </div>
             <label className="field full">
                 <span>Note</span>
                 <input value={form.note} onChange={e => setForm({ ...form, note: e.target.value })}/>

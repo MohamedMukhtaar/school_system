@@ -19,6 +19,14 @@ class User extends Authenticatable
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable, SoftDeletes, HasRoles, HasApiTokens;
 
+    /** A deleted account must never keep an active API session. */
+    protected static function booted(): void
+    {
+        static::deleting(function (self $user): void {
+            $user->tokens()->delete();
+        });
+    }
+
     /**
      * The attributes that are mass assignable.
      *
@@ -30,7 +38,8 @@ class User extends Authenticatable
         'username',
         'email',
         'password',
-        'role_id',
+        'lock_pin',
+        'lock_uses_login_password',
         'user_type',
         'phone',
         'address',
@@ -52,6 +61,7 @@ class User extends Authenticatable
      */
     protected $hidden = [
         'password',
+        'lock_pin',
         'remember_token',
         'reset_code',
         'email_verification_code',
@@ -71,6 +81,8 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'preferences' => 'array',
             'password' => 'hashed',
+            'lock_pin' => 'hashed',
+            'lock_uses_login_password' => 'boolean',
             'status' => UserStatus::class,
             'user_type' => UserType::class,
         ];

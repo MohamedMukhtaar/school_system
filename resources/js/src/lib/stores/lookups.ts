@@ -100,12 +100,10 @@ export const parents = new RemoteStore<RemoteRow>({
 export const addresses = new RemoteStore<RemoteRow>({
     resource: "addresses",
     toUi: r => ({
-        id: String(r.id), district: text(r.district), village: text(r.village), area: text(r.area), line1: text(r.line1), line2: text(r.line2),
-        city: text(r.city), region: text(r.region), country: text(r.country), postalCode: text(r.postal_code), ...who(r),
+        id: String(r.id), district: text(r.district), village: text(r.village), area: text(r.area), ...who(r),
     }),
     toApi: u => ({
-        district: u.district, village: u.village, area: u.area, line1: orNull(u.line1), line2: orNull(u.line2), city: orNull(u.city),
-        region: orNull(u.region), country: orNull(u.country), postal_code: orNull(u.postalCode),
+        district: u.district, village: u.village, area: u.area,
     }),
 });
 

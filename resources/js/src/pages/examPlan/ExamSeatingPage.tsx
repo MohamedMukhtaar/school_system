@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import Icon from "../../components/Icon";
 import PageHead from "../../components/PageHead";
 import ModuleTabs from "../../components/ModuleTabs";
+import SearchSelect from "../../components/SearchSelect";
 import DataTable, { Column, sheetFromColumns } from "../../components/DataTable";
 import axiosInstance from "../../utils/axios";
 import { apiError, useRemote } from "../../lib/remote";
@@ -85,8 +86,8 @@ export default function ExamSeatingPage() {
         </PageHead>
         <ModuleTabs group="exams"/>
         <section className="panel filter-card">
-            <label>Exam<select value={examId} onChange={e => setExamId(e.target.value)}>{exams.map(e => <option key={e.id} value={e.id}>{e.name} · {e.termName}</option>)}</select></label>
-            <label>Shift<select value={shiftId} onChange={e => setShiftId(e.target.value)}><option value="">Select shift</option>{shifts.filter(shift => shift.status === "Active").map(shift => <option key={shift.id} value={shift.id}>{shift.name}</option>)}</select></label>
+            <div className="field"><span>Exam</span><SearchSelect value={examId} onChange={setExamId} choices={exams.map(e => ({ value: e.id, label: `${e.name} · ${e.termName}` }))} placeholder="Select exam"/></div>
+            <div className="field"><span>Shift</span><SearchSelect value={shiftId} onChange={setShiftId} choices={shifts.filter(shift => shift.status === "Active").map(shift => ({ value: shift.id, label: String(shift.name || "") }))} placeholder="Select shift"/></div>
             <div className="filter-meta"><span>Seating <b>Mixed classes</b></span></div>
             <div className="filter-meta"><span>Classes <b>{classIds.length}</b></span><span>Students <b>{sitting}</b></span><span>Seats chosen <b className={capacity < sitting ? "gen-warning" : ""}>{capacity}</b></span></div>
             <button className="btn btn-primary" disabled={busy || !shiftId || !classIds.length} onClick={() => void seat()}><Icon name="users" size={15}/> {busy ? "Seating…" : mine.length ? "Seat Again" : "Seat Students"}</button>

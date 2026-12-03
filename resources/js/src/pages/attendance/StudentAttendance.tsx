@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import { settle } from "../../lib/remote";
+import DatePicker from "../../components/DatePicker";
+import Icon from "../../components/Icon";
+import SearchSelect from "../../components/SearchSelect";
 import PageHead from "../../components/PageHead";
 import ModuleTabs from "../../components/ModuleTabs";
 import StatusBadge from "../../components/StatusBadge";
@@ -100,17 +103,13 @@ export default function StudentAttendance() {
         <PageHead title="Student Attendance" description="Select a class to load its current students and record daily attendance." onExport={classId ? exportRegister : undefined}/>
         <ModuleTabs group="attendance"/>
         <section className="panel filter-card">
-            <label>Date<input type="date" value={date} max={today} disabled={isTeacherAccount} onChange={event => setDate(event.target.value)}/></label>
-            <label className="attendance-lesson-select">Class
-                <select value={classId} onChange={event => selectClass(event.target.value)} disabled={!classOptions.length}>
-                    {!classOptions.length && <option value="">No assigned classes</option>}
-                    {!!classOptions.length && <option value="">Select class</option>}
-                    {classOptions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-                </select>
-            </label>
+            <div className="field"><span>Date</span><DatePicker value={date} max={today} disabled={isTeacherAccount} onChange={setDate} ariaLabel="Date"/></div>
+            <div className="field attendance-lesson-select"><span>Class</span>
+                <SearchSelect value={classId} onChange={selectClass} disabled={!classOptions.length} choices={classOptions.map(item => ({ value: item.id, label: item.name }))} placeholder={classOptions.length ? "Select class" : "No assigned classes"}/>
+            </div>
             <div className="segmented">
-                <button type="button" className={view === "mark" ? "active" : ""} onClick={() => setView("mark")}>Mark Attendance</button>
-                <button type="button" className={view === "register" ? "active" : ""} onClick={() => setView("register")}>Attendance Register</button>
+                <button type="button" className={view === "mark" ? "active" : ""} onClick={() => setView("mark")}><Icon name="check" size={15}/><span>Mark Attendance</span></button>
+                <button type="button" className={view === "register" ? "active" : ""} onClick={() => setView("register")}><Icon name="book" size={15}/><span>Attendance Register</span></button>
             </div>
             {view === "mark" && !!classId && <div className="filter-meta"><StatusBadge value={recorded ? "Recorded" : "Not recorded"}/></div>}
         </section>
@@ -118,7 +117,7 @@ export default function StudentAttendance() {
             ? <StudentMarkSheet title={classId ? <>{className} · Daily Attendance · {formatDate(date)}</> : <>Select a class</>}
                 roster={roster} rollNumbers={rollNumbers} marks={marks} setMarks={setMarks} recorded={recorded} saving={saving} onSave={save}/>
             : <DataTable rows={register} columns={registerColumns} viewRef={shown} title={`Attendance Register ${className || ""}`} selectable={false} pageSize={25}
-                filters={<><label className="date-filter">Date<input type="date" value={registerDate} max={today} onChange={event => setRegisterDate(event.target.value)}/></label>
+                filters={<><div className="date-filter"><span>Date</span><DatePicker value={registerDate} max={today} onChange={setRegisterDate} ariaLabel="Register Date"/></div>
                     {registerDate && <button type="button" className="btn btn-light compact" onClick={() => setRegisterDate("")}>Clear Date</button>}</>}/>} 
     </div>;
 }

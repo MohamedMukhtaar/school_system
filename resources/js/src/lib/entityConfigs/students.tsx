@@ -8,19 +8,32 @@ export const studentsModule: EntityConfig = {
     dateFilter: "admissionDate", key: "students", path: PATHS.students, group: "students", title: "Students", singular: "Student",
     description: "Manage student profiles, enrollment, guardians and class placement.",
     idMode: "auto", idPrefix: "STU-2026-", idGenerator: ref("Student", "admissionDate"), idLabel: "A. No", person: { nameKey: "name" }, hasDetails: true,
-    tableOrder: ["name", "phone", "gender", "dob", "pob", "motherName", "motherPhone", "classId", "admissionDate"],
+    tableOrder: ["name", "phone", "gender", "classId", "admissionType", "hasDisability", "studentCategory", "admissionDate"],
     fields: [
         { key: "name", label: "Full Name", tableLabel: "Name", required: true, aliases: ["student name", "name"] },
         { key: "phone", label: "Phone", aliases: ["phone", "mobile"] },
         { key: "gender", label: "Gender", required: true, type: "select", options: genders, filter: true },
-        { key: "dob", label: "Date of Birth", tableLabel: "DOB", type: "date", aliases: ["dob", "birth date"] },
-        { key: "pob", label: "Place of Birth", tableLabel: "POB", aliases: ["pob", "birth place"] },
-        { key: "bloodGroup", label: "Blood Group", list: false },
-        { key: "parentId", label: "Parent", required: true, type: "select", choices: choice.parents, filter: false, list: false, aliases: ["parent", "guardian"] },
-        { key: "addressId", label: "Address", required: true, type: "select", choices: choice.addresses, filter: false, list: false, aliases: ["address"] },
+        { key: "dob", label: "Date of Birth", tableLabel: "DOB", type: "date", list: false, aliases: ["dob", "birth date"] },
+        { key: "pob", label: "Place of Birth", tableLabel: "POB", list: false, placeholder: "e.g. Hargeisa", aliases: ["pob", "birth place"] },
+        { key: "bloodGroup", label: "Blood Group", list: false, placeholder: "e.g. O+" },
+        { key: "parentMode", label: "Parent Type", required: true, type: "select", options: ["Existing Parent", "New Parent"], default: "Existing Parent", filter: false, list: false, import: false },
+        { key: "parentId", label: "Parent", required: true, type: "select", choices: choice.parents, filter: false, list: false, visibleWhen: values => values.parentMode === "Existing Parent", aliases: ["parent", "guardian"] },
+        { key: "newParentName", label: "New Parent Name", required: true, list: false, import: false, visibleWhen: values => values.parentMode === "New Parent" },
+        { key: "newParentPhone", label: "New Parent Phone", required: true, list: false, import: false, visibleWhen: values => values.parentMode === "New Parent" },
+        { key: "newParentAltPhone", label: "Alternative Phone", list: false, import: false, visibleWhen: values => values.parentMode === "New Parent" },
+        { key: "addressMode", label: "Address Type", required: true, type: "select", options: ["Existing Address", "New Address"], default: "Existing Address", filter: false, list: false, import: false },
+        { key: "addressId", label: "Address", required: true, type: "select", choices: choice.addresses, filter: false, list: false, visibleWhen: values => values.addressMode === "Existing Address", aliases: ["address"] },
+        { key: "newAddressDistrict", label: "New Address District", required: true, type: "select", options: DISTRICTS, list: false, import: false, visibleWhen: values => values.addressMode === "New Address" },
+        { key: "newAddressVillage", label: "New Address Village", required: true, list: false, import: false, placeholder: "e.g. Axmed Dhagah", visibleWhen: values => values.addressMode === "New Address" },
+        { key: "newAddressArea", label: "New Address Area", required: true, list: false, import: false, placeholder: "e.g. Wardhiigley", visibleWhen: values => values.addressMode === "New Address" },
         { key: "admissionDate", label: "Admission Date", tableLabel: "A. Date", type: "date", default: () => todayIso() },
-        { key: "motherName", label: "Mother Name", tableLabel: "M. Name" },
-        { key: "motherPhone", label: "Mother Phone", tableLabel: "M. Phone" },
+        { key: "admissionType", label: "Admission Type", required: true, type: "select", options: ["New", "Transfer"], default: "New", filter: true, aliases: ["admission type", "student type", "new or transfer"] },
+        { key: "previousSchool", label: "Previous School", list: false, placeholder: "e.g. Al-Nour School", visibleWhen: values => values.admissionType === "Transfer", aliases: ["previous school", "former school", "school from"] },
+        { key: "hasDisability", label: "Has Disability", required: true, type: "select", options: ["No", "Yes"], default: "No", filter: true, aliases: ["disability", "has disability", "special needs"] },
+        { key: "disabilityDetails", label: "Disability Type", type: "select", options: ["Physical", "Visual", "Hearing", "Speech & Language", "Intellectual", "Learning", "Psychosocial", "Multiple", "Other"], list: false, visibleWhen: values => values.hasDisability === "Yes", aliases: ["disability type", "disability details", "special needs type"] },
+        { key: "studentCategory", label: "Student Category", required: true, type: "select", options: ["Regular", "Refugee"], default: "Regular", filter: true, aliases: ["student category", "refugee status", "refugee"] },
+        { key: "motherName", label: "Mother Name", tableLabel: "M. Name", list: false },
+        { key: "motherPhone", label: "Mother Phone", tableLabel: "M. Phone", list: false },
         { key: "busFee", label: "Bus Fee", type: "money", min: 0, default: "0", feature: "school.uses_bus", list: false },
         { key: "level", label: "Level", required: true, type: "select", choices: choice.levels, filter: true, list: false, aliases: ["level", "grade"] },
         { key: "classId", label: "Class", required: true, type: "select", choices: choice.classes, dependsOn: "level", formChoices: (db, values) => choice.classes(db).filter(option => {
@@ -37,6 +50,8 @@ export const studentsModule: EntityConfig = {
         if (parent) { row.guardian = String(parent.name); row.guardianPhone = String(parent.phone); }
         const address = db.addresses.find(a => a.id === row.addressId);
         if (address) row.address = addressLabel(address);
+        if (row.admissionType === "Transfer" && !String(row.previousSchool || "").trim()) return ["Previous School is required for a transfer student."];
+        if (row.hasDisability === "Yes" && !String(row.disabilityDetails || "").trim()) return ["Select a disability type, or select No."];
         return [];
     },
     afterSave: (row, db) => {
@@ -73,7 +88,7 @@ export const parentsModule: EntityConfig = {
         { key: "altPhone", label: "Alternative Phone" },
         { key: "state", label: "State", type: "select", options: ["Active", "Inactive"], default: "Active" },
     ],
-    extraColumns: db => [{ key: "children", header: "Children", value: r => db.students.filter(s => s.parentId === r.id).map(s => s.name).join(", ") || "—" }],
+    extraColumns: db => [{ key: "children", header: "Children", value: r => db.students.filter(s => s.parentId === r.id && s.status === "Active").map(s => s.name).join(", ") || "—" }],
     validate: (row, db, editingId) => {
         const phone = String(row.phone).replace(/\D/g, "").slice(-9);
         return db.parents.some(p => p.id !== editingId && String(p.phone).replace(/\D/g, "").slice(-9) === phone) ? ["Another parent already has this phone number."] : [];
@@ -90,16 +105,10 @@ export const addressesModule: EntityConfig = {
     idMode: "auto", idPrefix: "ADR-", idSize: 4, idLabel: "Address ID",
     fields: [
         { key: "district", label: "District", required: true, type: "select", options: DISTRICTS, filter: true },
-        { key: "village", label: "Village", required: true },
-        { key: "area", label: "Area", required: true },
-        { key: "line1", label: "Address Line 1" },
-        { key: "line2", label: "Address Line 2" },
-        { key: "city", label: "City" },
-        { key: "region", label: "Region / State" },
-        { key: "country", label: "Country", default: "Somalia" },
-        { key: "postalCode", label: "Postal Code" },
+        { key: "village", label: "Village", required: true, placeholder: "e.g. KPP" },
+        { key: "area", label: "Area", required: true, placeholder: "e.g. Hodan" },
     ],
-    extraColumns: db => [{ key: "students", header: "Students", align: "center", value: r => db.students.filter(s => s.addressId === r.id).length }],
+    extraColumns: db => [{ key: "students", header: "Students", align: "center", value: r => db.students.filter(s => s.addressId === r.id && s.status === "Active").length }],
     validate: (row, db, editingId) => {
         const key = (a: Rec) => [a.district, a.village, a.area].join("|").toLowerCase();
         return db.addresses.some(a => a.id !== editingId && key(a) === key(row)) ? ["This address already exists."] : [];

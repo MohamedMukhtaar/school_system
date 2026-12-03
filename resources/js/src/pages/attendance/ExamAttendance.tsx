@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import Icon from "../../components/Icon";
 import PageHead from "../../components/PageHead";
 import ModuleTabs from "../../components/ModuleTabs";
+import SearchSelect from "../../components/SearchSelect";
 import { settle } from "../../lib/remote";
 import { collectionApi, formatDate, useDb } from "../../lib/schoolData";
 import { StudentMarks } from "./helpers";
@@ -54,18 +55,15 @@ export default function ExamAttendance() {
         <PageHead title="Exam Attendance" description="Who sat each scheduled exam paper (kept apart from the daily student attendance)."/>
         <ModuleTabs group="exams"/>
         <section className="panel filter-card">
-            <label>Exam
-                <select value={examId} onChange={e => setExamId(e.target.value)}>
-                    {exams.map(exam => <option key={exam.id} value={exam.id}>{exam.name}</option>)}
-                </select>
-            </label>
-            <label>Shift<select value={shiftId} onChange={e => setShiftId(e.target.value)}><option value="" disabled>Select shift</option>{shifts.filter(shift => shift.status === "Active").map(shift => <option key={shift.id} value={shift.id}>{shift.name}</option>)}</select></label>
-            <label>Exam Schedule
-                <select value={scheduleId} onChange={e => setScheduleId(e.target.value)}>
-                    <option value="">Select a paper</option>
-                    {schedules.map(item => <option key={item.id} value={item.id}>{item.subject} · {className(item.classId)} · {formatDate(String(item.date))}</option>)}
-                </select>
-            </label>
+            <div className="field"><span>Exam</span>
+                <SearchSelect value={examId} onChange={setExamId} choices={exams.map(exam => ({ value: exam.id, label: exam.name }))} placeholder="Select exam"/>
+            </div>
+            <div className="field"><span>Shift</span>
+                <SearchSelect value={shiftId} onChange={setShiftId} choices={shifts.filter(shift => shift.status === "Active").map(shift => ({ value: shift.id, label: String(shift.name || "") }))} placeholder="Select shift"/>
+            </div>
+            <div className="field attendance-lesson-select"><span>Exam Schedule</span>
+                <SearchSelect value={scheduleId} onChange={setScheduleId} choices={schedules.map(item => ({ value: item.id, label: `${item.subject} · ${className(item.classId)} · ${formatDate(String(item.date))}` }))} placeholder="Select a paper"/>
+            </div>
         </section>
         <section className="panel template-datatable">
             <div className="panel-heading">

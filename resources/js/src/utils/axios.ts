@@ -92,7 +92,7 @@ axiosInstance.interceptors.response.use(
     },
     (error: AxiosError): Promise<any> => {
         const statusCode = error.response?.status;
-        const backend = error.response?.data as { message?: string; errors?: unknown; status_code?: number } | undefined;
+        const backend = error.response?.data as { message?: string; errors?: unknown; status_code?: number; code?: string } | undefined;
 
         // Handle specific error scenarios
         if (error.code === "ECONNABORTED") {
@@ -113,8 +113,10 @@ axiosInstance.interceptors.response.use(
             const isLoginRequest =
                 error.config?.url?.includes("/auth/login") ||
                 error.config?.url?.includes("/auth/admin/login");
+            const isUnlockRequest = error.config?.url?.includes("/auth/unlock");
+            const isLockCredentialRequest = error.config?.url?.includes("/auth/lock-credential");
 
-            if (isLoginRequest) {
+            if (isLoginRequest || isUnlockRequest || isLockCredentialRequest) {
                 // For login requests, return the original error response from backend
                 return Promise.reject(
                     error.response?.data || {
@@ -140,8 +142,23 @@ axiosInstance.interceptors.response.use(
             });
         }
 
+        // A locked session is still authenticated, but it must not be able to
+        // keep using data endpoints. Preserve the token and take the user to
+        // the password-only unlock screen instead of treating it as logout.
+        if (statusCode === 423 && backend?.code === "session_locked") {
+            storageUtil.setLockStatus(true);
+            if (!window.location.pathname.includes("/auth/lock-screen")) {
+                window.location.href = "/auth/lock-screen";
+            }
+            return Promise.reject({ ...backend, message: backend.message || "This session is locked.", status: 423 });
+        }
+
         // Handle forbidden errors
         if (statusCode === 403) {
+            if (backend?.code === "account_inactive") {
+                storageUtil.clearAuth();
+                if (!window.location.pathname.includes("/auth/login")) window.location.href = "/auth/login";
+            }
             return Promise.reject({ ...backend, message: backend?.message || "You do not have permission to perform this action.", status: 403 });
         }
 

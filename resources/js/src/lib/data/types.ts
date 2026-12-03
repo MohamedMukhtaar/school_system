@@ -7,13 +7,15 @@ export type Student = {
     level?: string; guardianPhone?: string; classId: string; dob: string; guardian: string; phone: string;
     address: string; admissionDate: string; status: Status | "Graduated" | "Transferred" | "Dropped"; photo?: string;
     motherName?: string; motherPhone?: string; busFee?: number;
-    statusReason?: string; statusDate?: string; updatedBy?: string;
+    admissionType?: "New" | "Transfer"; previousSchool?: string; hasDisability?: "Yes" | "No"; disabilityDetails?: string;
+    studentCategory?: "Regular" | "Refugee";
+    statusReason?: string; statusDate?: string; updatedBy?: string; statusOnly?: boolean;
 };
 
 export type Teacher = {
     id: string; userId?: string; name: string; gender: "Male" | "Female"; dob?: string; pob?: string; addressId?: string; subject: string; phone: string;
     email: string; qualification: string; joinDate: string; salary?: number; maxPeriods: number; status: Status; photo?: string;
-    statusReason?: string; statusDate?: string; updatedBy?: string;
+    statusReason?: string; statusDate?: string; updatedBy?: string; statusOnly?: boolean;
 };
 
 export type SchoolClass = {
@@ -60,7 +62,7 @@ export type Collections = {
     academicYears: Rec[]; terms: Rec[]; stages: Rec[]; levels: Rec[]; subjects: Rec[]; shifts: Rec[]; periods: Rec[]; rooms: Rec[]; staff: Rec[]; parents: Rec[]; addresses: Rec[];
     enrollments: Rec[]; subjectClasses: Rec[]; classFormMasters: Rec[]; classLeaders: Rec[]; examSchedules: Rec[]; reportCards: Rec[]; certificates: Rec[]; leaves: Rec[]; payroll: Rec[];
     feeStructure: Rec[]; studentCharges: Rec[]; feePayments: Rec[]; expenseCharges: Rec[]; expenses: Rec[]; expensePayments: Rec[];
-      notices: Rec[];
+    accounts: { id: string; [key: string]: string | number | boolean | undefined }[]; notices: Rec[];
 };
 export type CollectionKey = keyof Collections;
 

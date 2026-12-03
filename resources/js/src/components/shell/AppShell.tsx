@@ -6,6 +6,7 @@ import AppFooter from "./AppFooter";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import { useApplyTheme, usePreferences } from "./usePreferences";
+import { useIdleLock } from "../../hooks/useIdleLock";
 
 interface AppShellProps {
     children: React.ReactNode;
@@ -15,6 +16,7 @@ const AppShell: React.FC<AppShellProps> = ({ children }) => {
     const [mobileOpen, setMobileOpen] = useState(false);
     const [collapsed, setCollapsed] = useState(false);
     const { user, language, theme, setLanguage, cycleTheme } = usePreferences();
+    useIdleLock();
     // records saved from here on carry this name in their "Who" column
     useEffect(() => { setActor(user?.name || ""); }, [user?.name]);
     useApplyTheme(theme);

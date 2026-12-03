@@ -1,5 +1,5 @@
 /* Money accounts, transfers between them, other income, and the Pricing Engine's discount schemes and tax rules. */
-import { apiId, cap, editorName, lower, RemoteRow, RemoteStore } from "../remote";
+import { apiId, cap, editorName, lower, readSetting, RemoteRow, RemoteStore } from "../remote";
 import { day, num, snake, text, words } from "./convert";
 
 const PROVIDERS: Record<string, string> = { bank: "Bank", cash: "Cash", mobile: "Mobile Wallet" };
@@ -65,11 +65,55 @@ export const taxes = new RemoteStore<RemoteRow>({
 /* ------------------------------------------------- payment methods ↔ accounts */
 
 /** Payment methods on the screens ↔ money accounts (cash, mobile wallet, bank). */
-export const METHOD_KIND: Record<string, string> = { Cash: "cash", "EVC Plus": "mobile", "Bank Transfer": "bank" };
-export const KIND_METHOD: Record<string, string> = { cash: "Cash", mobile: "EVC Plus", bank: "Bank Transfer", card: "Bank Transfer", cheque: "Bank Transfer" };
-/** The active account a payment method goes to (first active account when none matches). */
+export const METHOD_KIND: Record<string, string> = {
+    Cash: "cash",
+    "Bank Transfer": "bank",
+    "Mobile Wallet": "mobile",
+    "EVC Plus": "mobile",
+    WAAFI: "mobile",
+};
+export const KIND_METHOD: Record<string, string> = { cash: "Cash", mobile: "Mobile Wallet", bank: "Bank Transfer", card: "Bank Transfer", cheque: "Bank Transfer" };
+
+const activeAccounts = () => accounts.rows.filter(account => account.status !== false);
+type WaafiPaymentConfig = { enabled?: boolean; accountId?: string };
+const waafiAccount = (config: WaafiPaymentConfig = readSetting<WaafiPaymentConfig>("waafi", {})) => {
+    return config.enabled && config.accountId
+        ? activeAccounts().find(account => account.kind === "mobile" && String(account.id) === String(config.accountId))
+        : undefined;
+};
+
+/** Show only methods that are backed by an active Finance Account. */
+export const paymentMethodOptions = (waafiConfig: WaafiPaymentConfig = readSetting<WaafiPaymentConfig>("waafi", {})) => {
+    const active = activeAccounts();
+    const label = (account: RemoteRow) => String(account.institution || account.type || account.number || "Finance account");
+    const options: { value: string; label: string; pick: string }[] = [];
+    const cash = active.find(account => account.kind === "cash");
+    const bank = active.find(account => account.kind === "bank");
+    const waafi = waafiAccount(waafiConfig);
+    const wallet = active.find(account => account.kind === "mobile" && account !== waafi);
+    if (cash) options.push({ value: "Cash", label: `Cash — ${label(cash)}`, pick: "Cash" });
+    if (bank) options.push({ value: "Bank Transfer", label: `Bank Transfer — ${label(bank)}`, pick: "Bank Transfer" });
+    if (waafi) options.push({ value: "WAAFI", label: `WAAFI Wallet — ${label(waafi)}`, pick: "WAAFI Wallet" });
+    if (wallet) options.push({ value: "Mobile Wallet", label: `Mobile Wallet — ${label(wallet)}`, pick: "Mobile Wallet" });
+    return options;
+};
+
+/** Find an active Finance Account by id. */
+export const accountById = (accountId: unknown): RemoteRow | undefined =>
+    activeAccounts().find(account => String(account.id) === String(accountId || ""));
+
+/** UI Payment Method label derived from a Finance Account's kind. */
+export const methodForAccount = (accountId: unknown): string => {
+    const account = accountById(accountId);
+    return account ? (KIND_METHOD[String(account.kind || "cash")] || "Cash") : "Cash";
+};
+
+/** The exact active Finance Account a method is allowed to post to; never fall back to another type. */
 export const accountFor = (method: unknown): number | null => {
-    const active = accounts.rows.filter(a => a.status !== false);
-    const match = active.find(a => a.kind === METHOD_KIND[text(method)]) || active[0];
+    const name = text(method);
+    const active = activeAccounts();
+    const match = name === "WAAFI"
+        ? waafiAccount()
+        : active.find(account => account.kind === METHOD_KIND[name]);
     return match ? apiId(match) : null;
 };

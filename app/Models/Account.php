@@ -58,4 +58,23 @@ class Account extends Model
     {
         return $this->hasMany(Receipt::class, 'account_id');
     }
+
+    /** Recompute `current_balance` from all active ledger transactions (works with or without DB triggers). */
+    public static function recalculateBalances(?int ...$ids): void
+    {
+        $ids = array_values(array_unique(array_filter($ids)));
+        $accounts = $ids ? static::withoutBranchScope()->whereIn('id', $ids)->get() : static::query()->get();
+        foreach ($accounts as $account) {
+            $id = $account->id;
+            $in = (float) $account->opening_balance
+                + (float) Receipt::withoutBranchScope()->where('account_id', $id)->where('status', 'active')->sum('amount_paid')
+                + (float) OtherIncome::withoutBranchScope()->where('account_id', $id)->where('status', 'active')->sum('amount')
+                + (float) AccountTransfer::withoutBranchScope()->where('to_account_id', $id)->where('status', 'active')->sum('amount');
+            $out = (float) AccountTransfer::withoutBranchScope()->where('from_account_id', $id)->where('status', 'active')->sum('amount')
+                + (float) Expense::withoutBranchScope()->where('account_id', $id)->where('status', 'approved')->sum('amount')
+                + (float) ExpensePayment::withoutBranchScope()->where('account_id', $id)->where('status', 'paid')->sum('amount')
+                + (float) Payroll::withoutBranchScope()->where('account_id', $id)->where('status', 'paid')->sum('net_salary');
+            $account->forceFill(['current_balance' => round($in - $out, 2)])->saveQuietly();
+        }
+    }
 }

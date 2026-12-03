@@ -117,7 +117,8 @@ export const useLogin = () => {
             );
         },
         onError: (error) => {
-            handleAuthError(error, dispatch);
+            // Login displays its error in an alert above the form instead of a toast.
+            dispatch(setError(getErrorMessage(error)));
         },
     });
 };
@@ -251,7 +252,7 @@ export const useLock = () => {
     const dispatch = useDispatch();
     const queryClient = useQueryClient();
 
-    return useMutation<AuthResponse, ApiErrorResponse, string>({
+    return useMutation<AuthResponse, ApiErrorResponse, void>({
         mutationFn: authService.lock,
         onSuccess: (data) => {
             dispatch(lockSession());
@@ -296,6 +297,8 @@ export const useCheckLock = (enabled: boolean = true) => {
         queryFn: authService.checkLock,
         enabled: enabled && hasToken,
         staleTime: 30 * 1000, // 30 seconds
+        refetchInterval: 30 * 1000,
+        refetchOnWindowFocus: true,
         retry: (failureCount, error: any) => {
             // Don't retry on auth errors
             if (error?.status === 401 || error?.status === 403) {

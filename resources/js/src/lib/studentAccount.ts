@@ -25,6 +25,21 @@ export const billableFees = (student: Student, data: AccountData) => {
     return data.feeStructure.filter(f => f.level === level && f.status !== "Inactive" && f.required === "Yes" && (!f.academicYear || f.academicYear === ACADEMIC_YEAR));
 };
 
+/** Total owed by one charge before payments. */
+export const chargeTotal = (charge: Rec) => round(Number(charge.amount || 0) - Number(charge.discount || 0) + Number(charge.tax || 0) + Number(charge.fine || 0));
+
+/**
+ * The browser may still have the charge row from before a new receipt was saved.
+ * Receipt rows identify their exact charge, so calculate the live remaining balance from them
+ * whenever they are present; otherwise use the server's persisted balance.
+ */
+export const remainingChargeBalance = (charge: Rec, payments: Rec[]) => {
+    const linked = payments.filter(payment => payment.status !== "Cancelled" && String(payment.chargeNo || "") === String(charge.id));
+    if (linked.length) return Math.max(0, round(chargeTotal(charge) - linked.reduce((sum, payment) => sum + Number(payment.amount || 0), 0)));
+    const persisted = Number(charge.balance);
+    return Number.isFinite(persisted) ? Math.max(0, round(persisted)) : chargeTotal(charge);
+};
+
 export function studentStatement(student: Student, data: AccountData): StatementLine[] {
     const lines: StatementLine[] = [];
     // charges posted in Student Charges, with the discount and tax fixed when the charge was made
