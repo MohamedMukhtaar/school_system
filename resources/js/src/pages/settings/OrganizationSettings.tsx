@@ -7,16 +7,20 @@ import { apiError } from "../../lib/remote";
 
 /** src: what is shown; upload: a newly chosen image waiting to be sent to the server. */
 type Brand = { src: string; file: string; upload?: File };
+type BrandColors = { primary: string; secondary: string; sidebar_active_bg: string; sidebar_active_text: string };
+const DEFAULT_BRAND_COLORS: BrandColors = { primary: "#ff6b35", secondary: "#172033", sidebar_active_bg: "#fff0e6", sidebar_active_text: "#ff8a61" };
+const validBrandColors = (colors: BrandColors) => Object.values(colors).every(value => /^#[0-9A-F]{6}$/.test(value));
 type Organization = {
     name: string; phone: string; email: string; founded: string; website: string; country: string;
     facebook: string; tiktok: string; instagram: string; city: string; address: string; postalCode: string;
     lightLogo: Brand; darkLogo: Brand; icon: Brand;
+    brandColors: BrandColors;
 };
 
 const DEFAULTS: Organization = {
     name: "", phone: "", email: "", founded: "", website: "", country: "",
     facebook: "", tiktok: "", instagram: "", city: "", address: "", postalCode: "",
-    lightLogo: { src: "", file: "" }, darkLogo: { src: "", file: "" }, icon: { src: "", file: "" },
+    lightLogo: { src: "", file: "" }, darkLogo: { src: "", file: "" }, icon: { src: "", file: "" }, brandColors: DEFAULT_BRAND_COLORS,
 };
 
 const FIELDS: { key: keyof Organization; label: string; type?: string; required?: boolean; placeholder?: string }[] = [
@@ -66,13 +70,13 @@ const fileName = (url?: string) => (url || "").split("/").pop() || "";
 const fromApi = (o: ApiOrganization & Record<string, any>): Organization => ({
     name: o.name || "", phone: o.phone || "", email: o.email || "", founded: (o.founded_date || "").slice(0, 10), website: o.website_url || "", country: o.country || "",
     facebook: o.facebook_url || "", tiktok: o.tiktok_url || "", instagram: o.instagram_url || "", city: o.city || "", address: o.address || "", postalCode: o.postal_code || "",
-    lightLogo: { src: o.logo_url || "", file: fileName(o.logo_url) }, darkLogo: { src: o.logo_dark_url || "", file: fileName(o.logo_dark_url) }, icon: { src: o.icon_url || "", file: fileName(o.icon_url) },
+    lightLogo: { src: o.logo_url || "", file: fileName(o.logo_url) }, darkLogo: { src: o.logo_dark_url || "", file: fileName(o.logo_dark_url) }, icon: { src: o.icon_url || "", file: fileName(o.icon_url) }, brandColors: { ...DEFAULT_BRAND_COLORS, ...(o.brand_colors || {}) },
 });
 const toApi = (o: Organization) => ({
     name: o.name.trim(), phone: o.phone || null, email: o.email || null, founded_date: o.founded || null, website_url: o.website || null, country: o.country || null,
     facebook_url: o.facebook || null, tiktok_url: o.tiktok || null, instagram_url: o.instagram || null, city: o.city || null, address: o.address || null, postal_code: o.postalCode || null,
 });
-const comparable = (o: Organization) => JSON.stringify({ ...o, lightLogo: o.lightLogo.src, darkLogo: o.darkLogo.src, icon: o.icon.src });
+const comparable = (o: Organization) => JSON.stringify({ ...o, brandColors: undefined, lightLogo: o.lightLogo.src, darkLogo: o.darkLogo.src, icon: o.icon.src });
 
 /** Settings → Organization: school identity, brand images and contact details (saved in the database). */
 export default function OrganizationSettings() {
@@ -81,8 +85,14 @@ export default function OrganizationSettings() {
     const [draft, setDraft] = useState<Organization>(DEFAULTS);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
+    const [colorBusy, setColorBusy] = useState(false);
     const dirty = comparable(draft) !== comparable(saved);
     const set = <K extends keyof Organization>(key: K, value: Organization[K]) => setDraft(current => ({ ...current, [key]: value }));
+    const setColor = (key: keyof BrandColors, value: string) => {
+        const normalized = value.toUpperCase();
+        if (/^#[0-9A-F]{0,6}$/.test(normalized)) setDraft(current => ({ ...current, brandColors: { ...current.brandColors, [key]: normalized } }));
+    };
+    const colorInput = (key: keyof BrandColors) => /^#[0-9A-F]{6}$/.test(draft.brandColors[key]) ? draft.brandColors[key] : DEFAULT_BRAND_COLORS[key];
 
     const apply = (profile: ApiOrganization) => {
         const next = profile?.name ? fromApi(profile) : DEFAULTS;
@@ -116,6 +126,21 @@ export default function OrganizationSettings() {
         finally { setBusy(false); }
     };
 
+    const saveColors = async () => {
+        if (colorBusy) return;
+        if (!validBrandColors(draft.brandColors)) return void toast.error("Enter a valid six-digit hex value for each color");
+        setColorBusy(true);
+        try {
+            const profile = await organizationApi.updateProfile({ brand_colors: draft.brandColors });
+            const colors = { ...DEFAULT_BRAND_COLORS, ...(profile.brand_colors || draft.brandColors) };
+            setSaved(current => ({ ...current, brandColors: colors }));
+            setDraft(current => ({ ...current, brandColors: colors }));
+            context?.setOrganization(profile);
+            toast.success("Brand colors saved");
+        } catch (error) { toast.error(apiError(error)); }
+        finally { setColorBusy(false); }
+    };
+
     return <form className="set-page clean-form" onSubmit={save}>
         <div className="set-head"><div><h2>Organization Settings</h2><p>Manage school identity and contact information</p></div></div>
         <section className="set-card">
@@ -133,6 +158,12 @@ export default function OrganizationSettings() {
                         <input type={field.type || "text"} required={field.required} placeholder={field.placeholder} value={draft[field.key] as string} onChange={e => set(field.key, e.target.value as never)}/>
                     </label>)}
                 </div>
+                <section className="organization-brand-colors">
+                    <div className="organization-brand-colors-head"><div><b>Brand colors</b><span>Primary, secondary, and sidebar active colors for the app.</span></div><button type="button" className="btn btn-light" onClick={() => void saveColors()} disabled={colorBusy || !validBrandColors(draft.brandColors) || JSON.stringify(draft.brandColors) === JSON.stringify(saved.brandColors)}>{colorBusy ? "Saving…" : "Save colors"}</button></div>
+                    <div className="organization-brand-color-grid">{([
+                        ["primary", "Primary"], ["secondary", "Secondary"], ["sidebar_active_bg", "Sidebar active bg"], ["sidebar_active_text", "Sidebar active text"],
+                    ] as [keyof BrandColors, string][]).map(([key, label]) => <label className="organization-brand-color" key={key}><span>{label}</span><div><input type="color" value={colorInput(key)} onChange={event => setColor(key, event.target.value)} aria-label={`${label} color`}/><input value={draft.brandColors[key]} maxLength={7} onChange={event => setColor(key, event.target.value)} aria-label={`${label} hex value`}/></div></label>)}</div>
+                </section>
             </div>
             <div className="set-card-foot">
                 {dirty && <button type="button" className="btn btn-light" onClick={() => setDraft(saved)}>Discard</button>}

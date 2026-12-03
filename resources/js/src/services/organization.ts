@@ -16,6 +16,7 @@ export interface Organization {
     city?: string;
     postal_code?: string;
     country?: string;
+    brand_colors?: { primary?: string; secondary?: string; sidebar_active_bg?: string; sidebar_active_text?: string } | null;
     created_at?: string;
     updated_at?: string;
 }

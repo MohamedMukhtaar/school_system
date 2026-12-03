@@ -1,18 +1,25 @@
 import { useMemo } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { usePermission } from "../../hooks/usePermission";
+import { useSelector } from "react-redux";
+import type { IRootState } from "../../store";
 import { useT } from "../../lib/i18n";
-import { activeMenuItemId, resolvedItemRoute, sectionContainsItem, visibleSidebarSections } from "../../lib/sidebar";
+import { activeMenuItemId, orderSidebarSections, resolvedItemRoute, sectionContainsItem, visibleSidebarSections } from "../../lib/sidebar";
 import type { MenuItem } from "../../types/sidebar";
 import Icon from "../Icon";
 
 type Props = { mobileOpen: boolean; closeMobile: () => void };
 export default function Sidebar({ mobileOpen, closeMobile }: Props) {
     const location = useLocation();
+    const user = useSelector((state: IRootState) => state.auth.user);
     const { hasPermission, hasAnyPermission, hasAnyRole } = usePermission();
     const { tr } = useT();
 
-    const sections = useMemo(() => visibleSidebarSections({ hasAnyPermission, hasAnyRole }), [hasAnyPermission, hasAnyRole]);
+    const sections = useMemo(() => {
+        const visible = visibleSidebarSections({ hasAnyPermission, hasAnyRole });
+        const prefs = user?.preferences?.sidebarOrder;
+        return orderSidebarSections(visible, prefs);
+    }, [hasAnyPermission, hasAnyRole, user?.preferences?.sidebarOrder]);
     const activeItemId = useMemo(() => activeMenuItemId(sections, location.pathname), [sections, location.pathname]);
 
     const itemContainsActive = (item: MenuItem): boolean =>
@@ -25,7 +32,7 @@ export default function Sidebar({ mobileOpen, closeMobile }: Props) {
 
         if (hasChildren) {
             return <div className={`menu-group is-open ${childIsActive ? "has-active-child" : ""}`} key={item.id}>
-                <div className="menu-parent">{item.icon && <Icon name={item.icon}/>}<span>{tr(item.label)}</span></div>
+                <NavLink className="menu-parent" to={item.route || "#"} onClick={closeMobile}>{item.icon && <Icon name={item.icon}/>}<span>{tr(item.label)}</span></NavLink>
                 <div className="submenu">{item.children!.map(renderItem)}</div>
             </div>;
         }

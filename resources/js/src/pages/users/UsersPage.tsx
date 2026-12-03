@@ -16,6 +16,7 @@ import UsersTable from "./UsersTable";
 import UserFormModal from "./UserFormModal";
 import ResetPasswordModal from "./ResetPasswordModal";
 import Icon from "../../components/Icon";
+import ModuleTabs from "../../components/ModuleTabs";
 
 const USER_TABS = [
     { id: "all", label: "All Users", icon: "users" },
@@ -72,6 +73,7 @@ export default function Users() {
     if (viewing) return <UserDetails user={viewing} onBack={() => setViewing(null)}/>;
 
     return <>
+        <ModuleTabs group="system-administration"/>
         <PageHeader title="Users" description="Manage staff accounts, roles, and account access." actionLabel={hasPermission("create users") ? "Add User" : undefined} onAction={userForm.openCreate}/>
         <section className="user-account-tools">
             <div><b>Automatic portal accounts</b><span>Teacher, student and parent logins use their name plus a short number. New accounts start inactive; set a password, then activate them when ready.</span></div>

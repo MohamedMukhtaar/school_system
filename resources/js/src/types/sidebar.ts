@@ -19,6 +19,8 @@ export interface MenuItem extends SidebarAccess {
     /** Every URL that should make this item active; URLs themselves never change here. */
     matchRoutes?: string[];
     children?: MenuItem[];
+    group?: string;
+    tabOrder?: string[];
 }
 
 /** A sidebar section, shown only when it contains visible items. */

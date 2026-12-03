@@ -1,4 +1,4 @@
-import { GROUPS, PATHS, TAB_VIEW_PERMISSIONS } from "./entityConfigs/groups";
+import { GROUPS, GROUP_MENU_IDS, PATHS, TAB_VIEW_PERMISSIONS } from "./entityConfigs/groups";
 import type {
     MenuItem,
     MenuSection,
@@ -273,21 +273,6 @@ export const sidebarSections: MenuSection[] = [
     },
 
     {
-        id: "system",
-        label: "System",
-        ...operationalAdminOnly,
-        items: [
-            link("users", "Users", "users", "/users", ["view users"]),
-            link("settings", "Settings", "settings", "/settings", [
-                "manage settings",
-            ]),
-            link("activity-logs", "Activity Logs", "logs", "/logs", [
-                "view logs",
-            ]),
-            link("trash", "Trash", "trash", "/trash", ["view trash items"]),
-        ],
-    },
-    {
         id: "reports",
         label: "Reports",
         ...financeStaffOnly,
@@ -300,12 +285,47 @@ export const sidebarSections: MenuSection[] = [
             },
         ],
     },
+    {
+        id: "system",
+        label: "System",
+        permissions: ["view logs", "view trash items", "view users", "manage settings"],
+        ...operationalAdminOnly,
+        items: [
+            {
+                id: "operations", label: "Operations", icon: "logs", route: "/logs", matchRoutes: ["/logs", "/trash"], permissions: ["view logs", "view trash items"],
+            },
+            {
+                id: "administration", label: "Administration", icon: "settings", route: "/users", matchRoutes: ["/users", "/settings"], permissions: ["view users", "manage settings"],
+            },
+        ],
+    },
 ];
+
+export type SidebarOrder = { sections?: string[]; menus?: Record<string, string[]>; tabs?: Record<string, string[]> };
+
+export const orderSidebarSections = (sections: MenuSection[], order?: SidebarOrder): MenuSection[] => {
+    const sort = <T extends { id: string }>(items: T[], ids?: string[]) => {
+        const rank = new Map((ids || []).map((id, index) => [id, index]));
+        return [...items].sort((a, b) => (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER));
+    };
+    return sort(sections, order?.sections).map(section => ({
+        ...section,
+        items: sort(section.items, order?.menus?.[section.id]).map(item => {
+            const group = Object.entries(GROUP_MENU_IDS).find(([, id]) => id === item.id)?.[0];
+            const tabs = group ? GROUPS[group] : undefined;
+            if (!tabs) return item;
+            const orderedTabs = sort(tabs.map(tab => ({ id: tab.path, ...tab })), order?.tabs?.[item.id]);
+            // Keep route matching aligned with all tabs while preserving configured landing route.
+            return { ...item, matchRoutes: tabs.map(tab => tab.path), tabOrder: orderedTabs.map(tab => tab.path) };
+        }),
+    }));
+};
 
 const canSee = (
     entry: SidebarAccess,
     access: SidebarAccessChecker,
 ): boolean => {
+    if (entry.permissions?.length && ["operations", "administration"].includes((entry as MenuItem).id)) return entry.permissions.some(permission => access.hasAnyPermission([permission]));
     if (
         entry.permissions?.length &&
         !access.hasAnyPermission(entry.permissions)

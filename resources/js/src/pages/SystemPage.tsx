@@ -9,6 +9,7 @@ import DatePicker from "../components/DatePicker";
 import SearchSelect from "../components/SearchSelect";
 import axiosInstance from "../utils/axios";
 import { apiError, reloadAll } from "../lib/remote";
+import ModuleTabs from "../components/ModuleTabs";
 
 /** One entry of the server's activity log (see ActivityController). */
 type Entry = {
@@ -60,6 +61,7 @@ function ActivityLogs() {
     ];
 
     return <>
+        <ModuleTabs group="system-operations"/>
         <PageHead title="Activity Logs" description="Who changed what and when, across the school system (latest 100 for the filters chosen)."/>
         <DataTable rows={rows} columns={columns} title="Activity Logs" selectable={false} emptyText={loading ? "Loading activity…" : "No activity for these filters."} initialSort={{ key: "date", dir: "desc" }}
             filters={<>
@@ -130,6 +132,7 @@ function Trash() {
     ];
 
     return <>
+        <ModuleTabs group="system-operations"/>
         <PageHead title="Trash" description="Deleted records with the reason given. Restore them, or remove them for good."/>
         <DataTable rows={rows} columns={columns} title="Trash" selectable={false} initialSort={{ key: "date", dir: "desc" }}
             emptyText={loading ? "Loading trash…" : "Trash is empty. Deleted records appear here with the reason given."}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import Icon, { IconName } from "../components/Icon";
+import Icon from "../components/Icon";
 import Roles from "./Roles";
 import { DEFAULT_RULES } from "../lib/numbering";
 import Grading from "./Grading";
@@ -11,19 +11,14 @@ import PaymentSettings from "./settings/PaymentSettings";
 import { useSearchParams } from "react-router-dom";
 import BranchSettings from "./settings/BranchSettings";
 import SchoolFeaturesSettings from "./settings/SchoolFeaturesSettings";
+import SidebarMenuOrdering from "./settings/SidebarMenuOrdering";
 import { saveSetting, useSetting } from "../lib/remote";
+import ModuleTabs from "../components/ModuleTabs";
+import DatabaseUpdates from "./settings/DatabaseUpdates";
+import { useSelector } from "react-redux";
+import type { IRootState } from "../store";
+import { SETTINGS_NAVIGATION } from "../lib/entityConfigs/settingsNavigation";
 
-const sections: {id:string;label:string;icon:IconName}[] = [
-    {id:"organization",label:"Organization",icon:"building"},
-    {id:"branches",label:"Branches",icon:"school"},
-    {id:"features",label:"School Features",icon:"settings"},
-    {id:"roles",label:"Roles & Permissions",icon:"shield"},
-    {id:"payment",label:"Payment Configurations",icon:"wallet"},
-    {id:"grading",label:"Grading System",icon:"award"},
-    {id:"status",label:"Status",icon:"lock"},
-    {id:"graduation",label:"Graduation",icon:"school"},
-    {id:"numbering",label:"Numbering & References",icon:"logs"},
-];
 type SectionId = string;
 
 // defaults match lib/numbering.ts; every new record's number is generated from these rules
@@ -57,16 +52,24 @@ function ReferenceEditor({saved}:{saved:SavedNumbering}){
 }
 
 export default function Settings(){
+    const user = useSelector((state: IRootState) => state.auth.user);
     const [params, setParams] = useSearchParams();
     const initial = params.get("section");
+    const settingsOrder = user?.preferences?.sidebarOrder?.tabs?.settings || [];
+    const sections = [...SETTINGS_NAVIGATION].sort((a, b) => {
+        const ai = settingsOrder.indexOf(a.id), bi = settingsOrder.indexOf(b.id);
+        return (ai < 0 ? Number.MAX_SAFE_INTEGER : ai) - (bi < 0 ? Number.MAX_SAFE_INTEGER : bi);
+    });
     const [active,setActive] = useState<SectionId>(sections.some(item=>item.id===initial)?initial as SectionId:"organization");
     const select = (id:SectionId) => {setActive(id);setParams(id==="organization"?{}:{section:id},{replace:true})};
-    return <>
+    return <div className="settings-page">
+        <ModuleTabs group="system-administration"/>
         <div className="breadcrumb settings-breadcrumb"><span>Dashboard</span><span>›</span><b>Settings</b></div>
         <section className="settings-shell panel"><h1>Settings</h1><div className="settings-layout">
             <aside className="settings-nav">{sections.map(item=><button key={item.id} className={active===item.id?"active":""} onClick={()=>select(item.id)}><Icon name={item.icon} size={17}/>{item.label}</button>)}</aside>
             <main className="settings-content" key={active}>
                 {active==="organization"?<OrganizationSettings/>
+                :active==="sidebar-order"?<SidebarMenuOrdering/>
                 :active==="branches"?<BranchSettings/>
                 :active==="features"?<SchoolFeaturesSettings/>
                 :active==="roles"?<Roles embedded/>
@@ -74,8 +77,9 @@ export default function Settings(){
                 :active==="grading"?<Grading/>
                 :active==="status"?<StatusSettings/>
                 :active==="graduation"?<GraduationSettings/>
+                :active==="database"?<DatabaseUpdates/>
                 :<ReferenceSettings/>}
             </main>
         </div></section>
-    </>;
+    </div>;
 }

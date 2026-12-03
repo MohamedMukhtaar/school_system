@@ -130,6 +130,8 @@ const schoolFeatureRoutes: RouteConfig[] = [
     // grades now live in Settings
     { path: "/exams/grades", element: <Navigate to="/settings?section=grading" replace />, layout: "default" },
     { path: "/finance/charges", element: page(<StudentCharges />), layout: "default" },
+    { path: "/system/operations", element: <Navigate to="/logs" replace />, layout: "default" },
+    { path: "/system/administration", element: <Navigate to="/users" replace />, layout: "default" },
     { path: PATHS.studentTransactions, element: page(<Transactions />), layout: "default" },
     { path: PATHS.responsibleCharges, element: page(<ResponsibleFinance mode="charges" />), layout: "default", permissions: ["view charges"] },
     { path: PATHS.responsiblePayments, element: page(<ResponsibleFinance mode="payments" />), layout: "default", permissions: ["view receipts"] },

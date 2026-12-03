@@ -53,6 +53,28 @@ export const GROUPS: Record<string, { label: string; path: string; icon: IconNam
     notices: [tab("Notices", PATHS.notices, "bell")],
 };
 
+export const GROUP_MENU_IDS: Record<string, string> = {
+    students: "students", academics: "academics", enrollments: "enrollments", transfers: "academic-transfers", timetable: "timetable",
+    staff: "teachers-staff", attendance: "attendance", exams: "examinations", finance: "charges", expenses: "expenses", payroll: "payroll", notices: "notices",
+    operations: "operations", administration: "administration",
+    "system-operations": "operations", "system-administration": "administration",
+};
+
+export const SYSTEM_MENU_GROUPS: Record<string, { label: string; path: string; icon: IconName }[]> = {
+    operations: [
+        { label: "Activity Logs", path: "/logs", icon: "logs" },
+        { label: "Trash", path: "/trash", icon: "trash" },
+    ],
+    administration: [
+        { label: "Users", path: "/users", icon: "users" },
+        { label: "Settings", path: "/settings", icon: "settings" },
+    ],
+};
+
+export const SYSTEM_TAB_PERMISSIONS: Record<string, string> = {
+    "/logs": "view logs", "/trash": "view trash items", "/users": "view users", "/settings": "manage settings",
+};
+
 /** Permission controlling each table tab. Sidebar modules and their tabs use the same permission source. */
 export const TAB_VIEW_PERMISSIONS: Record<string, string> = {
     [PATHS.students]: "view students", [PATHS.studentStatus]: "view students", [PATHS.studentOverview]: "view students", [PATHS.parents]: "view responsibles", [PATHS.addresses]: "view addresses",

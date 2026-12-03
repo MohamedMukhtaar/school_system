@@ -29,6 +29,11 @@ class OrganizationController extends BaseController
             'facebook_url' => 'nullable|url|max:255',
             'tiktok_url' => 'nullable|url|max:255',
             'instagram_url' => 'nullable|url|max:255',
+            'brand_colors' => 'nullable|array',
+            'brand_colors.primary' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'brand_colors.secondary' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'brand_colors.sidebar_active_bg' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'brand_colors.sidebar_active_text' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
         ],
         'update' => [
             'name' => 'sometimes|required|string|max:255',
@@ -46,6 +51,11 @@ class OrganizationController extends BaseController
             'facebook_url' => 'nullable|url|max:255',
             'tiktok_url' => 'nullable|url|max:255',
             'instagram_url' => 'nullable|url|max:255',
+            'brand_colors' => 'nullable|array',
+            'brand_colors.primary' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'brand_colors.secondary' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'brand_colors.sidebar_active_bg' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'brand_colors.sidebar_active_text' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
         ]
     ];
 

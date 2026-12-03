@@ -21,6 +21,15 @@ class ProfileController extends Controller
         $validated = $request->validate([
             'theme' => 'nullable|string|in:light,dark,system',
             'language' => 'nullable|string|in:en,ar,so',
+            'sidebarOrder' => 'nullable|array',
+            'sidebarOrder.sections' => 'nullable|array',
+            'sidebarOrder.sections.*' => 'string|max:100',
+            'sidebarOrder.menus' => 'nullable|array',
+            'sidebarOrder.menus.*' => 'array',
+            'sidebarOrder.menus.*.*' => 'string|max:100',
+            'sidebarOrder.tabs' => 'nullable|array',
+            'sidebarOrder.tabs.*' => 'array',
+            'sidebarOrder.tabs.*.*' => 'string|max:100',
         ]);
         $user = $request->user();
         $user->forceFill(['preferences' => array_merge($user->preferences ?? [], array_filter($validated, fn ($v) => $v !== null))])->saveQuietly();

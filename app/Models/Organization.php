@@ -33,6 +33,7 @@ class Organization extends Model
         'facebook_url',
         'tiktok_url',
         'instagram_url',
+        'brand_colors',
     ];
 
     /**
@@ -42,6 +43,7 @@ class Organization extends Model
      */
     protected $casts = [
         'founded_date' => 'date',
+        'brand_colors' => 'array',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',

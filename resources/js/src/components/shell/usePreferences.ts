@@ -6,7 +6,7 @@ import { updateUser } from "../../store/authSlice";
 import { applyLanguageDocument, getLanguage, normalizeLang } from "../../lib/i18n";
 import { LANGUAGES } from "./languages";
 
-type Preferences = { theme?: string; language?: string };
+type Preferences = { theme?: string; language?: string; sidebarOrder?: import("../../lib/sidebar").SidebarOrder };
 
 /** Theme and language of the signed-in user. They are saved on the user's account (users.preferences),
     so they follow the user to any computer. */

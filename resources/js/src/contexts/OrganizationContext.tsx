@@ -15,6 +15,7 @@ export interface Organization {
     city?: string;
     postal_code?: string;
     country?: string;
+    brand_colors?: { primary?: string; secondary?: string; sidebar_active_bg?: string; sidebar_active_text?: string } | null;
     created_at?: string;
     updated_at?: string;
 }
@@ -130,6 +131,14 @@ export const OrganizationProvider: React.FC<OrganizationProviderProps> = ({ chil
     // Update favicon and page title when organization changes
     useEffect(() => {
         if (organization) {
+            const colors = organization.brand_colors || {};
+            const root = document.documentElement;
+            root.style.setProperty("--primary", colors.primary || "#ff6b35");
+            root.style.setProperty("--primary-dark", colors.primary || "#e95724");
+            root.style.setProperty("--secondary", colors.secondary || "#172033");
+            root.style.setProperty("--nav", colors.secondary || "#172033");
+            root.style.setProperty("--sidebar-active-bg", colors.sidebar_active_bg || "#fff0e6");
+            root.style.setProperty("--sidebar-active-text", colors.sidebar_active_text || "#ff8a61");
             // Update page title with organization name
             if (organization.name) {
                 document.title = organization.name;
