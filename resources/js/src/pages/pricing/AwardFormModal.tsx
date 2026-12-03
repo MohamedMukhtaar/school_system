@@ -34,9 +34,9 @@ export default function AwardFormModal({ open, form, setForm, onClose, onSubmit 
     const preview = useMemo(() => {
         if (!form.studentId || !scheme) return [];
         const on = form.startDate || todayIso();
-        const value = full ? 100 : form.value === "" ? scheme.value : Number(form.value) || 0;
+        const value = full ? 100 : scheme?.value || 0;
         const draft: Award = {
-            id: "PREVIEW", studentId: form.studentId, schemeId: scheme.id, type: scheme.type, mode: full ? "Percentage" : form.mode, value,
+            id: "PREVIEW", studentId: form.studentId, schemeId: scheme.id, type: scheme.type, mode: full ? "Percentage" : scheme?.mode || "Percentage", value,
             appliesTo: scheme.appliesTo, startDate: on, endDate: "", linkedStaffId: "", note: "", status: "Active", assignedBy: "", assignedAt: "",
         };
         return feeItemsFor(form.studentId).filter(f => !scheme.appliesTo.length || scheme.appliesTo.includes(f.name)).map(f => ({
@@ -68,23 +68,6 @@ export default function AwardFormModal({ open, form, setForm, onClose, onSubmit 
                     <option value="" disabled>Select discount or scholarship</option>
                     {pricing.schemes.filter(s => s.status === "Active").map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
-            </label>
-            <div className="field">
-                <span>Calculation</span>
-                <ModeSwitch value={full ? "Percentage" : form.mode} disabled={full} onChange={mode => setForm({ ...form, mode, value: "" })}/>
-            </div>
-            <label className="field">
-                <span>{form.mode === "Fixed" && !full ? "Amount ($)" : "Percentage (%)"}</span>
-                <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    max={form.mode === "Percentage" ? 100 : undefined}
-                    disabled={full}
-                    value={full ? "100" : form.value}
-                    placeholder={scheme && scheme.mode === form.mode ? String(scheme.value) : ""}
-                    onChange={e => setForm({ ...form, value: e.target.value })}
-                />
             </label>
             {scheme?.type === "Staff Child Discount" && <div className="field full">
                 <span>Parent (employee) <i>*</i></span>

@@ -16,13 +16,20 @@ export default function ChargeFiltersBar({ db, filters, setFilters, feeNames, ye
             <option value="">All fees</option>
             {feeNames.map(n => <option key={n}>{n}</option>)}
         </select>
+        <select value={filters.level} onChange={e => setFilters({ ...filters, level: e.target.value })} aria-label="Level">
+            <option value="">All levels</option>
+            {db.levels.map(l => <option key={l.id || l.name} value={l.name || l.id}>{l.name || l.id}</option>)}
+        </select>
         <select value={filters.classId} onChange={e => setFilters({ ...filters, classId: e.target.value })} aria-label="Class">
             <option value="">All classes</option>
             {db.classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         <select value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })} aria-label="Status">
             <option value="">All statuses</option>
-            <option>Active</option>
+            <option>Paid</option>
+            <option>Partial</option>
+            <option>Unpaid</option>
+            <option>Overdue</option>
             <option>Cancelled</option>
         </select>
         <select value={filters.year} onChange={e => setFilters({ ...filters, year: e.target.value })} aria-label="Year">

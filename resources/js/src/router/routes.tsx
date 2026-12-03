@@ -22,6 +22,7 @@ const Results = lazy(() => import("../pages/Results"));
 const Reports = lazy(() => import("../pages/Reports"));
 const PricingEngine = lazy(() => import("../pages/PricingEngine"));
 const StudentCharges = lazy(() => import("../pages/StudentCharges"));
+const Transactions = lazy(() => import("../pages/finance/Transactions"));
 const TeacherClasses = lazy(() => import("../pages/teacher/TeacherClasses"));
 const Profile = lazy(() => import("../pages/Profile"));
 
@@ -70,6 +71,7 @@ const schoolFeatureRoutes: RouteConfig[] = [
     // grades now live in Settings
     { path: "/exams/grades", element: <Navigate to="/settings?section=grading" replace />, layout: "default" },
     { path: "/finance/charges", element: page(<StudentCharges />), layout: "default" },
+    { path: "/finance/transactions", element: page(<Transactions />), layout: "default" },
     // fees are now managed in the Pricing Engine
     { path: "/finance/structure", element: <Navigate to="/pricing-engine?tab=fees" replace />, layout: "default" },
     { path: "/reports", element: page(<Reports />), layout: "default" },

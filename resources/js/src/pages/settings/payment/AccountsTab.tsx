@@ -111,6 +111,8 @@ export default function AccountsTab({ ledger }: { ledger: Ledger }) {
             onSubmit={save}
             canSave={dirty && !busy}
             openingLocked={!!editing && used(editing)}
+            balance={editing ? balance(editing) : 0}
+            createdAt={editing ? editing.createdAt : new Date().toISOString()}
         />
         <DeleteDialog
             open={!!deleting}

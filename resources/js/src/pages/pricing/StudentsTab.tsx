@@ -17,9 +17,8 @@ export default function StudentsTab({ actor }: { actor: Actor }) {
     const [open, setOpen] = useState(false);
     const [ending, setEnding] = useState<Award | null>(null);
     const blank = (): AwardForm => ({
-        studentId: "", schemeId: "", mode: "Percentage" as ValueMode, value: "",
-        linkedStaffId: "", startDate: todayIso(), endDate: "", note: "",
-    });
+        studentId: "", schemeId: "", linkedStaffId: "", startDate: todayIso(), endDate: "", note: "",
+    } as AwardForm);
     const [form, setForm] = useState(blank);
 
     const student = (id: string) => db.students.find(s => s.id === id);
@@ -30,7 +29,7 @@ export default function StudentsTab({ actor }: { actor: Actor }) {
     const submit = (event: FormEvent) => {
         event.preventDefault();
         void report(assignDiscount(actor, {
-            studentId: form.studentId, schemeId: form.schemeId, mode: form.mode, value: form.value === "" ? undefined : Number(form.value),
+            studentId: form.studentId, schemeId: form.schemeId,
             linkedStaffId: form.linkedStaffId, startDate: form.startDate, endDate: form.endDate, note: form.note,
         }), "Discount given")
             .then(error => { if (!error) { setOpen(false); setStatus("Active"); } });

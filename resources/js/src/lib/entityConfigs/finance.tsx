@@ -2,6 +2,7 @@
    Student Charges has its own page. */
 import { Rec, todayIso } from "../schoolData";
 import { choice, methods, money, PAYMENT_LOCK, ref, status, unique, year } from "./helpers";
+import { accounts } from "../stores/money";
 import { PATHS } from "./groups";
 import type { EntityConfig } from "./types";
 
@@ -16,6 +17,7 @@ export const studentPaymentsModule: EntityConfig = {
         { key: "date", label: "Payment Date", required: true, type: "date", default: () => todayIso() },
         { key: "method", label: "Payment Method", required: true, type: "select", options: methods, default: "Cash", filter: true },
         { key: "reference", label: "Reference Number" },
+        { key: "accountId", label: "Account", type: "select", choices: db => accounts.rows.filter(a => a.status !== false).map(a => ({ value: String(a.id), label: `${a.institution || "Account"} – ${a.number || a.id}` })) },
         status(["Paid", "Cancelled"]),
     ],
     extraColumns: db => [{
@@ -101,6 +103,7 @@ export const expensePaymentsModule: EntityConfig = {
         { key: "date", label: "Payment Date", required: true, type: "date", default: () => todayIso() },
         { key: "method", label: "Payment Method", type: "select", options: methods, filter: true },
         { key: "reference", label: "Reference" },
+        { key: "accountId", label: "Account", type: "select", choices: db => accounts.rows.filter(a => a.status !== false).map(a => ({ value: String(a.id), label: `${a.institution || "Account"} – ${a.number || a.id}` })) },
         status(["Paid", "Pending"]),
     ],
 };
@@ -117,6 +120,7 @@ export const payrollModule: EntityConfig = {
         { key: "allowances", label: "Allowances", type: "money", min: 0, default: "0" },
         { key: "deductions", label: "Deductions", type: "money", min: 0, default: "0" },
         { key: "method", label: "Payment Method", type: "select", options: methods, default: "Bank Transfer" },
+        { key: "accountId", label: "Account", type: "select", choices: db => accounts.rows.filter(a => a.status !== false).map(a => ({ value: String(a.id), label: `${a.institution || "Account"} – ${a.number || a.id}` })) },
         status(["Pending", "Paid"]),
     ],
     extraColumns: () => [{ key: "net", header: "Net Salary", value: r => net(r), render: r => <b>{money(net(r))}</b> }],

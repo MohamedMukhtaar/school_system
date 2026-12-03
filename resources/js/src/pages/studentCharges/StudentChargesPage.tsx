@@ -28,6 +28,7 @@ export default function StudentCharges() {
     const [cancelling, setCancelling] = useState<Rec | null>(null);
     const [reason, setReason] = useState("");
     const [filters, setFilters] = useState(initialChargeFilters);
+    const [tab, setTab] = useState<"Paid" | "Unpaid">("Unpaid");
     const [form, setForm] = useState(initialChargeForm);
 
     const { levelOf, className, studentName } = chargeLookups(db);
@@ -115,8 +116,10 @@ export default function StudentCharges() {
     };
     const rows = db.studentCharges.filter(c => inDates(c)
         && (!filters.fee || c.feeName === filters.fee)
+        && (!filters.level || db.classes.find(cls => cls.id === db.students.find(s => s.id === c.studentId)?.classId)?.level === filters.level)
         && (!filters.classId || db.students.find(s => s.id === c.studentId)?.classId === filters.classId)
-        && (!filters.status || c.status === filters.status));
+        && (!filters.status || c.status === filters.status)
+        && (tab === "Paid" ? c.status === "Paid" : (c.status !== "Paid" && c.status !== "Cancelled")));
     const active = rows.filter(c => c.status !== "Cancelled");
     const columns = chargeColumns(studentName, className);
     const exportAll = (format: ExportFormat) => exportSheet(format, "Student Charges", sheetFromColumns(columns, shown.current));
@@ -132,6 +135,10 @@ export default function StudentCharges() {
             { label: "Discounts", value: money(active.reduce((a, c) => a + Number(c.discount || 0), 0)), tone: "green" },
             { label: "Students Charged", value: new Set(active.map(c => c.studentId)).size, tone: "violet" },
         ]}/>
+        <div className="payment-tabs" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+            <button type="button" className={tab === "Paid" ? "btn btn-primary" : "btn btn-light"} onClick={() => setTab("Paid")}>Paid</button>
+            <button type="button" className={tab === "Unpaid" ? "btn btn-primary" : "btn btn-light"} onClick={() => setTab("Unpaid")}>Unpaid</button>
+        </div>
         <DataTable
             rows={rows}
             columns={columns}

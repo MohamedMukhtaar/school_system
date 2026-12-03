@@ -39,12 +39,13 @@ export const initialChargeForm = (): ChargeForm => ({
     note: "",
 });
 
-export type ChargeFilters = { fee: string; classId: string; status: string; year: string; from: string; to: string };
+export type ChargeFilters = { fee: string; level: string; classId: string; status: string; year: string; from: string; to: string };
 
 export const initialChargeFilters = (): ChargeFilters => ({
     fee: "",
+    level: "",
     classId: "",
-    status: "Active",
+    status: "",
     year: String(new Date().getFullYear()),
     from: "",
     to: "",

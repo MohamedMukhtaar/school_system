@@ -1,6 +1,7 @@
 import { FormEvent } from "react";
 import Modal from "../../../components/Modal";
 import { ACCOUNT_TYPES } from "../settingsData";
+import { longDate, money } from "../settingsKit";
 
 export const EMPTY_ACCOUNT = { number: "", type: "", institution: "", opening: "0" };
 
@@ -17,10 +18,14 @@ type Props = {
     canSave: boolean;
     /** The opening balance is locked once money moved through the account. */
     openingLocked: boolean;
+    /** Current database balance of the account (read-only). */
+    balance?: number;
+    /** When the account was created. */
+    createdAt?: string;
 };
 
 /** Add / edit a school bank or wallet account. */
-export default function AccountFormModal({ open, editing, form, setForm, onClose, onSubmit, canSave, openingLocked }: Props) {
+export default function AccountFormModal({ open, editing, form, setForm, onClose, onSubmit, canSave, openingLocked, balance, createdAt }: Props) {
     return <Modal
         open={open}
         onClose={onClose}
@@ -32,7 +37,7 @@ export default function AccountFormModal({ open, editing, form, setForm, onClose
     >
         <form id="account-form" className="form-grid clean-form" onSubmit={onSubmit}>
             <label className="field">
-                <span>Account Number <i>*</i></span>
+                <span>Account No <i>*</i></span>
                 <input required value={form.number} onChange={e => setForm({ ...form, number: e.target.value.replace(/[^0-9A-Za-z-]/g, "") })}/>
             </label>
             <label className="field">
@@ -49,6 +54,14 @@ export default function AccountFormModal({ open, editing, form, setForm, onClose
             <label className="field">
                 <span>Opening Balance</span>
                 <input type="number" min={0} step="0.01" value={form.opening} disabled={openingLocked} onChange={e => setForm({ ...form, opening: e.target.value })}/>
+            </label>
+            <label className="field">
+                <span>Balance</span>
+                <input readOnly value={money(balance ?? 0)}/>
+            </label>
+            <label className="field">
+                <span>Datetime</span>
+                <input readOnly value={longDate(createdAt || new Date().toISOString())}/>
             </label>
         </form>
     </Modal>;

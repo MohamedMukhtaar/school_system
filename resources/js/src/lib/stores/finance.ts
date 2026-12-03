@@ -12,13 +12,13 @@ export const payroll = new RemoteStore<RemoteRow>({
     deps: () => [teachers, staff, accounts],
     toUi: r => ({
         id: text(r.payroll_no) || String(r.id), apiId: r.id, employeeId: employeeUi(r.staff_id), period: `${r.year}-${String(r.month).padStart(2, "0")}`, basic: num(r.basic_salary),
-        allowances: num(r.allowances), deductions: num(r.deductions), method: text(r.payment_method) || "Bank Transfer", status: r.status === "paid" ? "Paid" : "Pending", ...who(r),
+        allowances: num(r.allowances), deductions: num(r.deductions), method: text(r.payment_method) || "Bank Transfer", status: r.status === "paid" ? "Paid" : "Pending", accountId: r.account_id ? String(r.account_id) : "", ...who(r),
     }),
     toApi: (u, creating) => {
         const [year, month] = text(u.period).split("-").map(Number), paid = u.status === "Paid";
         return {
             staff_id: employeeDb(u.employeeId), year, month, basic_salary: num(u.basic), allowances: num(u.allowances), deductions: num(u.deductions), payment_method: orNull(u.method),
-            status: paid ? "paid" : "pending", account_id: paid ? accountFor(u.method) : null, payment_date: paid ? (creating ? today() : u.paidOn || today()) : null,
+            status: paid ? "paid" : "pending", account_id: paid ? (u.accountId ? Number(u.accountId) : accountFor(u.method)) : null, payment_date: paid ? (creating ? today() : u.paidOn || today()) : null,
         };
     },
 });
@@ -46,7 +46,7 @@ export const studentCharges = new RemoteStore<RemoteRow>({
         return {
             id: text(r.charge_no) || String(r.id), apiId: r.id, studentId: student?.id || "", feeName: text(r.fee_type?.name), level: student?.level || "", academicYear: yearUi(r.academic_year_id),
             amount: num(r.amount), discount: num(r.discount), discountNote: text(r.discount_note), tax: num(r.tax), period: text(r.period), date: day(r.issue_date), note: text(r.notes),
-            status: r.status === "cancelled" ? "Cancelled" : "Active", paid: num(r.paid_amount), balance: num(r.balance), cancelReason: text(r.cancel_reason), ...who(r),
+            status: r.status === "cancelled" ? "Cancelled" : (r.status ? String(r.status).charAt(0).toUpperCase() + String(r.status).slice(1) : "Unpaid"), paid: num(r.paid_amount), balance: num(r.balance), cancelReason: text(r.cancel_reason), ...who(r),
         };
     },
     toApi: (u, creating) => creating
@@ -64,7 +64,7 @@ export const feePayments = new RemoteStore<RemoteRow>({
     toUi: r => ({
         id: text(r.receipt_no) || String(r.id), apiId: r.id, studentId: ui(students, r.student_id), feeType: text(r.charge?.fee_type?.name), amount: num(r.amount_paid),
         date: day(r.payment_date), method: KIND_METHOD[r.method] || "Cash", reference: text(r.transaction_id), status: r.status === "cancelled" ? "Cancelled" : "Paid",
-        chargeNo: text(r.charge?.charge_no), ...who(r),
+        chargeNo: text(r.charge?.charge_no), accountId: r.account_id ? String(r.account_id) : "", ...who(r),
     }),
     toApi: u => ({
         payment_date: u.date, method: METHOD_KIND[text(u.method)] || "cash", transaction_id: orNull(u.reference), status: u.status === "Cancelled" ? "cancelled" : "active",
@@ -73,7 +73,7 @@ export const feePayments = new RemoteStore<RemoteRow>({
     // the server spreads the amount over the student's open charges for that fee (one receipt per charge)
     create: async u => (await axiosInstance.post("/school/payments", {
         student_id: dbId(students, u.studentId), fee_name: u.feeType, amount: num(u.amount), payment_date: u.date || today(), method: METHOD_KIND[text(u.method)] || "cash",
-        account_id: accountFor(u.method), transaction_id: orNull(u.reference),
+        account_id: u.accountId ? Number(u.accountId) : accountFor(u.method), transaction_id: orNull(u.reference),
     })).data.data,
 });
 
@@ -95,11 +95,11 @@ export const expensePayments = new RemoteStore<RemoteRow>({
     deps: () => [expenses, accounts],
     toUi: r => ({
         id: text(r.payment_no) || String(r.id), apiId: r.id, expenseId: ui(expenses, r.expense_id), payee: text(r.payee), amount: num(r.amount), date: day(r.payment_date),
-        method: text(r.method) || "Cash", reference: text(r.reference_no), status: r.status === "pending" ? "Pending" : "Paid", ...who(r),
+        method: text(r.method) || "Cash", reference: text(r.reference_no), status: r.status === "pending" ? "Pending" : "Paid", accountId: r.account_id ? String(r.account_id) : "", ...who(r),
     }),
     toApi: u => ({
-        expense_id: dbId(expenses, u.expenseId), payee: u.payee, amount: num(u.amount), payment_date: u.date, method: orNull(u.method), account_id: accountFor(u.method),
-        reference_no: orNull(u.reference), status: u.status === "Pending" ? "pending" : "paid",
+        expense_id: dbId(expenses, u.expenseId), payee: u.payee, amount: num(u.amount), payment_date: u.date, method: orNull(u.method),
+        account_id: u.accountId ? Number(u.accountId) : accountFor(u.method), reference_no: orNull(u.reference), status: u.status === "Pending" ? "pending" : "paid",
     }),
 });
 
